@@ -55,9 +55,9 @@ export function ArchiveBrowser({
   const [packs, setPacks] = useState<Pack[]>(initialPacks);
 
   // Sub-category filter:
-  // - Inside guozhan / vuong-trieu: filter Official vs DIY
+  // - Inside guozhan / vuong-trieu: default to "official" (keep DIY separated under its own tab/toggle)
   // - Inside diy: filter Quốc Chiến vs Vương Triều
-  const [diyFilter, setDiyFilter] = useState<"all" | "official" | "diy">("all");
+  const [diyFilter, setDiyFilter] = useState<"official" | "diy">("official");
   const [diyModeFilter, setDiyModeFilter] = useState<
     "all" | "guozhan" | "standard"
   >("all");
@@ -393,10 +393,6 @@ export function ArchiveBrowser({
               {(
                 [
                   {
-                    key: "all",
-                    label: `Tất cả (${initialCards.length})`,
-                  },
-                  {
                     key: "official",
                     label: `Chính thức (${initialCards.filter((c) => !c.is_diy).length})`,
                   },
@@ -675,7 +671,6 @@ export function ArchiveBrowser({
         </span>
         {(selectedFactionId !== "all" ||
           selectedPackId !== "all" ||
-          diyFilter !== "all" ||
           diyModeFilter !== "all" ||
           search) && (
           <button
@@ -683,7 +678,6 @@ export function ArchiveBrowser({
             onClick={() => {
               setSelectedFactionId("all");
               setSelectedPackId("all");
-              setDiyFilter("all");
               setDiyModeFilter("all");
               setSearch("");
             }}
