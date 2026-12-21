@@ -14,8 +14,10 @@ import {
   Save,
   ScanText,
   Search,
+  Sparkles,
   Star,
   Trash2,
+  Wand2,
   X,
 } from "lucide-react";
 import type {
@@ -35,6 +37,10 @@ import {
 } from "@/lib/utils";
 import { OCR_TRANSFER_STORAGE_KEY, OcrStudio } from "./OcrStudio";
 import type { ParsedOcrResult } from "@/lib/ocr-parser";
+import {
+  extractCardFromImage,
+  type AutoExtractedCard,
+} from "@/lib/card-auto-ocr";
 
 interface CardFormProps {
   mode: "create" | "edit";
@@ -91,6 +97,8 @@ export function CardForm({
   );
   const [cardCode, setCardCode] = useState(initialCard?.card_code ?? "");
   const [packNumber, setPackNumber] = useState(initialCard?.pack_number ?? "");
+  const [autoCardCode, setAutoCardCode] = useState<boolean>(true);
+  const hasMountedCodeRef = useRef(false);
   const [hpMode, setHpMode] = useState<HpMode>(
     initialCard?.extra_metadata?.hp_mode === "position"
       ? "position"
@@ -162,12 +170,20 @@ export function CardForm({
   const [newPackPrefix, setNewPackPrefix] = useState("");
   const [creatingPack, setCreatingPack] = useState(false);
 
-  // Image upload & URL input state
+  // Image upload, URL input & Smart Auto-Fill OCR state
   const [uploadingImg, setUploadingImg] = useState(false);
   const [uploadProgressText, setUploadProgressText] = useState("");
   const [isDraggingImg, setIsDraggingImg] = useState(false);
   const [manualImgUrl, setManualImgUrl] = useState("");
   const [manualImgLabel, setManualImgLabel] = useState("Bản Việt hóa");
+  const [autoFillOnUpload, setAutoFillOnUpload] = useState<boolean>(
+    mode === "create"
+  );
+  const [autoOcrLang, setAutoOcrLang] = useState<"vie" | "chi_sim">("vie");
+  const [autoScanning, setAutoScanning] = useState(false);
+  const [autoScanStep, setAutoScanStep] = useState("");
+  const [autoScanPercent, setAutoScanPercent] = useState(0);
+  const [autoFillNotice, setAutoFillNotice] = useState<string | null>(null);
 
   // Embedded OCR drawer
   const [showOcr, setShowOcr] = useState(false);
@@ -259,6 +275,129 @@ export function CardForm({
     }
   };
 
+  const applyAutoExtracted = (extracted: AutoExtractedCard) => {
+    const filledItems: string[] = [];
+
+    if (extracted.gameMode) {
+      setGameMode(extracted.gameMode);
+      filledItems.push(
+        extracted.gameMode === "guozhan" ? "Chế độ Quốc Chiến" : "Chế độ Vương Triều"
+      );
+    }
+    if (extracted.factionSlug) {
+      const f1 = factions.find((f) => f.slug === extracted.factionSlug);
+      if (f1) {
+        setFactionId(f1.id);
+        filledItems.push(`Thế lực ${f1.name}`);
+      }
+    }
+    if (extracted.secondaryFactionSlug) {
+      const f2 = factions.find((f) => f.slug === extracted.secondaryFactionSlug);
+      if (f2) {
+        setSecondaryFactionId(f2.id);
+        filledItems.push(`Song thế lực ${f2.name}`);
+      }
+    } else if (extracted.factionSlug) {
+      setSecondaryFactionId("");
+    }
+
+    if (extracted.packNumber) {
+      setPackNumber(extracted.packNumber);
+    }
+    if (extracted.cardCode) {
+      setCardCode(extracted.cardCode);
+      filledItems.push(`Mã ${extracted.cardCode}`);
+    }
+    if (extracted.name) {
+      setName(extracted.name);
+      filledItems.push(`Tên "${extracted.name}"`);
+    }
+    if (extracted.title) {
+      setTitle(extracted.title);
+    }
+
+    if (extracted.hpMode === "position") {
+      setHpMode("position");
+      if (extracted.hp !== undefined) setHp(String(extracted.hp));
+      if (extracted.hpMax !== undefined) setHpMax(String(extracted.hpMax));
+      filledItems.push(
+        `2 Mode Máu (Chủ ${extracted.hp ?? "?"} / Phó ${extracted.hpMax ?? "?"})`
+      );
+    } else if (extracted.hp !== undefined) {
+      setHpMode("standard");
+      setHp(String(extracted.hp));
+      setHpMax(String(extracted.hpMax ?? extracted.hp));
+      filledItems.push(`${extracted.hp} máu`);
+    }
+
+    if (extracted.skills.length > 0) {
+      setSkills(extracted.skills);
+      filledItems.push(`${extracted.skills.length} kỹ năng`);
+    }
+
+    // Match companion banner names against existing cards in DB (or add as fallback)
+    if (extracted.companionNames && extracted.companionNames.length > 0) {
+      const matchedIds: string[] = [];
+      const unmatchedNames: string[] = [];
+      for (const cName of extracted.companionNames) {
+        const norm = normalizeName(cName);
+        const match = availableCards.find(
+          (c) =>
+            c.id !== initialCard?.id &&
+            (c.name_normalized === norm || normalizeName(c.name) === norm)
+        );
+        if (match) {
+          matchedIds.push(match.id);
+        } else {
+          unmatchedNames.push(cName);
+        }
+      }
+      if (matchedIds.length > 0) {
+        setCompanionIds((prev) => Array.from(new Set([...prev, ...matchedIds])));
+      }
+      if (unmatchedNames.length > 0) {
+        setCompanionFallbackNames((prev) =>
+          Array.from(new Set([...prev, ...unmatchedNames]))
+        );
+      }
+      filledItems.push(`Châu Liên: ${extracted.companionNames.join(", ")}`);
+    }
+
+    const extraNote = extracted.detectedPositionHpNote
+      ? ` — ${extracted.detectedPositionHpNote}`
+      : "";
+    setAutoFillNotice(
+      filledItems.length > 0
+        ? `Đã tự động điền: ${filledItems.join(" • ")}${extraNote}`
+        : "Đã quét ảnh xong nhưng chưa trích xuất đủ trường; bạn có thể kiểm tra và sửa thủ công."
+    );
+  };
+
+  const runAutoFillFromSource = async (source: File | string) => {
+    setAutoScanning(true);
+    setAutoScanPercent(5);
+    setAutoScanStep("Đang chuẩn bị bộ quét OCR thông minh...");
+    setAutoFillNotice(null);
+    try {
+      const extracted = await extractCardFromImage(source, {
+        lang: autoOcrLang,
+        onProgress: (step, percent) => {
+          setAutoScanStep(step);
+          setAutoScanPercent(percent);
+        },
+      });
+      applyAutoExtracted(extracted);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Không thể tự động OCR từ ảnh này."
+      );
+    } finally {
+      setAutoScanning(false);
+    }
+  };
+
   const handleCloudinaryUploadFiles = async (fileList?: FileList | File[] | null) => {
     if (!fileList || fileList.length === 0) return;
     const validFiles = Array.from(fileList).filter((f) =>
@@ -268,6 +407,11 @@ export function CardForm({
       setError("Vui lòng chọn hoặc kéo thả tệp hình ảnh (PNG, JPG, WebP...).");
       return;
     }
+
+    // Trigger Smart Auto-Fill OCR in parallel on the first dropped image when enabled!
+    const ocrPromise = autoFillOnUpload
+      ? runAutoFillFromSource(validFiles[0])
+      : Promise.resolve();
 
     setUploadingImg(true);
     setError(null);
@@ -315,6 +459,7 @@ export function CardForm({
     } finally {
       setUploadingImg(false);
       setUploadProgressText("");
+      await ocrPromise;
     }
   };
 
@@ -408,6 +553,44 @@ export function CardForm({
   const removeSkill = (idx: number) => {
     setSkills((prev) => prev.filter((_, i) => i !== idx));
   };
+
+  // Compute official auto card code:
+  // Guozhan: G.WEI 017 / G.WEI&WU 002 | Standard: SHU 001 / WEI&WU 001
+  const generatedCardCode = useMemo(() => {
+    const primary = factions.find((f) => f.id === factionId);
+    if (!primary) return "";
+    const primaryCode = primary.slug.toUpperCase();
+    const secondary =
+      secondaryFactionId && secondaryFactionId !== factionId
+        ? factions.find((f) => f.id === secondaryFactionId)
+        : null;
+    const facPrefix = secondary
+      ? `${primaryCode}&${secondary.slug.toUpperCase()}`
+      : primaryCode;
+    const modePrefix = gameMode === "guozhan" ? "G." : "";
+
+    const rawNum = packNumber.trim();
+    if (!rawNum) return "";
+    const formattedNum = rawNum.replace(/^(\d+)/, (digits) =>
+      digits.padStart(3, "0")
+    );
+    return `${modePrefix}${facPrefix} ${formattedNum}`;
+  }, [factions, factionId, secondaryFactionId, packNumber, gameMode]);
+
+  // Auto-update cardCode whenever faction or packNumber changes (if autoCardCode is enabled)
+  useEffect(() => {
+    if (!hasMountedCodeRef.current) {
+      hasMountedCodeRef.current = true;
+      // On create mode with initial packNumber, populate immediately; on edit mode keep saved code until user changes faction/number
+      if (mode === "create" && autoCardCode && generatedCardCode) {
+        setCardCode(generatedCardCode);
+      }
+      return;
+    }
+    if (autoCardCode) {
+      setCardCode(generatedCardCode);
+    }
+  }, [generatedCardCode, autoCardCode, mode]);
 
   // Close companion dropdown on outside click
   useEffect(() => {
@@ -669,10 +852,275 @@ export function CardForm({
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Section 1: Category, Factions & Pack */}
+        {/* Section 1 (TOP): Cloudinary Image Upload + Smart Auto-Fill OCR */}
+        <section className="surface-card rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
+                1. Ảnh thẻ bài (Cloudinary) &amp; Tự động điền OCR
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Kéo thả ảnh thẻ vào đây để tải lên Cloudinary — ở chế độ tạo mới, hệ thống sẽ tự động đọc Mã thẻ, Thế lực, Máu (gồm 2 mode Chủ/Phó nếu có -½ Âm Dương Ngư), Xưng hào, Tên tướng, Châu Liên và Kỹ năng!
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg border gold-border bg-[var(--bg-canvas)] p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setAutoOcrLang("vie")}
+                  className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
+                    autoOcrLang === "vie"
+                      ? "bg-[var(--accent-gold)] text-neutral-950"
+                      : "text-[var(--text-secondary)]"
+                  }`}
+                >
+                  Việt hóa
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAutoOcrLang("chi_sim")}
+                  className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
+                    autoOcrLang === "chi_sim"
+                      ? "bg-[var(--accent-gold)] text-neutral-950"
+                      : "text-[var(--text-secondary)]"
+                  }`}
+                >
+                  Trung (Giản)
+                </button>
+              </div>
+
+              <label className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-400 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={autoFillOnUpload}
+                  onChange={(e) => setAutoFillOnUpload(e.target.checked)}
+                />
+                <Sparkles className="h-3 w-3" />
+                Tự điền khi thả ảnh
+              </label>
+            </div>
+          </div>
+
+          {/* Quick label selector */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-[var(--text-secondary)]">
+              Nhãn cho ảnh tải lên:
+            </span>
+            <input
+              type="text"
+              value={manualImgLabel}
+              onChange={(e) => setManualImgLabel(e.target.value)}
+              placeholder="vd: Bản Việt hóa / Gốc TQ"
+              className="w-44 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs focus:border-[var(--accent-gold)] focus:outline-none"
+            />
+            {["Bản Việt hóa", "Bản gốc Trung", "Skin", "Mặt sau"].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setManualImgLabel(preset)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                  manualImgLabel === preset
+                    ? "bg-[var(--accent-gold-soft)] text-[var(--accent-gold)] border border-[var(--accent-gold)]/40"
+                    : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+
+          {/* Drag & Drop Upload Zone */}
+          <label
+            tabIndex={0}
+            onDragEnter={(e) => {
+              e.preventDefault();
+              setIsDraggingImg(true);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (!isDraggingImg) setIsDraggingImg(true);
+            }}
+            onDragLeave={(e) => {
+              e.preventDefault();
+              setIsDraggingImg(false);
+            }}
+            onDrop={handleDropImages}
+            onPaste={handlePasteImages}
+            className={`group flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-7 text-center transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--accent-gold)]/40 ${
+              isDraggingImg
+                ? "border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] scale-[1.005]"
+                : "gold-border bg-[var(--bg-canvas)] hover:border-[var(--accent-gold)]/70 hover:bg-[var(--accent-gold-soft)]/30"
+            } ${uploadingImg ? "pointer-events-none opacity-75" : ""}`}
+          >
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              disabled={uploadingImg}
+              className="hidden"
+              onChange={(e) => {
+                handleCloudinaryUploadFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+
+            {uploadingImg ? (
+              <>
+                <Loader2 className="h-9 w-9 animate-spin text-[var(--accent-gold)]" />
+                <p className="mt-3 text-sm font-semibold text-[var(--accent-gold)]">
+                  {uploadProgressText || "Đang đẩy ảnh lên Cloudinary..."}
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--accent-gold)]/40 bg-[var(--accent-gold-soft)] text-[var(--accent-gold)] group-hover:scale-105 transition-transform">
+                  <ImagePlus className="h-6 w-6" />
+                </div>
+                <p className="mt-3 text-sm font-semibold">
+                  {isDraggingImg
+                    ? "Thả ảnh vào đây để tải lên Cloudinary & Tự động điền"
+                    : "Kéo & thả ảnh thẻ bài vào đây, hoặc bấm để chọn tệp"}
+                </p>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  Hỗ trợ nhiều ảnh (PNG, JPG, WebP ≤ 10MB) • Hoặc bấm vào ô này rồi dán{" "}
+                  <kbd className="rounded border gold-border px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-primary)]">
+                    Ctrl+V
+                  </kbd>
+                </p>
+              </>
+            )}
+          </label>
+
+          {/* Live Smart Auto-Fill OCR Progress */}
+          {autoScanning && (
+            <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-400">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  {autoScanStep}
+                </span>
+                <span className="font-mono text-emerald-300">{autoScanPercent}%</span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/30">
+                <div
+                  className="h-full bg-emerald-400 transition-all duration-200"
+                  style={{ width: `${autoScanPercent}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Auto-Fill Result Summary Notice */}
+          {autoFillNotice && !autoScanning && (
+            <div className="flex items-start justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+              <div className="flex items-start gap-2">
+                <Sparkles className="h-4 w-4 shrink-0 mt-0.5 text-emerald-400" />
+                <span>{autoFillNotice}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAutoFillNotice(null)}
+                className="text-emerald-400 hover:text-emerald-200 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Optional Direct URL Input */}
+          <div className="flex gap-2">
+            <input
+              type="url"
+              value={manualImgUrl}
+              onChange={(e) => setManualImgUrl(e.target.value)}
+              placeholder="Hoặc dán URL ảnh trực tiếp (https://...)"
+              className="flex-1 rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs focus:border-[var(--accent-gold)] focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={handleAddImageUrl}
+              disabled={!manualImgUrl.trim()}
+              className="rounded-lg border gold-border px-3.5 py-2 text-xs font-medium hover:bg-[var(--bg-elevated)] disabled:opacity-40 cursor-pointer"
+            >
+              Thêm URL
+            </button>
+          </div>
+
+          {images.length > 0 && (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 pt-2">
+              {images.map((img) => (
+                <div
+                  key={img.id}
+                  className={`relative overflow-hidden rounded-xl border ${
+                    img.is_primary
+                      ? "border-[var(--accent-gold)] ring-2 ring-[var(--accent-gold)]/30"
+                      : "gold-border"
+                  }`}
+                >
+                  <img
+                    src={img.url}
+                    alt={img.label}
+                    className="aspect-[3/4] w-full object-cover bg-black/20"
+                  />
+                  <div className="p-2 bg-[var(--bg-canvas)] space-y-1.5">
+                    <input
+                      type="text"
+                      value={img.label}
+                      onChange={(e) =>
+                        setImages((prev) =>
+                          prev.map((item) =>
+                            item.id === img.id
+                              ? { ...item, label: e.target.value }
+                              : item
+                          )
+                        )
+                      }
+                      className="w-full rounded border gold-border bg-transparent px-1.5 py-0.5 text-[11px]"
+                    />
+                    <button
+                      type="button"
+                      disabled={autoScanning}
+                      onClick={() => runAutoFillFromSource(img.url)}
+                      className="w-full inline-flex items-center justify-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-1 text-[10px] font-semibold text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-50 cursor-pointer"
+                      title="Chạy OCR tự động từ ảnh này để điền lại các ô trong form"
+                    >
+                      <Wand2 className="h-3 w-3" />
+                      Quét &amp; tự điền form
+                    </button>
+                    <div className="flex items-center justify-between gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setPrimaryImage(img.id)}
+                        className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                          img.is_primary
+                            ? "bg-[var(--accent-gold)] text-neutral-950"
+                            : "border gold-border text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        <Star className="h-3 w-3" />
+                        {img.is_primary ? "Ảnh chính" : "Đặt chính"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeImage(img.id)}
+                        className="text-red-400 hover:text-red-300 p-1 cursor-pointer"
+                        title="Xóa ảnh"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Section 2: Category, Factions & Pack */}
         <section className="surface-card rounded-2xl p-5 space-y-4">
           <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
-            1. Phân loại Thế lực, Pack &amp; Số thứ tự
+            2. Phân loại Thế lực, Pack &amp; Số thứ tự
           </h2>
 
           {/* Game Mode (Quốc Chiến / Vương Triều) + Official/DIY toggles */}
@@ -848,39 +1296,59 @@ export function CardForm({
             </div>
           )}
 
-          {/* Manual Card Code & Pack Number */}
+          {/* Pack Number & Auto-synced Card Code */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Mã thẻ (tự nhập — vd: WEI 001, TRẬN-05)
-              </label>
-              <input
-                type="text"
-                value={cardCode}
-                onChange={(e) => setCardCode(e.target.value)}
-                placeholder="vd: TRẬN-01"
-                className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm font-mono focus:border-[var(--accent-gold)] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Số thứ tự trong Pack (tự nhập — vd: 1, 02, 15a)
+                Số thứ tự trong Pack (tự nhập — vd: 1, 14, 15a)
               </label>
               <input
                 type="text"
                 value={packNumber}
                 onChange={(e) => setPackNumber(e.target.value)}
-                placeholder="vd: 1"
+                placeholder="vd: 14"
+                className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm font-mono focus:border-[var(--accent-gold)] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <label className="text-xs font-medium text-[var(--text-secondary)]">
+                  Mã thẻ (tự động: WEI, SHU, WU, QUN, JIN + số)
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--accent-gold)] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={autoCardCode}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setAutoCardCode(next);
+                      if (next && generatedCardCode) {
+                        setCardCode(generatedCardCode);
+                      }
+                    }}
+                  />
+                  Tự động
+                </label>
+              </div>
+              <input
+                type="text"
+                value={cardCode}
+                onChange={(e) => {
+                  setAutoCardCode(false);
+                  setCardCode(e.target.value);
+                }}
+                placeholder={generatedCardCode || "vd: WEI 014"}
                 className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm font-mono focus:border-[var(--accent-gold)] focus:outline-none"
               />
             </div>
           </div>
         </section>
 
-        {/* Section 2: General Info */}
+        {/* Section 3: General Info */}
         <section className="surface-card rounded-2xl p-5 space-y-4">
           <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
-            2. Thông tin Tướng
+            3. Thông tin Tướng
           </h2>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1260,11 +1728,11 @@ export function CardForm({
           </div>
         </section>
 
-        {/* Section 3: Structured Skills */}
+        {/* Section 4: Structured Skills */}
         <section className="surface-card rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
-              3. Danh sách Kỹ năng (Có cấu trúc)
+              4. Danh sách Kỹ năng (Có cấu trúc)
             </h2>
             <button
               type="button"
@@ -1353,188 +1821,6 @@ export function CardForm({
               </div>
             ))}
           </div>
-        </section>
-
-        {/* Section 4: Cloudinary Image Gallery */}
-        <section className="surface-card rounded-2xl p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
-                4. Thư viện Hình ảnh (Cloudinary)
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Ảnh tải lên được lưu trực tiếp trên Cloudinary. Hỗ trợ nhiều ảnh (bản Việt hóa, bản gốc tiếng Trung, skin, mặt sau).
-              </p>
-            </div>
-          </div>
-
-          {/* Quick label selector */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-[var(--text-secondary)]">
-              Nhãn cho ảnh tải lên:
-            </span>
-            <input
-              type="text"
-              value={manualImgLabel}
-              onChange={(e) => setManualImgLabel(e.target.value)}
-              placeholder="vd: Bản Việt hóa / Gốc TQ"
-              className="w-44 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs focus:border-[var(--accent-gold)] focus:outline-none"
-            />
-            {["Bản Việt hóa", "Bản gốc Trung", "Skin", "Mặt sau"].map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => setManualImgLabel(preset)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-                  manualImgLabel === preset
-                    ? "bg-[var(--accent-gold-soft)] text-[var(--accent-gold)] border border-[var(--accent-gold)]/40"
-                    : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {preset}
-              </button>
-            ))}
-          </div>
-
-          {/* Drag & Drop Upload Zone */}
-          <label
-            tabIndex={0}
-            onDragEnter={(e) => {
-              e.preventDefault();
-              setIsDraggingImg(true);
-            }}
-            onDragOver={(e) => {
-              e.preventDefault();
-              if (!isDraggingImg) setIsDraggingImg(true);
-            }}
-            onDragLeave={(e) => {
-              e.preventDefault();
-              setIsDraggingImg(false);
-            }}
-            onDrop={handleDropImages}
-            onPaste={handlePasteImages}
-            className={`group flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-7 text-center transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--accent-gold)]/40 ${
-              isDraggingImg
-                ? "border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] scale-[1.005]"
-                : "gold-border bg-[var(--bg-canvas)] hover:border-[var(--accent-gold)]/70 hover:bg-[var(--accent-gold-soft)]/30"
-            } ${uploadingImg ? "pointer-events-none opacity-75" : ""}`}
-          >
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              disabled={uploadingImg}
-              className="hidden"
-              onChange={(e) => {
-                handleCloudinaryUploadFiles(e.target.files);
-                e.target.value = "";
-              }}
-            />
-
-            {uploadingImg ? (
-              <>
-                <Loader2 className="h-9 w-9 animate-spin text-[var(--accent-gold)]" />
-                <p className="mt-3 text-sm font-semibold text-[var(--accent-gold)]">
-                  {uploadProgressText || "Đang đẩy ảnh lên Cloudinary..."}
-                </p>
-              </>
-            ) : (
-              <>
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--accent-gold)]/40 bg-[var(--accent-gold-soft)] text-[var(--accent-gold)] group-hover:scale-105 transition-transform">
-                  <ImagePlus className="h-6 w-6" />
-                </div>
-                <p className="mt-3 text-sm font-semibold">
-                  {isDraggingImg
-                    ? "Thả ảnh vào đây để tải lên Cloudinary"
-                    : "Kéo & thả ảnh thẻ bài vào đây, hoặc bấm để chọn tệp"}
-                </p>
-                <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                  Hỗ trợ tải nhiều ảnh cùng lúc (PNG, JPG, WebP ≤ 10MB) • Hoặc bấm vào ô này rồi dán{" "}
-                  <kbd className="rounded border gold-border px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-primary)]">
-                    Ctrl+V
-                  </kbd>
-                </p>
-              </>
-            )}
-          </label>
-
-          {/* Optional Direct URL Input */}
-          <div className="flex gap-2">
-            <input
-              type="url"
-              value={manualImgUrl}
-              onChange={(e) => setManualImgUrl(e.target.value)}
-              placeholder="Hoặc dán URL ảnh trực tiếp (https://...)"
-              className="flex-1 rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs focus:border-[var(--accent-gold)] focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={handleAddImageUrl}
-              disabled={!manualImgUrl.trim()}
-              className="rounded-lg border gold-border px-3.5 py-2 text-xs font-medium hover:bg-[var(--bg-elevated)] disabled:opacity-40 cursor-pointer"
-            >
-              Thêm URL
-            </button>
-          </div>
-
-          {images.length > 0 && (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 pt-2">
-              {images.map((img) => (
-                <div
-                  key={img.id}
-                  className={`relative overflow-hidden rounded-xl border ${
-                    img.is_primary
-                      ? "border-[var(--accent-gold)] ring-2 ring-[var(--accent-gold)]/30"
-                      : "gold-border"
-                  }`}
-                >
-                  <img
-                    src={img.url}
-                    alt={img.label}
-                    className="aspect-[3/4] w-full object-cover bg-black/20"
-                  />
-                  <div className="p-2 bg-[var(--bg-canvas)] space-y-1.5">
-                    <input
-                      type="text"
-                      value={img.label}
-                      onChange={(e) =>
-                        setImages((prev) =>
-                          prev.map((item) =>
-                            item.id === img.id
-                              ? { ...item, label: e.target.value }
-                              : item
-                          )
-                        )
-                      }
-                      className="w-full rounded border gold-border bg-transparent px-1.5 py-0.5 text-[11px]"
-                    />
-                    <div className="flex items-center justify-between gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setPrimaryImage(img.id)}
-                        className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer ${
-                          img.is_primary
-                            ? "bg-[var(--accent-gold)] text-neutral-950"
-                            : "border gold-border text-[var(--text-secondary)]"
-                        }`}
-                      >
-                        <Star className="h-3 w-3" />
-                        {img.is_primary ? "Ảnh chính" : "Đặt chính"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeImage(img.id)}
-                        className="text-red-400 hover:text-red-300 p-1 cursor-pointer"
-                        title="Xóa ảnh"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </section>
 
         {/* Section 5: FAQ & Change Log Summary */}

@@ -53,6 +53,7 @@ export interface CardSkill {
   name: string;
   name_zh?: string | null;
   tags: string[];
+  frequency?: string | null;
   description: string;
   description_zh?: string | null;
 }

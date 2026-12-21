@@ -16,6 +16,7 @@ const skillSchema = z.object({
   name: z.string().min(1, "Tên kỹ năng không được để trống"),
   name_zh: z.string().nullable().optional(),
   tags: z.array(z.string()).default([]),
+  frequency: z.string().nullable().optional(),
   description: z.string().default(""),
   description_zh: z.string().nullable().optional(),
 });

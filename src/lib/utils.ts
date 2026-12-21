@@ -116,8 +116,19 @@ export const SKILL_TAG_OPTIONS = [
   "Trận Pháp Kỹ",
   "Chủ Tướng Kỹ",
   "Phó Tướng Kỹ",
+  "Diễn Sinh Kỹ",
   "Quốc Chiến",
   "DIY",
+] as const;
+
+export const SKILL_FREQUENCY_OPTIONS = [
+  "Giai đoạn ra bài 1 lần",
+  "Mỗi lượt 1 lần",
+  "Mỗi vòng chơi 1 lần",
+  "Mỗi người chơi 1 lần",
+  "Mỗi giai đoạn 1 lần",
+  "Mỗi ván đấu 1 lần",
+  "Mỗi lượt tối đa 2 lần",
 ] as const;
 
 export const GAME_MODE_LABELS: Record<string, string> = {

@@ -18,8 +18,9 @@ function formatSkillsForDiff(skills: CardSkill[] = []): string {
   return skills
     .map((s) => {
       const tags = s.tags?.length ? ` [${s.tags.join(", ")}]` : "";
+      const freq = s.frequency ? ` <${s.frequency}>` : "";
       const zh = s.name_zh ? ` (${s.name_zh})` : "";
-      return `• ${s.name}${zh}${tags}: ${s.description}`;
+      return `• ${s.name}${zh}${tags}${freq}: ${s.description}`;
     })
     .join("\n");
 }

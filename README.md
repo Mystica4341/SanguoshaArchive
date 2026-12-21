@@ -40,6 +40,12 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 ## Changelog
 
+### v0.5.0
+- **Smart Zone Auto-Fill OCR on Image Upload:** Moved the Cloudinary drag-and-drop uploader to the top of the card creation form. Dropping or pasting a Sanguosha card image automatically runs 0-quota browser OCR across card zones to auto-fill Game Mode (`G.` → Guozhan vs Standard), Faction / Dual-Faction (`G.WEI&WU 002`, `G.WU&QUN 001`, `G.SHU 017`, `SHU 001`), Pack Number, Card Code, General Title & Name, Companion banner (`Châu Liên`), Yin-Yang / Magatama HP count, and dynamically split structured Skills.
+- **Auto Position-HP Detection (`-½` Yin-Yang):** Automatically activates 2-mode Position HP (`Main / Deputy`) and adjusts HP by `±0.5` when a card's *Chủ Tướng Kỹ* or *Phó Tướng Kỹ* includes the half Yin-Yang modifier.
+- **Official Auto Card Code Format:** Auto-syncs Card Code as `G.WEI 017` / `G.WEI&WU 002` in Guozhan mode and `SHU 001` / `WEI&WU 001` in Standard mode.
+- **Custom Sanguosha Favicon:** Added the official Sanguosha icon (`src/app/icon.jpg` & `src/app/apple-icon.jpg`) for browser tabs.
+
 ### v0.4.0
 - **Dual HP Modes (Position-Based HP):** Added a 2-mode HP selector in the card editor supporting both **Standard / Max HP** (`4`, `3/4`) and **Guozhan Position HP (Main / Deputy)** (`Chủ 2 / Phó 1.5` on detail & compare views, `2 | 1.5` on grid/table cards) with quick `±0.5` offset buttons.
 - **Multi-Select Companion Picker (2-Way Auto-Link):** Replaced the plain-text Companion field with a searchable multi-select card picker (prioritizing same-faction & Guozhan generals) plus fallback names for unindexed generals. Linked companions automatically appear bidirectionally on both generals' detail pages as clickable chips.
