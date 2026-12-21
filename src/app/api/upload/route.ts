@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserWithProfile } from "@/lib/supabase/server";
+import { requireActiveUser } from "@/lib/auth-guard";
 import { isCloudinaryConfigured, isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   deleteCloudinaryImages,
@@ -16,13 +17,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const { user } = await getCurrentUserWithProfile();
-  if (!user) {
-    return NextResponse.json(
-      { error: "Bạn cần đăng nhập để tải ảnh lên." },
-      { status: 401 }
-    );
-  }
+  const guard = await requireActiveUser();
+  if (!guard.ok) return guard.response;
 
   if (!isCloudinaryConfigured()) {
     return NextResponse.json(

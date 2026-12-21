@@ -3,6 +3,7 @@ import {
   createServerSupabaseClient,
   getCurrentUserWithProfile,
 } from "@/lib/supabase/server";
+import { requireActiveUser } from "@/lib/auth-guard";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 export async function PATCH(
@@ -14,10 +15,8 @@ export async function PATCH(
   }
 
   const { commentId } = await context.params;
-  const { user, profile } = await getCurrentUserWithProfile();
-  if (!user || !profile) {
-    return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
-  }
+  const guard = await requireActiveUser();
+  if (!guard.ok) return guard.response;
 
   const supabase = await createServerSupabaseClient();
   if (!supabase) return NextResponse.json({ error: "Supabase chưa sẵn sàng." }, { status: 503 });

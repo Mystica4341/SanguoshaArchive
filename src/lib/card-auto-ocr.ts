@@ -43,6 +43,7 @@ const SKILL_TAG_DETECTORS: Array<{ re: RegExp; tag: string }> = [
 ];
 
 const SKILL_FREQ_DETECTORS: Array<{ re: RegExp; freq: string }> = [
+  { re: /mỗi\s*lượt\s*(?:1|một)\s*hạng\s*mục\s*(?:1|một)\s*lần/i, freq: "Mỗi lượt 1 hạng mục 1 lần" },
   { re: /giai\s*đoạn\s*ra\s*bài\s*(?:1|một)\s*lần|出牌阶段限一次/i, freq: "Giai đoạn ra bài 1 lần" },
   { re: /mỗi\s*lượt\s*(?:1|một)\s*lần|每回合限一次/i, freq: "Mỗi lượt 1 lần" },
   { re: /mỗi\s*vòng\s*(?:chơi\s*)?(?:1|một)\s*lần|每轮限一次/i, freq: "Mỗi vòng chơi 1 lần" },
@@ -52,17 +53,36 @@ const SKILL_FREQ_DETECTORS: Array<{ re: RegExp; freq: string }> = [
   { re: /mỗi\s*lượt\s*(?:tối\s*đa\s*)?2\s*lần|每回合限两次/i, freq: "Mỗi lượt tối đa 2 lần" },
 ];
 
-function detectSkillFrequency(desc: string): string | null {
+function detectSkillFrequency(
+  desc: string,
+  customFrequencies: string[] = []
+): string | null {
+  // First check longest Admin-configured custom frequencies (exact case-insensitive match)
+  const sortedCustom = [...customFrequencies].sort((a, b) => b.length - a.length);
+  const descLower = desc.toLowerCase().replace(/\s+/g, " ");
+  for (const freq of sortedCustom) {
+    const fLower = freq.trim().toLowerCase().replace(/\s+/g, " ");
+    if (fLower.length >= 4 && descLower.includes(fLower)) {
+      return freq;
+    }
+  }
   for (const { re, freq } of SKILL_FREQ_DETECTORS) {
     if (re.test(desc)) return freq;
   }
   return null;
 }
 
-function detectSkillTags(desc: string): string[] {
+function detectSkillTags(desc: string, customTags: string[] = []): string[] {
   const tags: string[] = [];
   for (const { re, tag } of SKILL_TAG_DETECTORS) {
     if (re.test(desc) && !tags.includes(tag)) {
+      tags.push(tag);
+    }
+  }
+  const descLower = desc.toLowerCase().replace(/\s+/g, " ");
+  for (const tag of customTags) {
+    const tLower = tag.trim().toLowerCase().replace(/\s+/g, " ");
+    if (tLower.length >= 4 && descLower.includes(tLower) && !tags.includes(tag)) {
       tags.push(tag);
     }
   }
@@ -750,10 +770,14 @@ export async function extractCardFromImage(
   source: File | string,
   options: {
     lang?: "vie" | "chi_sim";
+    customTags?: string[];
+    customFrequencies?: string[];
     onProgress?: ProgressCallback;
   } = {}
 ): Promise<AutoExtractedCard> {
   const lang = options.lang ?? "vie";
+  const customTags = options.customTags ?? [];
+  const customFrequencies = options.customFrequencies ?? [];
   const progress = options.onProgress ?? (() => {});
 
   progress("Đang tải ảnh thẻ bài lên Canvas...", 8);
@@ -967,7 +991,7 @@ export async function extractCardFromImage(
         const skDesc = cleanSkillDescription(descOcr.data.text);
 
         if (skDesc.length > 3 || skName.length > 1) {
-          const tags = detectSkillTags(skDesc);
+          const tags = detectSkillTags(skDesc, customTags);
           if (band.isDerivative && !tags.includes("Diễn Sinh Kỹ")) {
             tags.unshift("Diễn Sinh Kỹ");
           }
@@ -976,7 +1000,7 @@ export async function extractCardFromImage(
             name: skName,
             name_zh: null,
             tags,
-            frequency: detectSkillFrequency(skDesc),
+            frequency: detectSkillFrequency(skDesc, customFrequencies),
             description: skDesc,
           });
         }

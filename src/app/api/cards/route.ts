@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   createServerSupabaseClient,
-  getCurrentUserWithProfile,
 } from "@/lib/supabase/server";
+import { requireActiveUser } from "@/lib/auth-guard";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getCards } from "@/lib/data-service";
 import { extractCardSnapshot } from "@/lib/diff";
@@ -104,13 +104,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const { user, profile } = await getCurrentUserWithProfile();
-  if (!user || !profile) {
-    return NextResponse.json(
-      { error: "Bạn cần đăng nhập để thêm lá bài mới." },
-      { status: 401 }
-    );
-  }
+  const guard = await requireActiveUser();
+  if (!guard.ok) return guard.response;
+  const { user, profile } = guard;
 
   const supabase = await createServerSupabaseClient();
   if (!supabase) {

@@ -40,6 +40,13 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 ## Changelog
 
+### v0.7.0
+- **Tabbed Admin Panel (`/admin`):** Reorganized administration into 4 clean tabs — **Users & Ban**, **Skill Tags & Frequencies**, **Packs & Factions**, and **Settings & Backup**.
+- **Account Ban System:** Admins can permanently or temporarily ban accounts (by days + custom reason) and unban anytime. Banned users see a global ban notice banner and are blocked from all write operations (cards, packs, uploads, comments, profile edits) at both API and PostgreSQL RLS layers.
+- **Dynamic Skill Taxonomy Management:** Moved skill type tags (with custom badge colors) and trigger frequencies (e.g. *Giai đoạn ra bài 1 lần, Mỗi lượt 1 hạng mục 1 lần, Mỗi vòng chơi 1 lần...*) into Supabase (`skill_taxonomy`), automatically synced to card forms, detail/compare views, and Browser OCR auto-matching.
+- **Full Pack & Faction Editing:** Admins can now edit Pack metadata (name, prefix, mode, DIY flag, sort order) and edit/delete Factions directly inside `/admin`.
+- **Admin Original View & Logout Auto-Reload:** Admins view clean unwatermarked originals everywhere while non-admins always receive server-baked watermarked images; logging out now reloads the page cleanly; card detail Back buttons always navigate to the primary game mode (**Guozhan** or **Standard**).
+
 ### v0.6.0
 - **Unremovable Server-Side Watermark Protection:** Added a Sharp-powered server-side image proxy (`/api/card-image/[cardId]/[imageId]`) that permanently bakes `public/watermark.png` into the center of every card image for viewing, right-click *Save Image As*, and public downloads. Raw Cloudinary URLs are completely hidden from non-admin browsers, APIs, changelog snapshots, and JSON exports.
 - **Admin Original Download:** Admins receive a dedicated **Download Original (Admin)** button (`?original=1&download=1`) verified server-side against Supabase session roles to download clean unwatermarked originals.

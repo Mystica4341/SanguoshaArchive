@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { CardDetailClient } from "@/components/CardDetailClient";
-import { getCardDetailBySlug } from "@/lib/data-service";
+import { getCardDetailBySlug, getSkillTaxonomy } from "@/lib/data-service";
 import { getCurrentUserWithProfile } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -11,9 +11,10 @@ export default async function CardDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [{ card, variants, companionCards, changelogs, comments }, { profile }] =
+  const [{ card, variants, companionCards, changelogs, comments }, skillTaxonomy, { profile }] =
     await Promise.all([
       getCardDetailBySlug(slug),
+      getSkillTaxonomy(),
       getCurrentUserWithProfile(),
     ]);
 
@@ -28,6 +29,7 @@ export default async function CardDetailPage({
       companionCards={companionCards}
       changelogs={changelogs}
       initialComments={comments}
+      skillTaxonomy={skillTaxonomy}
       profile={profile}
     />
   );

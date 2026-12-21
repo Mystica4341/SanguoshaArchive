@@ -28,6 +28,7 @@ import type {
   Faction,
   HpMode,
   Pack,
+  SkillTaxonomyItem,
 } from "@/types/database";
 import {
   getEffectiveGameMode,
@@ -49,6 +50,7 @@ interface CardFormProps {
   factions: Faction[];
   initialPacks: Pack[];
   availableCards?: CardWithRelations[];
+  skillTaxonomy?: SkillTaxonomyItem[];
   defaultIsDiy?: boolean;
   defaultGameMode?: "guozhan" | "standard";
   isLoggedIn: boolean;
@@ -60,10 +62,34 @@ export function CardForm({
   factions,
   initialPacks,
   availableCards = [],
+  skillTaxonomy = [],
   defaultIsDiy = false,
   defaultGameMode = "guozhan",
   isLoggedIn,
 }: CardFormProps) {
+  const dynamicTags = useMemo(() => {
+    const dbTags = skillTaxonomy.filter((t) => t.kind === "tag");
+    if (dbTags.length > 0) return dbTags;
+    return SKILL_TAG_OPTIONS.map((name, idx) => ({
+      id: `def-t-${idx}`,
+      kind: "tag" as const,
+      name,
+      color_hex: name === "Diễn Sinh Kỹ" ? "#171717" : null,
+      sort_order: idx,
+    }));
+  }, [skillTaxonomy]);
+
+  const dynamicFrequencies = useMemo(() => {
+    const dbFreqs = skillTaxonomy.filter((t) => t.kind === "frequency");
+    if (dbFreqs.length > 0) return dbFreqs;
+    return SKILL_FREQUENCY_OPTIONS.map((name, idx) => ({
+      id: `def-f-${idx}`,
+      kind: "frequency" as const,
+      name,
+      color_hex: "#10b981",
+      sort_order: idx,
+    }));
+  }, [skillTaxonomy]);
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -382,6 +408,8 @@ export function CardForm({
     try {
       const extracted = await extractCardFromImage(source, {
         lang: autoOcrLang,
+        customTags: dynamicTags.map((t) => t.name),
+        customFrequencies: dynamicFrequencies.map((f) => f.name),
         onProgress: (step, percent) => {
           setAutoScanStep(step);
           setAutoScanPercent(percent);
@@ -1795,9 +1823,9 @@ export function CardForm({
                     title="Tần suất / Giới hạn phát động"
                   >
                     <option value="">Tần suất: Không giới hạn / Không chọn</option>
-                    {SKILL_FREQUENCY_OPTIONS.map((freq) => (
-                      <option key={freq} value={freq}>
-                        {freq}
+                    {dynamicFrequencies.map((freq) => (
+                      <option key={freq.id} value={freq.name}>
+                        {freq.name}
                       </option>
                     ))}
                   </select>
@@ -1808,12 +1836,15 @@ export function CardForm({
                   <span className="text-[11px] text-[var(--text-secondary)] mr-1">
                     Nhãn:
                   </span>
-                  {SKILL_TAG_OPTIONS.map((tag) => {
+                  {dynamicTags.map((tagItem) => {
+                    const tag = tagItem.name;
                     const selected = skill.tags.includes(tag);
                     const isDeriv = tag === "Diễn Sinh Kỹ";
+                    const customColor =
+                      !isDeriv && tagItem.color_hex ? tagItem.color_hex : null;
                     return (
                       <button
-                        key={tag}
+                        key={tagItem.id}
                         type="button"
                         onClick={() => toggleSkillTag(idx, tag)}
                         title={
@@ -1821,10 +1852,23 @@ export function CardForm({
                             ? "Diễn Sinh Kỹ (衍生技 — Kỹ năng thêm nền đen chữ vàng)"
                             : undefined
                         }
+                        style={
+                          selected && customColor
+                            ? {
+                                backgroundColor: customColor,
+                                borderColor: customColor,
+                                color: "#ffffff",
+                              }
+                            : !selected && customColor
+                            ? { borderColor: `${customColor}66` }
+                            : undefined
+                        }
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
                           selected
                             ? isDeriv
                               ? "border border-amber-400 bg-neutral-950 text-amber-300 font-bold"
+                              : customColor
+                              ? "border font-semibold"
                               : "bg-[var(--accent-gold)] text-neutral-950 font-semibold"
                             : isDeriv
                             ? "border border-amber-500/40 bg-neutral-950/60 text-amber-300/80 hover:text-amber-300"

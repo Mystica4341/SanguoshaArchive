@@ -1,5 +1,5 @@
 import { CompareClient } from "@/components/CompareClient";
-import { getCards } from "@/lib/data-service";
+import { getCards, getSkillTaxonomy } from "@/lib/data-service";
 
 export const dynamic = "force-dynamic";
 
@@ -13,11 +13,15 @@ export default async function ComparePage({
   searchParams: Promise<{ left?: string; right?: string }>;
 }) {
   const sp = await searchParams;
-  const cards = await getCards();
+  const [cards, skillTaxonomy] = await Promise.all([
+    getCards(),
+    getSkillTaxonomy(),
+  ]);
 
   return (
     <CompareClient
       cards={cards}
+      skillTaxonomy={skillTaxonomy}
       initialLeftSlug={sp.left}
       initialRightSlug={sp.right}
     />

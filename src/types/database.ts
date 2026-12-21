@@ -6,8 +6,22 @@ export interface Profile {
   display_name: string;
   avatar_url: string | null;
   role: UserRole;
+  is_banned?: boolean;
+  banned_until?: string | null;
+  ban_reason?: string | null;
   created_at: string;
   updated_at?: string;
+}
+
+export type SkillTaxonomyKind = "tag" | "frequency";
+
+export interface SkillTaxonomyItem {
+  id: string;
+  kind: SkillTaxonomyKind;
+  name: string;
+  color_hex: string | null;
+  sort_order: number;
+  created_at?: string;
 }
 
 export interface Faction {

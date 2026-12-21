@@ -1,6 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import type { CardImage, HpMode } from "@/types/database";
+import type { CardImage, HpMode, Profile } from "@/types/database";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -104,6 +104,12 @@ export function getPrimaryImage(images?: CardImage[] | null): CardImage | null {
   return images.find((img) => img.is_primary) ?? images[0];
 }
 
+export function isProfileBanned(profile?: Profile | null): boolean {
+  if (!profile?.is_banned) return false;
+  if (!profile.banned_until) return true;
+  return new Date(profile.banned_until).getTime() > Date.now();
+}
+
 export const SKILL_TAG_OPTIONS = [
   "Chủ Động",
   "Bị Động",
@@ -124,6 +130,7 @@ export const SKILL_TAG_OPTIONS = [
 export const SKILL_FREQUENCY_OPTIONS = [
   "Giai đoạn ra bài 1 lần",
   "Mỗi lượt 1 lần",
+  "Mỗi lượt 1 hạng mục 1 lần",
   "Mỗi vòng chơi 1 lần",
   "Mỗi người chơi 1 lần",
   "Mỗi giai đoạn 1 lần",

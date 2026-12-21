@@ -6,6 +6,7 @@ import {
   getCards,
   getFactions,
   getPacks,
+  getSkillTaxonomy,
 } from "@/lib/data-service";
 import { getCurrentUserWithProfile } from "@/lib/supabase/server";
 
@@ -17,12 +18,13 @@ export default async function EditCardPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [{ card }, factions, packs, availableCards, { user }] =
+  const [{ card }, factions, packs, availableCards, skillTaxonomy, { user }] =
     await Promise.all([
       getCardDetailBySlug(slug),
       getFactions(),
       getPacks(),
       getCards(),
+      getSkillTaxonomy(),
       getCurrentUserWithProfile(),
     ]);
 
@@ -38,6 +40,7 @@ export default async function EditCardPage({
         factions={factions}
         initialPacks={packs}
         availableCards={availableCards}
+        skillTaxonomy={skillTaxonomy}
         isLoggedIn={Boolean(user)}
       />
     </Suspense>

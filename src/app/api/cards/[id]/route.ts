@@ -3,6 +3,7 @@ import {
   createServerSupabaseClient,
   getCurrentUserWithProfile,
 } from "@/lib/supabase/server";
+import { requireActiveUser } from "@/lib/auth-guard";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { cardPayloadSchema } from "../route";
 import { computeCardDiff, extractCardSnapshot } from "@/lib/diff";
@@ -23,13 +24,9 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  const { user, profile } = await getCurrentUserWithProfile();
-  if (!user || !profile) {
-    return NextResponse.json(
-      { error: "Bạn cần đăng nhập để chỉnh sửa lá bài." },
-      { status: 401 }
-    );
-  }
+  const guard = await requireActiveUser();
+  if (!guard.ok) return guard.response;
+  const { user, profile } = guard;
 
   const supabase = await createServerSupabaseClient();
   if (!supabase) {

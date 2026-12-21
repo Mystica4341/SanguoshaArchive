@@ -3,21 +3,32 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeftRight, ExternalLink, GitCompare, Heart, Sparkles } from "lucide-react";
-import type { CardWithRelations } from "@/types/database";
+import type { CardWithRelations, SkillTaxonomyItem } from "@/types/database";
 import { formatHp, getPrimaryImage } from "@/lib/utils";
 import { FactionBadge } from "./FactionBadge";
 
 interface CompareClientProps {
   cards: CardWithRelations[];
+  skillTaxonomy?: SkillTaxonomyItem[];
   initialLeftSlug?: string;
   initialRightSlug?: string;
 }
 
 export function CompareClient({
   cards,
+  skillTaxonomy = [],
   initialLeftSlug,
   initialRightSlug,
 }: CompareClientProps) {
+  const tagColorMap = useMemo(
+    () =>
+      new Map(
+        skillTaxonomy
+          .filter((t) => t.kind === "tag" && t.color_hex)
+          .map((t) => [t.name, t.color_hex as string])
+      ),
+    [skillTaxonomy]
+  );
   // Default to first two variants of the same general if available (e.g. Tào Tháo Tiêu Chuẩn vs Giới Hạn)
   const defaultPair = useMemo(() => {
     const byName = new Map<string, CardWithRelations[]>();
@@ -250,18 +261,31 @@ export function CompareClient({
                           {sk.frequency}
                         </span>
                       )}
-                      {sk.tags?.map((t) => (
-                        <span
-                          key={t}
-                          className={
-                            t === "Diễn Sinh Kỹ"
-                              ? "rounded border border-amber-400/60 bg-neutral-950 px-1.5 py-0.5 text-[10px] font-bold text-amber-300"
-                              : "rounded bg-[var(--accent-gold-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-gold)]"
-                          }
-                        >
-                          {t}
-                        </span>
-                      ))}
+                      {sk.tags?.map((t) => {
+                        const isDeriv = t === "Diễn Sinh Kỹ";
+                        const tColor = !isDeriv ? tagColorMap.get(t) : null;
+                        return (
+                          <span
+                            key={t}
+                            style={
+                              tColor
+                                ? {
+                                    backgroundColor: `${tColor}22`,
+                                    borderColor: `${tColor}66`,
+                                    color: tColor,
+                                  }
+                                : undefined
+                            }
+                            className={
+                              isDeriv
+                                ? "rounded border border-amber-400/60 bg-neutral-950 px-1.5 py-0.5 text-[10px] font-bold text-amber-300"
+                                : "rounded border border-transparent bg-[var(--accent-gold-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-gold)]"
+                            }
+                          >
+                            {t}
+                          </span>
+                        );
+                      })}
                     </div>
                     {status === "unique" && (
                       <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">

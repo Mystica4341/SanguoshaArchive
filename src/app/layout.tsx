@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { Navbar } from "@/components/Navbar";
 import { getCurrentUserWithProfile } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { formatDateVi, isProfileBanned } from "@/lib/utils";
 
 const beVietnamPro = Be_Vietnam_Pro({
   subsets: ["latin", "vietnamese"],
@@ -48,6 +49,16 @@ export default async function RootLayout({
                 <code className="rounded bg-black/30 px-1.5 py-0.5">.env.local</code>{" "}
                 theo hướng dẫn trong{" "}
                 <code className="rounded bg-black/30 px-1.5 py-0.5">SETUP.md</code>.
+              </div>
+            )}
+
+            {profile && isProfileBanned(profile) && (
+              <div className="border-b border-red-500/40 bg-red-500/15 px-4 py-2.5 text-center text-xs text-red-300">
+                <span className="font-bold">Tài khoản của bạn đang bị khóa quyền chỉnh sửa</span>
+                {profile.banned_until
+                  ? ` đến ${formatDateVi(profile.banned_until)}`
+                  : " (vĩnh viễn)"}
+                {profile.ban_reason ? ` — Lý do: ${profile.ban_reason}` : ""}. Bạn vẫn có thể xem kho bài ở chế độ chỉ đọc.
               </div>
             )}
 

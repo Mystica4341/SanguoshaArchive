@@ -26,6 +26,7 @@ import type {
   CardComment,
   CardWithRelations,
   Profile,
+  SkillTaxonomyItem,
 } from "@/types/database";
 import {
   formatDateVi,
@@ -47,6 +48,7 @@ interface CardDetailClientProps {
   companionCards: CardWithRelations[];
   changelogs: CardChangelog[];
   initialComments: CardComment[];
+  skillTaxonomy?: SkillTaxonomyItem[];
   profile: Profile | null;
 }
 
@@ -56,8 +58,19 @@ export function CardDetailClient({
   companionCards,
   changelogs,
   initialComments,
+  skillTaxonomy = [],
   profile,
 }: CardDetailClientProps) {
+  const tagColorMap = new Map(
+    skillTaxonomy
+      .filter((t) => t.kind === "tag" && t.color_hex)
+      .map((t) => [t.name, t.color_hex as string])
+  );
+  const freqColorMap = new Map(
+    skillTaxonomy
+      .filter((t) => t.kind === "frequency" && t.color_hex)
+      .map((t) => [t.name, t.color_hex as string])
+  );
   const router = useRouter();
   const primary = getPrimaryImage(card.images);
   const [activeImageUrl, setActiveImageUrl] = useState<string | null>(
@@ -576,23 +589,50 @@ export function CardDetailClient({
                             {sk.name_zh}
                           </span>
                         )}
-                        {sk.frequency && (
-                          <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-400">
-                            {sk.frequency}
-                          </span>
-                        )}
-                        {sk.tags?.map((tag) => (
-                          <span
-                            key={tag}
-                            className={
-                              tag === "Diễn Sinh Kỹ"
-                                ? "rounded-full border border-amber-400/60 bg-neutral-950 px-2 py-0.5 text-[11px] font-bold text-amber-300"
-                                : "rounded-full bg-[var(--accent-gold-soft)] border border-[var(--accent-gold)]/30 px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-gold)]"
-                            }
-                          >
-                            {tag}
-                          </span>
-                        ))}
+                        {sk.frequency && (() => {
+                          const fColor = freqColorMap.get(sk.frequency);
+                          return (
+                            <span
+                              style={
+                                fColor
+                                  ? {
+                                      backgroundColor: `${fColor}22`,
+                                      borderColor: `${fColor}66`,
+                                      color: fColor,
+                                    }
+                                  : undefined
+                              }
+                              className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-400"
+                            >
+                              {sk.frequency}
+                            </span>
+                          );
+                        })()}
+                        {sk.tags?.map((tag) => {
+                          const isDeriv = tag === "Diễn Sinh Kỹ";
+                          const tColor = !isDeriv ? tagColorMap.get(tag) : null;
+                          return (
+                            <span
+                              key={tag}
+                              style={
+                                tColor
+                                  ? {
+                                      backgroundColor: `${tColor}22`,
+                                      borderColor: `${tColor}66`,
+                                      color: tColor,
+                                    }
+                                  : undefined
+                              }
+                              className={
+                                isDeriv
+                                  ? "rounded-full border border-amber-400/60 bg-neutral-950 px-2 py-0.5 text-[11px] font-bold text-amber-300"
+                                  : "rounded-full bg-[var(--accent-gold-soft)] border border-[var(--accent-gold)]/30 px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-gold)]"
+                              }
+                            >
+                              {tag}
+                            </span>
+                          );
+                        })}
                       </div>
                       <p className="text-sm leading-relaxed whitespace-pre-line">
                         {sk.description}

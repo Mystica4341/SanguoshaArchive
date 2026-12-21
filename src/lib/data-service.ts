@@ -10,7 +10,13 @@ import {
   DEMO_FACTIONS,
   DEMO_PACKS,
 } from "./demo-data";
-import { getEffectiveGameMode, naturalCompare, normalizeName } from "./utils";
+import {
+  getEffectiveGameMode,
+  naturalCompare,
+  normalizeName,
+  SKILL_FREQUENCY_OPTIONS,
+  SKILL_TAG_OPTIONS,
+} from "./utils";
 import type {
   CardChangelog,
   CardComment,
@@ -18,6 +24,7 @@ import type {
   CardWithRelations,
   Faction,
   Pack,
+  SkillTaxonomyItem,
 } from "@/types/database";
 
 /**
@@ -55,6 +62,45 @@ function sanitizeChangelogs(logs: CardChangelog[]): CardChangelog[] {
       ? { ...log.snapshot_after, images: [] }
       : {},
   }));
+}
+
+export function getDefaultSkillTaxonomy(): SkillTaxonomyItem[] {
+  const tags: SkillTaxonomyItem[] = SKILL_TAG_OPTIONS.map((name, idx) => ({
+    id: `default-tag-${idx}`,
+    kind: "tag",
+    name,
+    color_hex: name === "Diễn Sinh Kỹ" ? "#171717" : null,
+    sort_order: idx + 1,
+  }));
+  const freqs: SkillTaxonomyItem[] = SKILL_FREQUENCY_OPTIONS.map(
+    (name, idx) => ({
+      id: `default-freq-${idx}`,
+      kind: "frequency",
+      name,
+      color_hex: "#10b981",
+      sort_order: idx + 1,
+    })
+  );
+  return [...tags, ...freqs];
+}
+
+export async function getSkillTaxonomy(): Promise<SkillTaxonomyItem[]> {
+  if (!isSupabaseConfigured()) {
+    return getDefaultSkillTaxonomy();
+  }
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return getDefaultSkillTaxonomy();
+
+  const { data, error } = await supabase
+    .from("skill_taxonomy")
+    .select("*")
+    .order("sort_order", { ascending: true })
+    .order("name", { ascending: true });
+
+  if (error || !data || data.length === 0) {
+    return getDefaultSkillTaxonomy();
+  }
+  return data as SkillTaxonomyItem[];
 }
 
 export async function getFactions(): Promise<Faction[]> {

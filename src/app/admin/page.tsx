@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
 import { AdminDashboard } from "@/components/AdminDashboard";
-import { getFactions, getPacks } from "@/lib/data-service";
+import { getFactions, getPacks, getSkillTaxonomy } from "@/lib/data-service";
 import { getCurrentUserWithProfile } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -11,10 +11,11 @@ export const metadata = {
 };
 
 export default async function AdminPage() {
-  const [{ user, profile }, factions, packs] = await Promise.all([
+  const [{ user, profile }, factions, packs, skillTaxonomy] = await Promise.all([
     getCurrentUserWithProfile(),
     getFactions(),
     getPacks(),
+    getSkillTaxonomy(),
   ]);
 
   if (!user || !profile || profile.role !== "admin") {
@@ -25,7 +26,7 @@ export default async function AdminPage() {
           Yêu cầu quyền Admin
         </h1>
         <p className="text-xs text-[var(--text-secondary)]">
-          Chỉ tài khoản có vai trò Admin mới có thể truy cập trang quản trị Pack, Thế lực, Discord Webhook và phân quyền.
+          Chỉ tài khoản có vai trò Admin mới có thể truy cập trang quản trị Pack, Thế lực, Tag kỹ năng, Ban tài khoản và Discord Webhook.
         </p>
         <div className="pt-2">
           <Link
@@ -43,6 +44,7 @@ export default async function AdminPage() {
     <AdminDashboard
       initialFactions={factions}
       initialPacks={packs}
+      initialSkillTaxonomy={skillTaxonomy}
       currentUserId={user.id}
     />
   );

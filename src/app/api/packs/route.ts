@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  createServerSupabaseClient,
-  getCurrentUserWithProfile,
-} from "@/lib/supabase/server";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { requireActiveUser } from "@/lib/auth-guard";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getPacks } from "@/lib/data-service";
 import { slugify } from "@/lib/utils";
@@ -40,13 +38,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const { user } = await getCurrentUserWithProfile();
-  if (!user) {
-    return NextResponse.json(
-      { error: "Bạn cần đăng nhập để tạo Pack mới." },
-      { status: 401 }
-    );
-  }
+  const guard = await requireActiveUser();
+  if (!guard.ok) return guard.response;
+  const { user } = guard;
 
   const supabase = await createServerSupabaseClient();
   if (!supabase) return NextResponse.json({ error: "Supabase chưa sẵn sàng." }, { status: 503 });
