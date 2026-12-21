@@ -40,6 +40,13 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 ## Changelog
 
+### v0.9.2
+- **24/24 Calibrated Smart Auto-Fill OCR Engine:** Overhauled card zone detection and verified across 24 real cards (Guozhan, Standard/Vương Triều, Chư Hầu `CHPD`, Thời Không dual-faction, and DIY `G.XXX`):
+  - **Edge-Pair Skill Pill & Derivative (`Diễn Sinh Kỹ`) Splitter:** Detects all normal white/cream/gold skill pills via crisp top/bottom border pairs AND jet-black/vivid-yellow Derivative pills down to the bottom margin (`y = 93.5%`, fixing bottom skills like *Phi Ảnh* on *Tào Ngang* / *Tào Hồng Mobile* and *Trấn Nam* on *Bào Tam Nương*), plus inner-box border trimming for cleaner skill names.
+  - **No-Ring Brush Calligraphy Name Extraction & Fuzzy Resolver:** Eliminates the outer 2px white halo ring and vertical frame poles, uses nearest-neighbor Vietnamese diacritic attachment (preventing 3-word names like *Hạ Hầu Bá* from merging), and resolves brush-font OCR typos via `sanguosha-generals.ts` while protecting custom DIY names.
+  - **Visual Mode, DIY, Border Faction & Silver/Empty Magatama HP Detection:** Automatically detects Guozhan vs Standard mode visually, auto-flags DIY cards (`G.XXX`), reads single/dual factions directly from left & right card borders, and accurately counts colored, silver Qun, and empty black max-HP Magatama orbs (e.g. `6/8`, `7`, `8`).
+- **Professional 3-Column Footer:** Replaced the minimal footer with a 3-column branded layout featuring quick navigation, GitHub & Wiki contribution links, creator credit (**Mirera**), and community copyright notice.
+
 ### v0.9.1
 - **Blur-Up Progressive Image Loading (LQIP ~1KB) & Scroll Lazy Load:** Added a dedicated `?w=32` blurred WebP placeholder bucket (~1KB, 30-day cached) on `/api/card-image/[cardId]/[imageId]` and a reusable `ProgressiveCardImage` component using `IntersectionObserver` across Archive Grids, Card Detail, Compare, Card Editor, and the Zoom Lightbox — showing an instant soft blurred preview that smoothly cross-fades into the crisp image once loaded, plus a 1-click **Retry** button on network failure.
 

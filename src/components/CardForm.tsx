@@ -318,6 +318,10 @@ export function CardForm({
         extracted.gameMode === "guozhan" ? "Chế độ Quốc Chiến" : "Chế độ Vương Triều"
       );
     }
+    if (extracted.isDiy) {
+      setIsDiy(true);
+      filledItems.push("Bài DIY");
+    }
     if (extracted.factionSlug) {
       const f1 = factions.find((f) => f.slug === extracted.factionSlug);
       if (f1) {
@@ -417,6 +421,12 @@ export function CardForm({
         lang: autoOcrLang,
         customTags: dynamicTags.map((t) => t.name),
         customFrequencies: dynamicFrequencies.map((f) => f.name),
+        extraKnownNames: availableCards.map((c) => ({
+          name: c.name,
+          factions: [c.faction?.slug, c.secondary_faction?.slug].filter(
+            (s): s is string => Boolean(s)
+          ),
+        })),
         onProgress: (step, percent) => {
           setAutoScanStep(step);
           setAutoScanPercent(percent);

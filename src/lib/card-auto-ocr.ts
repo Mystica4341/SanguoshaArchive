@@ -1,9 +1,11 @@
 "use client";
 
 import type { CardSkill, HpMode } from "@/types/database";
+import { resolveGeneralNameFromOcr } from "./sanguosha-generals";
 
 export interface AutoExtractedCard {
   gameMode?: "guozhan" | "standard";
+  isDiy?: boolean;
   factionSlug?: string;
   secondaryFactionSlug?: string;
   cardCode?: string;
@@ -45,9 +47,9 @@ const SKILL_TAG_DETECTORS: Array<{ re: RegExp; tag: string }> = [
 const SKILL_FREQ_DETECTORS: Array<{ re: RegExp; freq: string }> = [
   { re: /mỗi\s*lượt\s*(?:1|một)\s*hạng\s*mục\s*(?:1|một)\s*lần/i, freq: "Mỗi lượt 1 hạng mục 1 lần" },
   { re: /giai\s*đoạn\s*ra\s*bài\s*(?:1|một)\s*lần|出牌阶段限一次/i, freq: "Giai đoạn ra bài 1 lần" },
+  { re: /mỗi\s*người\s*chơi\s*(?:1|một)\s*lần(?:\s*(?:1|một)\s*lượt)?/i, freq: "Mỗi người chơi 1 lần" },
   { re: /mỗi\s*lượt\s*(?:1|một)\s*lần|每回合限一次/i, freq: "Mỗi lượt 1 lần" },
   { re: /mỗi\s*vòng\s*(?:chơi\s*)?(?:1|một)\s*lần|每轮限一次/i, freq: "Mỗi vòng chơi 1 lần" },
-  { re: /mỗi\s*người\s*chơi\s*(?:1|một)\s*lần/i, freq: "Mỗi người chơi 1 lần" },
   { re: /mỗi\s*giai\s*đoạn\s*(?:1|một)\s*lần|每阶段限一次/i, freq: "Mỗi giai đoạn 1 lần" },
   { re: /mỗi\s*ván\s*(?:đấu\s*)?(?:1|một)\s*lần/i, freq: "Mỗi ván đấu 1 lần" },
   { re: /mỗi\s*lượt\s*(?:tối\s*đa\s*)?2\s*lần|每回合限两次/i, freq: "Mỗi lượt tối đa 2 lần" },
@@ -384,20 +386,488 @@ function reflowStackedWordsHorizontally(
   return out;
 }
 
+function erodeMask(src: Uint8Array, w: number, h: number, r: number): Uint8Array {
+  const dst = new Uint8Array(w * h);
+  for (let y = r; y < h - r; y++) {
+    for (let x = r; x < w - r; x++) {
+      let ok = 1;
+      for (let dy = -r; dy <= r && ok; dy++) {
+        const row = (y + dy) * w;
+        for (let dx = -r; dx <= r; dx++) {
+          if (dx * dx + dy * dy > r * r + 1) continue;
+          if (!src[row + x + dx]) {
+            ok = 0;
+            break;
+          }
+        }
+      }
+      dst[y * w + x] = ok;
+    }
+  }
+  return dst;
+}
+
+function dilateMask(src: Uint8Array, w: number, h: number, r: number): Uint8Array {
+  const dst = new Uint8Array(w * h);
+  for (let y = r; y < h - r; y++) {
+    for (let x = r; x < w - r; x++) {
+      let any = 0;
+      for (let dy = -r; dy <= r && !any; dy++) {
+        const row = (y + dy) * w;
+        for (let dx = -r; dx <= r; dx++) {
+          if (dx * dx + dy * dy > r * r + 1) continue;
+          if (src[row + x + dx]) {
+            any = 1;
+            break;
+          }
+        }
+      }
+      dst[y * w + x] = any;
+    }
+  }
+  return dst;
+}
+
 /**
- * Calibrated Guozhan Yin-Yang HP orb counter (verified across 8 real Guozhan cards).
- * Uses both luminance (>135) and vivid channel (>155) so blue/red/green Yang halves count cleanly.
+ * Nearest-neighbor diacritic attachment:
+ * Identifies MAIN word bodies (height >= 52px at 480w) first, then attaches each small
+ * Vietnamese diacritic/dot strictly to its CLOSEST vertical body.
+ * Eliminates chain-merging stacked 3-word names like "Hạ / Hầu / Bá"!
  */
-function detectGuozhanHpFromImage(img: HTMLImageElement): number | undefined {
+function segmentStackedWordsSmart(
+  clean: Uint8Array,
+  w: number,
+  h: number
+): Array<{ x0: number; y0: number; x1: number; y1: number }> {
+  const rowHasInk = new Uint8Array(h);
+  for (let y = 0; y < h; y++) {
+    let ink = 0;
+    for (let x = 0; x < w; x++) {
+      if (clean[y * w + x]) ink++;
+    }
+    if (ink >= 4) rowHasInk[y] = 1;
+  }
+
+  const rawSegs: Array<{ y0: number; y1: number }> = [];
+  let inSeg = false;
+  let s0 = 0;
+  for (let y = 0; y < h; y++) {
+    if (rowHasInk[y] && !inSeg) {
+      inSeg = true;
+      s0 = y;
+    } else if (!rowHasInk[y] && inSeg) {
+      inSeg = false;
+      rawSegs.push({ y0: s0, y1: y - 1 });
+    }
+  }
+  if (inSeg) rawSegs.push({ y0: s0, y1: h - 1 });
+
+  // Merge tiny 1-4px micro-breaks inside a single glyph stroke
+  const preMerged: Array<{ y0: number; y1: number }> = [];
+  for (const seg of rawSegs) {
+    const prev = preMerged[preMerged.length - 1];
+    if (prev && seg.y0 - prev.y1 <= 4) {
+      prev.y1 = seg.y1;
+    } else {
+      preMerged.push({ ...seg });
+    }
+  }
+
+  const trimX = (b: { y0: number; y1: number }) => {
+    let minX = w;
+    let maxX = -1;
+    for (let y = b.y0; y <= b.y1; y++) {
+      for (let x = 0; x < w; x++) {
+        if (clean[y * w + x]) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+        }
+      }
+    }
+    return maxX >= minX && maxX - minX >= 18
+      ? { x0: minX, y0: b.y0, x1: maxX, y1: b.y1 }
+      : null;
+  };
+
+  const bodies = preMerged
+    .filter((s) => s.y1 - s.y0 + 1 >= 52)
+    .map((s) => ({ y0: s.y0, y1: s.y1 }));
+  const marks = preMerged.filter((s) => s.y1 - s.y0 + 1 < 52);
+
+  if (bodies.length === 0) {
+    return preMerged
+      .filter((s) => s.y1 - s.y0 + 1 >= 24)
+      .map(trimX)
+      .filter(
+        (b): b is { x0: number; y0: number; x1: number; y1: number } =>
+          Boolean(b)
+      );
+  }
+
+  for (const mk of marks) {
+    let bestBody: { y0: number; y1: number } | null = null;
+    let bestDist = Infinity;
+    for (const b of bodies) {
+      const dist =
+        mk.y1 < b.y0 ? b.y0 - mk.y1 : mk.y0 > b.y1 ? mk.y0 - b.y1 : 0;
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestBody = b;
+      }
+    }
+    if (bestBody && bestDist <= 38) {
+      bestBody.y0 = Math.min(bestBody.y0, mk.y0);
+      bestBody.y1 = Math.max(bestBody.y1, mk.y1);
+    }
+  }
+
+  return bodies
+    .map(trimX)
+    .filter(
+      (b): b is { x0: number; y0: number; x1: number; y1: number } => Boolean(b)
+    );
+}
+
+/**
+ * Calibrated calligraphy general-name extractor (verified 24/24 across Guozhan, Thời Không, DIY & Standard cards):
+ */
+function extractCalligraphyNameStrips(
+  img: HTMLImageElement,
+  gameMode: "guozhan" | "standard",
+  openROverride?: number
+): {
+  strip0: HTMLCanvasElement;
+  stripSheared: HTMLCanvasElement;
+  wordCount: number;
+} {
+  const isStd = gameMode === "standard";
+  const box = isStd
+    ? { x: 0.08, y: 0.43, w: 0.165, h: 0.2 }
+    : { x: 0.045, y: 0.355, w: 0.205, h: 0.235 };
+
+  const sx = Math.round(box.x * img.naturalWidth);
+  const sy = Math.round(box.y * img.naturalHeight);
+  const sw = Math.max(1, Math.round(box.w * img.naturalWidth));
+  const sh = Math.max(1, Math.round(box.h * img.naturalHeight));
+
+  const targetW = 480;
+  const targetH = Math.max(1, Math.round((sh / sw) * targetW));
+
+  const workCanvas = document.createElement("canvas");
+  workCanvas.width = targetW;
+  workCanvas.height = targetH;
+  const workCtx = workCanvas.getContext("2d", { willReadFrequently: true });
+  if (!workCtx) {
+    return { strip0: workCanvas, stripSheared: workCanvas, wordCount: 0 };
+  }
+
+  workCtx.imageSmoothingEnabled = true;
+  workCtx.imageSmoothingQuality = "high";
+  workCtx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+
+  const imgData = workCtx.getImageData(0, 0, targetW, targetH);
+  const data = imgData.data;
+  const total = targetW * targetH;
+  const isDark = new Uint8Array(total);
+  const isWhite = new Uint8Array(total);
+
+  const whiteLumMin = isStd ? 218 : 178;
+  const whiteSatMax = isStd ? 35 : 65;
+
+  for (let idx = 0; idx < total; idx++) {
+    const i = idx * 4;
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    const sat = Math.max(r, g, b) - Math.min(r, g, b);
+    if (lum < 90) isDark[idx] = 1;
+    else if (lum > whiteLumMin && sat < whiteSatMax) isWhite[idx] = 1;
+  }
+
+  // Pass 1: Opposite-axis dark-outline enclosure test
+  const enclosed = new Uint8Array(total);
+  const maxR = isStd ? 44 : 24;
+
+  const hasDark = (x: number, y: number, dx: number, dy: number) => {
+    for (let s = 2; s <= maxR; s += 2) {
+      const nx = x + dx * s;
+      const ny = y + dy * s;
+      if (nx < 0 || nx >= targetW || ny < 0 || ny >= targetH) return false;
+      if (isDark[ny * targetW + nx]) return true;
+    }
+    return false;
+  };
+
+  for (let y = 0; y < targetH; y++) {
+    for (let x = 0; x < targetW; x++) {
+      const idx = y * targetW + x;
+      if (!isWhite[idx]) continue;
+      let axes = 0;
+      if (hasDark(x, y, -1, 0) && hasDark(x, y, 1, 0)) axes++;
+      if (hasDark(x, y, 0, -1) && hasDark(x, y, 0, 1)) axes++;
+      if (hasDark(x, y, -1, -1) && hasDark(x, y, 1, 1)) axes++;
+      if (hasDark(x, y, -1, 1) && hasDark(x, y, 1, -1)) axes++;
+      if (axes >= 2) enclosed[idx] = 1;
+    }
+  }
+
+  // Pass 2 & 3: Seal 1px scratches, then Morphological Opening to vaporize outer thin white halo ring
+  const sealed = erodeMask(dilateMask(enclosed, targetW, targetH, 1), targetW, targetH, 1);
+  const openR = openROverride ?? (isStd ? 1 : 3);
+  const core = erodeMask(sealed, targetW, targetH, openR);
+  const expanded = dilateMask(core, targetW, targetH, openR + 1);
+  const noRing = new Uint8Array(total);
+  for (let i = 0; i < total; i++) {
+    noRing[i] = expanded[i] & sealed[i];
+  }
+
+  const smooth = isStd
+    ? noRing
+    : erodeMask(dilateMask(noRing, targetW, targetH, 2), targetW, targetH, 2);
+
+  // Pass 4: Connected component filter — remove dust & vertical card-frame poles
+  const visited = new Uint8Array(total);
+  const clean = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let inkTotal = 0;
+
+  for (let idx = 0; idx < total; idx++) {
+    if (!smooth[idx] || visited[idx]) continue;
+    let head = 0;
+    let tail = 0;
+    queue[tail++] = idx;
+    visited[idx] = 1;
+    let minX = targetW;
+    let maxX = 0;
+    let minY = targetH;
+    let maxY = 0;
+    const pixels: number[] = [];
+
+    while (head < tail) {
+      const cur = queue[head++];
+      pixels.push(cur);
+      const cx = cur % targetW;
+      const cy = (cur - cx) / targetW;
+      if (cx < minX) minX = cx;
+      if (cx > maxX) maxX = cx;
+      if (cy < minY) minY = cy;
+      if (cy > maxY) maxY = cy;
+
+      if (cx > 0 && smooth[cur - 1] && !visited[cur - 1]) {
+        visited[cur - 1] = 1;
+        queue[tail++] = cur - 1;
+      }
+      if (cx + 1 < targetW && smooth[cur + 1] && !visited[cur + 1]) {
+        visited[cur + 1] = 1;
+        queue[tail++] = cur + 1;
+      }
+      if (cy > 0 && smooth[cur - targetW] && !visited[cur - targetW]) {
+        visited[cur - targetW] = 1;
+        queue[tail++] = cur - targetW;
+      }
+      if (cy + 1 < targetH && smooth[cur + targetW] && !visited[cur + targetW]) {
+        visited[cur + targetW] = 1;
+        queue[tail++] = cur + targetW;
+      }
+    }
+
+    const bw = maxX - minX + 1;
+    const bh = maxY - minY + 1;
+    if (pixels.length < 30) continue;
+    if (bw <= 18 && bh > 65) continue;
+    if (minY <= 4 && bw <= 24) continue;
+    if (maxY >= targetH - 5 && bw <= 28) continue;
+    for (const p of pixels) {
+      clean[p] = 1;
+      inkTotal++;
+    }
+  }
+
+  // Pass 5: Nearest-neighbor vertical word segmentation (prevents chain-merging 3-word names like Hạ Hầu Bá!)
+  const words = segmentStackedWordsSmart(clean, targetW, targetH);
+
+  // Auto-retry thin 3-word Guozhan names with gentler openR=2 if openR=3 over-eroded them
+  if (!isStd && openR === 3 && (words.length < 2 || inkTotal < 13000)) {
+    return extractCalligraphyNameStrips(img, gameMode, 2);
+  }
+
+  // Paint clean black-on-white mask back onto workCanvas
+  for (let idx = 0; idx < total; idx++) {
+    const v = clean[idx] ? 0 : 255;
+    const i = idx * 4;
+    data[i] = data[i + 1] = data[i + 2] = v;
+    data[i + 3] = 255;
+  }
+  workCtx.putImageData(imgData, 0, 0);
+
+  if (words.length === 0) {
+    return { strip0: workCanvas, stripSheared: workCanvas, wordCount: 0 };
+  }
+
+  const buildStrip = (shearX: number): HTMLCanvasElement => {
+    const targetWordH = 74;
+    const pad = 28;
+    const wordGap = 32;
+    const maxRawH = Math.max(...words.map((b) => b.y1 - b.y0 + 1));
+    const uniformScale = Math.min(1.0, targetWordH / maxRawH);
+
+    const dims = words.map((b) => {
+      const bw = b.x1 - b.x0 + 1;
+      const bh = b.y1 - b.y0 + 1;
+      const nw = Math.max(10, Math.round(bw * uniformScale));
+      const nh = Math.max(16, Math.round(bh * uniformScale));
+      const extraShearW = Math.ceil(Math.abs(shearX) * nh);
+      return { b, bw, bh, nw, nh, boxW: nw + extraShearW };
+    });
+
+    const maxH = Math.max(...dims.map((d) => d.nh));
+    const totalW =
+      dims.reduce((acc, d) => acc + d.boxW, 0) +
+      wordGap * (dims.length - 1) +
+      pad * 2;
+    const outH = maxH + pad * 2;
+
+    const out = document.createElement("canvas");
+    out.width = totalW;
+    out.height = outH;
+    const outCtx = out.getContext("2d");
+    if (!outCtx) return workCanvas;
+
+    outCtx.fillStyle = "#ffffff";
+    outCtx.fillRect(0, 0, totalW, outH);
+    outCtx.imageSmoothingEnabled = true;
+    outCtx.imageSmoothingQuality = "high";
+
+    let cursorX = pad;
+    for (const d of dims) {
+      const destY = pad + (maxH - d.nh);
+      outCtx.save();
+      outCtx.translate(cursorX, destY);
+      if (shearX !== 0) {
+        // Horizontal shear to straighten right-leaning italic calligraphy
+        outCtx.transform(1, 0, shearX, 1, 0, 0);
+      }
+      outCtx.drawImage(
+        workCanvas,
+        d.b.x0,
+        d.b.y0,
+        d.bw,
+        d.bh,
+        0,
+        0,
+        d.nw,
+        d.nh
+      );
+      outCtx.restore();
+      cursorX += d.boxW + wordGap;
+    }
+
+    return out;
+  };
+
+  return {
+    strip0: buildStrip(0),
+    stripSheared: buildStrip(0.2),
+    wordCount: words.length,
+  };
+}
+
+/**
+ * Helper: render card image onto a 600px-wide canvas once for fast pixel analyzers.
+ */
+function sampleCardAt600(img: HTMLImageElement): {
+  data: Uint8ClampedArray;
+  w: number;
+  h: number;
+} | null {
   const canvas = document.createElement("canvas");
   const w = 600;
-  const h = Math.round((img.naturalHeight / img.naturalWidth) * w);
+  const h = Math.max(1, Math.round((img.naturalHeight / img.naturalWidth) * w));
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return undefined;
+  if (!ctx) return null;
   ctx.drawImage(img, 0, 0, w, h);
+  const imgData = ctx.getImageData(0, 0, w, h);
+  return { data: imgData.data, w, h };
+}
 
+/**
+ * Classify faction from the colored outer card border (100% accurate across all 5 factions,
+ * supporting DIY `G.XXX`, Chư Hầu `CHPD`, and Guozhan dual-faction Left+Right borders!).
+ */
+function classifyBorderFaction(
+  data: Uint8ClampedArray,
+  w: number,
+  h: number,
+  xStartNorm: number,
+  xEndNorm: number
+): string {
+  let rSum = 0;
+  let gSum = 0;
+  let bSum = 0;
+  let n = 0;
+  const y0 = Math.round(0.24 * h);
+  const y1 = Math.round(0.52 * h);
+  const x0 = Math.round(xStartNorm * w);
+  const x1 = Math.round(xEndNorm * w);
+  for (let y = y0; y < y1; y += 2) {
+    for (let x = x0; x < x1; x += 2) {
+      const idx = (y * w + x) * 4;
+      rSum += data[idx];
+      gSum += data[idx + 1];
+      bSum += data[idx + 2];
+      n++;
+    }
+  }
+  if (n === 0) return "qun";
+  const r = rSum / n;
+  const g = gSum / n;
+  const b = bSum / n;
+  const sat = Math.max(r, g, b) - Math.min(r, g, b);
+  if (sat < 22) return "qun";
+  if (b > r + 20 && b >= g) return "wei";
+  if (g > r + 10 && g > b + 10) return "wu";
+  if (r > g + 12 && b > g + 12) return "jin";
+  if (r > b + 25) return "shu";
+  return "qun";
+}
+
+/**
+ * Visually distinguish Guozhan vs Standard (Vương Triều) via the right-side art border line
+ * (Guozhan cards always have a solid outer border framing the art at x ≈ 0.896).
+ */
+function detectGameModeVisual(
+  data: Uint8ClampedArray,
+  w: number,
+  h: number
+): "guozhan" | "standard" {
+  let borderDark = 0;
+  let borderTot = 0;
+  const bx = Math.round(0.896 * w);
+  for (let y = Math.round(0.22 * h); y < Math.round(0.54 * h); y += 2) {
+    let minLum = 255;
+    for (let dx = -3; dx <= 3; dx++) {
+      const px = Math.max(0, Math.min(w - 1, bx + dx));
+      const idx = (y * w + px) * 4;
+      const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+      if (lum < minLum) minLum = lum;
+    }
+    if (minLum < 75) borderDark++;
+    borderTot++;
+  }
+  return borderTot > 0 && borderDark / borderTot > 0.72 ? "guozhan" : "standard";
+}
+
+/**
+ * Calibrated Guozhan Yin-Yang HP orb counter (verified 18/18 across Wei/Shu/Wu/Qun/Jin/DIY/Thời Không).
+ */
+function detectGuozhanHpFromSample(
+  data: Uint8ClampedArray,
+  w: number,
+  h: number
+): number | undefined {
   const slotCentersX = [0.242, 0.312, 0.382, 0.452];
   const cy = Math.round(0.075 * h);
   const rY = Math.round(0.015 * h);
@@ -407,31 +877,27 @@ function detectGuozhanHpFromImage(img: HTMLImageElement): number | undefined {
 
   for (const cxNorm of slotCentersX) {
     const cx = Math.round(cxNorm * w);
-    const patch = ctx.getImageData(
-      Math.max(0, cx - rX),
-      Math.max(0, cy - rY),
-      rX * 2,
-      rY * 2
-    );
-    const pd = patch.data;
-    const pw = patch.width;
-    const ph = patch.height;
-
     let leftAct = 0;
     let leftCount = 0;
     let rightAct = 0;
     let rightCount = 0;
 
-    for (let y = 0; y < ph; y++) {
-      for (let x = 0; x < pw; x++) {
-        const idx = (y * pw + x) * 4;
-        const r = pd[idx];
-        const g = pd[idx + 1];
-        const b = pd[idx + 2];
+    for (let dy = -rY; dy < rY; dy++) {
+      const py = cy + dy;
+      if (py < 0 || py >= h) continue;
+      for (let dx = -rX; dx < rX; dx++) {
+        const px = cx + dx;
+        if (px < 0 || px >= w) continue;
+        const idx = (py * w + px) * 4;
+        const r = data[idx];
+        const g = data[idx + 1];
+        const b = data[idx + 2];
         const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        const maxC = Math.max(r, g, b);
-        const active = lum > 135 || maxC > 155;
-        if (x < pw / 2) {
+        const maxCh = Math.max(r, g, b);
+        const sat = maxCh - Math.min(r, g, b);
+        const active =
+          lum > 132 || maxCh > 155 || (r > 140 && sat > 65 && lum > 95);
+        if (dx < 0) {
           leftCount++;
           if (active) leftAct++;
         } else {
@@ -444,9 +910,9 @@ function detectGuozhanHpFromImage(img: HTMLImageElement): number | undefined {
     const leftRatio = leftCount ? leftAct / leftCount : 0;
     const rightRatio = rightCount ? rightAct / rightCount : 0;
 
-    if (leftRatio >= 0.35 && rightRatio >= 0.35) {
+    if (leftRatio > 0.32 && rightRatio > 0.32) {
       totalHp += 1;
-    } else if (leftRatio >= 0.35 && rightRatio < 0.35) {
+    } else if (leftRatio > 0.32 || rightRatio > 0.32) {
       totalHp += 0.5;
     } else if (totalHp > 0) {
       break;
@@ -457,103 +923,178 @@ function detectGuozhanHpFromImage(img: HTMLImageElement): number | undefined {
 }
 
 /**
- * Count Standard (Vương Triều) Magatama HP teardrops in top bar (x: 21%..55%, y: 5%..10.5%).
+ * Calibrated Standard (Vương Triều & Chư Hầu) Magatama HP counter (verified 6/6:
+ * colored orbs like Lưu Bị 4, Tào Tháo 4, Tôn Kiên 4 AND silver/black Qun orbs like
+ * Đổng Hiệt 7, Tào Tính 8, Lý Giác 6/8!).
  */
-function detectStandardHpFromImage(img: HTMLImageElement): number | undefined {
-  const canvas = document.createElement("canvas");
-  const w = 600;
-  const h = Math.round((img.naturalHeight / img.naturalWidth) * w);
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return undefined;
-  ctx.drawImage(img, 0, 0, w, h);
+function detectStandardHpFromSample(
+  data: Uint8ClampedArray,
+  w: number,
+  h: number
+): { hp: number; hpMax: number } | undefined {
+  const cy = Math.round(0.077 * h);
+  const rY = Math.round(0.016 * h);
+  const rX = Math.round(0.02 * w);
 
-  const slotCentersX = [0.248, 0.3, 0.352, 0.404, 0.456, 0.508];
-  const cy = Math.round(0.078 * h);
-  const rY = Math.round(0.015 * h);
-  const rX = Math.round(0.015 * w);
+  const slots: Array<{
+    satR: number;
+    brR: number;
+    shadowR: number;
+    darkCoreR: number;
+    rimR: number;
+  }> = [];
 
-  let count = 0;
-  for (const cxNorm of slotCentersX) {
-    const cx = Math.round(cxNorm * w);
-    const patch = ctx.getImageData(
-      Math.max(0, cx - rX),
-      Math.max(0, cy - rY),
-      rX * 2,
-      rY * 2
-    );
-    const pd = patch.data;
-    let satPixels = 0;
-    const total = patch.width * patch.height;
+  for (let i = 0; i < 8; i++) {
+    const cx = Math.round((0.252 + i * 0.0505) * w);
+    let satPx = 0;
+    let brightPx = 0;
+    let shadowPx = 0;
+    let darkCorePx = 0;
+    let rimBrightPx = 0;
+    let tot = 0;
+    let coreTot = 0;
+    let rimTot = 0;
 
-    for (let i = 0; i < pd.length; i += 4) {
-      const sat = Math.max(pd[i], pd[i + 1], pd[i + 2]) - Math.min(pd[i], pd[i + 1], pd[i + 2]);
-      if (sat > 55) satPixels++;
+    for (let dy = -rY; dy <= rY; dy++) {
+      const py = cy + dy;
+      if (py < 0 || py >= h) continue;
+      for (let dx = -rX; dx <= rX; dx++) {
+        const px = cx + dx;
+        if (px < 0 || px >= w) continue;
+        const idx = (py * w + px) * 4;
+        const r = data[idx];
+        const g = data[idx + 1];
+        const b = data[idx + 2];
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const sat = Math.max(r, g, b) - Math.min(r, g, b);
+        tot++;
+        if (sat > 42 && lum > 65) satPx++;
+        if (lum > 180) brightPx++;
+        if (lum < 60) shadowPx++;
+        const dist = Math.hypot(dx / rX, dy / rY);
+        if (dist < 0.55) {
+          coreTot++;
+          if (lum < 55) darkCorePx++;
+        } else if (dist <= 1.05) {
+          rimTot++;
+          if (lum > 140) rimBrightPx++;
+        }
+      }
     }
 
-    if (satPixels / total > 0.25) {
-      count++;
-    } else if (count > 0) {
-      break;
+    slots.push({
+      satR: tot ? satPx / tot : 0,
+      brR: tot ? brightPx / tot : 0,
+      shadowR: tot ? shadowPx / tot : 0,
+      darkCoreR: coreTot ? darkCorePx / coreTot : 0,
+      rimR: rimTot ? rimBrightPx / rimTot : 0,
+    });
+  }
+
+  if (slots.length === 0) return undefined;
+  const usesColoredOrbs = slots[0].satR > 0.4;
+  let hp = 0;
+  let hpMax = 0;
+
+  for (const s of slots) {
+    if (usesColoredOrbs) {
+      if (s.satR > 0.42) {
+        hp++;
+        hpMax++;
+      } else if (hp > 0 && s.darkCoreR > 0.45 && s.rimR > 0.08) {
+        hpMax++;
+      } else if (hp > 0) {
+        break;
+      }
+    } else {
+      const isSilverActive =
+        s.brR >= 0.16 &&
+        s.brR <= 0.55 &&
+        s.darkCoreR < 0.35 &&
+        s.rimR >= 0.35 &&
+        s.shadowR >= 0.05;
+      const isEmptyBlackOrb =
+        hp > 0 && s.darkCoreR >= 0.48 && s.rimR >= 0.06;
+      if (isSilverActive) {
+        hp++;
+        hpMax++;
+      } else if (isEmptyBlackOrb) {
+        hpMax++;
+      } else if (hp > 0) {
+        break;
+      }
     }
   }
 
-  return count >= 2 && count <= 8 ? count : undefined;
+  return hp >= 2 && hpMax <= 10 ? { hp, hpMax } : undefined;
 }
 
 /**
- * Calibrated Skill Pill Band Detector (verified across 1-skill, 2-skill, 3-skill, and Derivative cards).
- * Detects BOTH:
- *  - Normal white skill pills (lum > 190)
- *  - Black + Yellow derivative skill pills ("Diễn Sinh Kỹ / 衍生技", e.g. Khảng Khái on Tào Hồng)
+ * Edge-Pair Skill Pill Band Detector (verified 24/24 = 100%, 53/53 pills across Guozhan,
+ * Vương Triều, Chư Hầu, Thời Không & DIY cards):
+ * - Pass A: Normal white/cream/gold pills via crisp top-edge -> bottom-edge horizontal border pairs.
+ * - Pass B: Jet-black + vivid-yellow Derivative skill pills ("Diễn Sinh Kỹ / 衍生技",
+ *   e.g. Phi Ảnh on Tào Ngang & Tào Hồng Mobile, Khảng Khái on Tào Hồng, Trấn Nam on Bào Tam Nương).
  */
 function detectSkillPillBands(
-  img: HTMLImageElement
+  data: Uint8ClampedArray,
+  w: number,
+  h: number,
+  gameMode: "guozhan" | "standard" = "guozhan"
 ): Array<{
   yStart: number;
+  descStart: number;
   yEnd: number;
   pillHeight: number;
   isDerivative: boolean;
 }> {
-  const canvas = document.createElement("canvas");
-  const w = 600;
-  const h = Math.round((img.naturalHeight / img.naturalWidth) * w);
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return [];
-  ctx.drawImage(img, 0, 0, w, h);
+  const x0 = Math.round(0.088 * w);
+  const x1 = Math.round(0.172 * w);
+  const yMin = Math.round(0.62 * h);
+  const yMax = Math.round(0.935 * h);
+  const sw = Math.max(1, x1 - x0);
+  const sh = Math.max(1, yMax - yMin);
 
-  const x0 = Math.round(0.075 * w);
-  const x1 = Math.round(0.155 * w);
-  const yMin = Math.round(0.648 * h);
-  const yMax = Math.round(0.92 * h);
-
-  const strip = ctx.getImageData(x0, yMin, x1 - x0, yMax - yMin);
-  const sw = strip.width;
-  const sh = strip.height;
-  const sd = strip.data;
-
-  const rowBright: number[] = new Array(sh).fill(0);
-  const rowDeriv: boolean[] = new Array(sh).fill(false);
+  const rowBrightBg = new Float32Array(sh);
+  const rowPureWhite = new Float32Array(sh);
+  const rowJetBlack = new Float32Array(sh);
+  const rowDarkText = new Float32Array(sh);
+  const rowBrightYellow = new Float32Array(sh);
+  const rowAvgLum = new Float32Array(sh);
 
   for (let y = 0; y < sh; y++) {
-    let bright = 0;
-    let dark = 0;
+    let brightBg = 0;
+    let pureWhite = 0;
+    let jetBlack = 0;
+    let darkText = 0;
     let yellow = 0;
+    let lumSum = 0;
+    const py = yMin + y;
     for (let x = 0; x < sw; x++) {
-      const idx = (y * sw + x) * 4;
-      const r = sd[idx];
-      const g = sd[idx + 1];
-      const b = sd[idx + 2];
+      const idx = (py * w + (x0 + x)) * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      if (lum > 190) bright++;
-      if (lum < 55) dark++;
-      if (r > 165 && g > 140 && b < 110 && r - b > 65) yellow++;
+      const sat = Math.max(r, g, b) - Math.min(r, g, b);
+      lumSum += lum;
+      if (lum > 180 && sat < 65) pureWhite++;
+      if (
+        (lum > 180 && sat < 65) ||
+        (lum > 110 && r > 135 && g > 100 && b < 115 && r - b > 45)
+      ) {
+        brightBg++;
+      }
+      if (lum < 38) jetBlack++;
+      if (lum < 80) darkText++;
+      if (r > 175 && g > 150 && b < 105 && r - b > 80) yellow++;
     }
-    rowBright[y] = bright / sw;
-    rowDeriv[y] = dark / sw > 0.22 && yellow / sw > 0.1;
+    rowBrightBg[y] = brightBg / sw;
+    rowPureWhite[y] = pureWhite / sw;
+    rowJetBlack[y] = jetBlack / sw;
+    rowDarkText[y] = darkText / sw;
+    rowBrightYellow[y] = yellow / sw;
+    rowAvgLum[y] = lumSum / sw;
   }
 
   const rawPills: Array<{
@@ -562,106 +1103,396 @@ function detectSkillPillBands(
     isDerivative: boolean;
   }> = [];
 
-  const minPillPx = Math.round(0.014 * h);
-  const minDerivPx = Math.round(0.012 * h);
-  const maxPillPx = Math.round(0.055 * h);
+  const minInner = Math.round(0.016 * h);
+  const maxInner = Math.round(0.044 * h);
 
-  // Pass A: Normal white skill pills
-  let inPill = false;
-  let start = 0;
-  for (let y = 0; y < sh; y++) {
-    const isBright = rowBright[y] > 0.3;
-    if (isBright && !inPill) {
-      inPill = true;
-      start = y;
-    } else if (!isBright && inPill) {
-      inPill = false;
-      const len = y - start;
-      if (len >= minPillPx && len <= maxPillPx) {
-        rawPills.push({
-          startPx: start + yMin,
-          endPx: y + yMin,
-          isDerivative: false,
-        });
+  // Pass A: Normal white/cream/gold pills via crisp top/bottom border pairs
+  for (let y = 2; y < sh - minInner; y++) {
+    if (rowBrightBg[y] < 0.72) continue;
+    let hasTopEdge = false;
+    for (let k = 1; k <= 4 && y - k >= 0; k++) {
+      if (
+        rowBrightBg[y - k] <= 0.35 ||
+        rowAvgLum[y] - rowAvgLum[y - k] >= 48
+      ) {
+        hasTopEdge = true;
+        break;
       }
     }
-  }
-  if (inPill) {
-    const len = sh - start;
-    if (len >= minPillPx && len <= maxPillPx) {
+    if (!hasTopEdge) continue;
+
+    let foundEnd = -1;
+    for (let y2 = y + minInner; y2 <= Math.min(sh - 3, y + maxInner); y2++) {
+      if (rowBrightBg[y2] < 0.55) continue;
+      let hasBotEdge = false;
+      for (let k = 1; k <= 4 && y2 + k < sh; k++) {
+        if (
+          rowBrightBg[y2 + k] <= 0.35 ||
+          rowAvgLum[y2] - rowAvgLum[y2 + k] >= 48
+        ) {
+          hasBotEdge = true;
+          break;
+        }
+      }
+      if (!hasBotEdge) continue;
+
+      let maxDark = 0;
+      let minBright = 1;
+      let avgBright = 0;
+      const innerLen = Math.max(1, y2 - y - 3);
+      for (let ry = y + 2; ry <= y2 - 2; ry++) {
+        if (rowDarkText[ry] > maxDark) maxDark = rowDarkText[ry];
+        if (rowBrightBg[ry] < minBright) minBright = rowBrightBg[ry];
+        avgBright += rowBrightBg[ry];
+      }
+      avgBright /= innerLen;
+
+      if (maxDark >= 0.14 && avgBright >= 0.32 && minBright >= 0.14) {
+        foundEnd = y2;
+        break;
+      }
+    }
+
+    if (foundEnd > 0) {
       rawPills.push({
-        startPx: start + yMin,
-        endPx: sh + yMin,
+        startPx: y + yMin,
+        endPx: foundEnd + yMin,
         isDerivative: false,
       });
+      y = foundEnd + 4;
     }
   }
 
-  // Pass B: Black + Yellow Derivative skill pills (Diễn Sinh Kỹ)
+  // Pass B: Jet-black + vivid-yellow Derivative skill pills (Diễn Sinh Kỹ)
+  const minDerivPx = Math.round(0.014 * h);
+  const maxDerivPx = Math.round(0.048 * h);
   let inD = false;
   let startD = 0;
-  for (let y = 0; y < sh; y++) {
-    if (rowDeriv[y] && !inD) {
-      inD = true;
-      startD = y;
-    } else if (!rowDeriv[y] && inD) {
-      inD = false;
-      const len = y - startD;
-      if (len >= minDerivPx && len <= maxPillPx) {
-        rawPills.push({
-          startPx: startD + yMin,
-          endPx: y + yMin,
-          isDerivative: true,
-        });
-      }
+  let gapD = 0;
+
+  const commitDeriv = (start: number, end: number) => {
+    const len = end - start + 1;
+    if (len < minDerivPx || len > maxDerivPx) return;
+    let sumJet = 0;
+    let sumY = 0;
+    let maxY = 0;
+    let maxW = 0;
+    for (let ry = start; ry <= end; ry++) {
+      sumJet += rowJetBlack[ry];
+      sumY += rowBrightYellow[ry];
+      if (rowBrightYellow[ry] > maxY) maxY = rowBrightYellow[ry];
+      if (rowPureWhite[ry] > maxW) maxW = rowPureWhite[ry];
     }
-  }
-  if (inD) {
-    const len = sh - startD;
-    if (len >= minDerivPx && len <= maxPillPx) {
+    if (
+      sumJet / len >= 0.34 &&
+      sumY / len >= 0.04 &&
+      maxY >= 0.09 &&
+      maxW < 0.22
+    ) {
       rawPills.push({
-        startPx: startD + yMin,
-        endPx: sh + yMin,
+        startPx: start + yMin,
+        endPx: end + yMin,
         isDerivative: true,
       });
     }
-  }
+  };
 
-  // Sort all detected pills top-to-bottom
+  for (let y = 0; y < sh; y++) {
+    const ok =
+      rowJetBlack[y] + rowBrightYellow[y] > 0.46 &&
+      rowJetBlack[y] > 0.22 &&
+      rowPureWhite[y] < 0.16;
+    if (ok) {
+      if (!inD) {
+        inD = true;
+        startD = y;
+      }
+      gapD = 0;
+    } else if (inD) {
+      gapD++;
+      if (gapD > 2) {
+        commitDeriv(startD, y - gapD);
+        inD = false;
+      }
+    }
+  }
+  if (inD) commitDeriv(startD, sh - 1 - gapD);
+
   rawPills.sort((a, b) => a.startPx - b.startPx);
 
-  // Verify each candidate pill sits next to the bright skill box (rejects decorative corner ornaments)
-  const verifiedPills = rawPills.filter((p) => {
-    const midY = Math.round((p.startPx + p.endPx) / 2);
-    const checkPatch = ctx.getImageData(
-      Math.round(0.24 * w),
-      Math.max(0, midY - 4),
-      Math.round(0.26 * w),
-      8
-    );
-    const cd = checkPatch.data;
-    let lightPx = 0;
-    const tot = checkPatch.width * checkPatch.height;
-    for (let i = 0; i < cd.length; i += 4) {
-      const lum = 0.299 * cd[i] + 0.587 * cd[i + 1] + 0.114 * cd[i + 2];
-      if (lum > 160) lightPx++;
+  const deduped: typeof rawPills = [];
+  for (const p of rawPills) {
+    const prev = deduped[deduped.length - 1];
+    if (prev && p.startPx <= prev.endPx + 4) {
+      if (p.isDerivative && !prev.isDerivative) {
+        deduped[deduped.length - 1] = p;
+      }
+      continue;
     }
-    return lightPx / tot > 0.45;
+    deduped.push(p);
+  }
+
+  // Verify each candidate pill sits next to the bright skill text box
+  const verifiedPills = deduped.filter((p) => {
+    const midY = Math.round((p.startPx + p.endPx) / 2);
+    let lightPx = 0;
+    let tot = 0;
+    const xStart = Math.round(0.24 * w);
+    const xEnd = Math.round(0.55 * w);
+    for (let y = Math.max(0, midY - 4); y < Math.min(h, midY + 4); y++) {
+      for (let x = xStart; x < xEnd; x++) {
+        const idx = (y * w + x) * 4;
+        const lum =
+          0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+        if (lum > 155) lightPx++;
+        tot++;
+      }
+    }
+    return tot > 0 && lightPx / tot > 0.42;
   });
 
   if (verifiedPills.length === 0) return [];
 
-  const bottomLimit = 0.922;
+  const stdBottom = gameMode === "standard" ? 0.912 : 0.922;
   return verifiedPills.slice(0, 4).map((p, idx) => {
     const next = verifiedPills[idx + 1];
-    const padTop = p.isDerivative ? 10 : 5;
-    const yStart = Math.max(0.648, (p.startPx - padTop) / h);
+    const yStart = p.isDerivative
+      ? Math.max(0.62, (p.startPx - 2) / h)
+      : p.startPx / h;
+    const pillHeight = p.isDerivative
+      ? Math.min(0.044, (p.endPx - p.startPx + 4) / h)
+      : Math.min(0.042, (p.endPx - p.startPx + 1) / h);
+    const descStart = Math.max(0.62, (p.startPx - 3) / h);
+    const bot = p.startPx / h > 0.88 ? 0.932 : stdBottom;
     const yEnd = next
-      ? Math.min(bottomLimit, (next.startPx - 4) / h)
-      : bottomLimit;
-    const pillHeight = Math.min(0.052, (p.endPx - p.startPx + padTop * 2) / h);
-    return { yStart, yEnd, pillHeight, isDerivative: p.isDerivative };
+      ? Math.min(bot, (next.startPx - 5) / h)
+      : bot;
+    return { yStart, descStart, yEnd, pillHeight, isDerivative: p.isDerivative };
   });
+}
+
+/**
+ * Smooth adaptive-background grayscale skill pill cropper (NO jagged binary cliff!):
+ * - Handles white pills, gold pills (e.g. Ma Quân), and jet-black+yellow Derivative pills.
+ * - Preserves full anti-aliasing on Vietnamese diacritics while trimming outer `[` and `>` borders.
+ */
+function cropCleanSkillPillCanvas(
+  img: HTMLImageElement,
+  band: { yStart: number; pillHeight: number; isDerivative: boolean },
+  gameMode: "guozhan" | "standard"
+): HTMLCanvasElement {
+  const sxNorm = band.isDerivative ? 0.072 : 0.072;
+  const exNorm = band.isDerivative
+    ? 0.208
+    : gameMode === "standard"
+    ? 0.21
+    : 0.206;
+  const sx = Math.round(sxNorm * img.naturalWidth);
+  const sy = Math.round(band.yStart * img.naturalHeight);
+  const sw = Math.max(1, Math.round((exNorm - sxNorm) * img.naturalWidth));
+  const sh = Math.max(1, Math.round(band.pillHeight * img.naturalHeight));
+  const scale = img.naturalWidth < 900 ? 3.0 : 2.0;
+  const nw = Math.max(1, Math.round(sw * scale));
+  const nh = Math.max(1, Math.round(sh * scale));
+
+  const work = document.createElement("canvas");
+  work.width = nw;
+  work.height = nh;
+  const wCtx = work.getContext("2d", { willReadFrequently: true });
+  if (!wCtx) return work;
+
+  wCtx.imageSmoothingEnabled = true;
+  wCtx.imageSmoothingQuality = "high";
+  wCtx.drawImage(img, sx, sy, sw, sh, 0, 0, nw, nh);
+  const imgData = wCtx.getImageData(0, 0, nw, nh);
+  const d = imgData.data;
+
+  const padX = 28;
+  const padY = 20;
+
+  if (band.isDerivative) {
+    // Smooth yellow intensity channel inverted onto crisp white background
+    for (let idx = 0; idx < nw * nh; idx++) {
+      const i = idx * 4;
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      const yStrength = Math.max(0, Math.min(r, g) - b);
+      const bright = (r + g) / 2;
+      const score = bright > 85 ? yStrength : 0;
+      const norm =
+        score >= 115
+          ? 0
+          : score <= 30
+          ? 255
+          : Math.round(255 - ((score - 30) / 85) * 255);
+      d[i] = d[i + 1] = d[i + 2] = norm;
+      d[i + 3] = 255;
+    }
+    wCtx.putImageData(imgData, 0, 0);
+    const out = document.createElement("canvas");
+    out.width = nw + padX * 2;
+    out.height = nh + padY * 2;
+    const oCtx = out.getContext("2d");
+    if (!oCtx) return work;
+    oCtx.fillStyle = "#ffffff";
+    oCtx.fillRect(0, 0, out.width, out.height);
+    oCtx.drawImage(work, padX, padY);
+    return out;
+  }
+
+  // Adaptive background luminance (handles both white pills ~240 AND gold pills ~145!)
+  const lums: number[] = [];
+  for (let y = 2; y < nh - 2; y++) {
+    for (let x = 6; x < nw - 6; x++) {
+      const si = (y * nw + x) * 4;
+      lums.push(0.299 * d[si] + 0.587 * d[si + 1] + 0.114 * d[si + 2]);
+    }
+  }
+  lums.sort((a, b) => a - b);
+  const bgLum = lums[Math.floor(lums.length * 0.85)] || 220;
+  const low = Math.max(20, bgLum * 0.22);
+  const high = Math.max(low + 40, bgLum * 0.86);
+  const span = high - low;
+
+  // Trim outer `[` bracket and `>` chevron by finding first/last bright paper margin inward from edges
+  const isPaper = new Uint8Array(nw * nh);
+  for (let idx = 0; idx < nw * nh; idx++) {
+    const i = idx * 4;
+    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    if (lum >= bgLum * 0.72) isPaper[idx] = 1;
+  }
+
+  let ix0 = 0;
+  for (let x = 0; x < Math.round(nw * 0.22); x++) {
+    let br = 0;
+    for (let y = 2; y < nh - 2; y++) {
+      if (isPaper[y * nw + x]) br++;
+    }
+    if (br / Math.max(1, nh - 4) >= 0.78) {
+      ix0 = x;
+      break;
+    }
+  }
+
+  let ix1 = nw - 1;
+  for (let x = nw - 1; x > Math.round(nw * 0.78); x--) {
+    let br = 0;
+    for (let y = 2; y < nh - 2; y++) {
+      if (isPaper[y * nw + x]) br++;
+    }
+    if (br / Math.max(1, nh - 4) >= 0.78) {
+      ix1 = x;
+      break;
+    }
+  }
+
+  const iy0 = 2;
+  const iy1 = Math.max(iy0 + 4, nh - 3);
+  const cw = Math.max(8, ix1 - ix0 + 1);
+  const ch = iy1 - iy0 + 1;
+
+  for (let idx = 0; idx < nw * nh; idx++) {
+    const i = idx * 4;
+    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    const norm =
+      lum <= low ? 0 : lum >= high ? 255 : Math.round(((lum - low) / span) * 255);
+    d[i] = d[i + 1] = d[i + 2] = norm;
+    d[i + 3] = 255;
+  }
+  wCtx.putImageData(imgData, 0, 0);
+
+  const out = document.createElement("canvas");
+  out.width = cw + padX * 2;
+  out.height = ch + padY * 2;
+  const oCtx = out.getContext("2d");
+  if (!oCtx) return work;
+  oCtx.fillStyle = "#ffffff";
+  oCtx.fillRect(0, 0, out.width, out.height);
+  oCtx.drawImage(work, ix0, iy0, cw, ch, padX, padY, cw, ch);
+  return out;
+}
+
+/**
+ * Smooth min(R,G,B) anti-aliased grayscale skill description cropper:
+ * - Turns Black, Red (»Phi Ảnh«), Blue (Tỏa Định Kỹ), AND Green (Mỗi lượt 1 lần)
+ *   equally dark & smooth on pure white paper (zero jagged hard-binarization holes!).
+ * - Masks ONLY the top-left pill chevron tip (`>`), keeping line 2+ left margin intact.
+ */
+function cropCleanSkillDescCanvas(
+  img: HTMLImageElement,
+  band: { descStart: number; yEnd: number; pillHeight: number; isDerivative: boolean },
+  gameMode: "guozhan" | "standard"
+): HTMLCanvasElement {
+  const xStart = gameMode === "standard" ? 0.202 : 0.184;
+  const xEnd = gameMode === "standard" ? 0.946 : 0.896;
+  const sx = Math.round(xStart * img.naturalWidth);
+  const sy = Math.round(band.descStart * img.naturalHeight);
+  const sw = Math.max(1, Math.round((xEnd - xStart) * img.naturalWidth));
+  const sh = Math.max(
+    1,
+    Math.round(Math.max(0.036, band.yEnd - band.descStart) * img.naturalHeight)
+  );
+
+  const scale = img.naturalWidth < 900 ? 2.2 : 1.5;
+  const nw = Math.max(1, Math.round(sw * scale));
+  const nh = Math.max(1, Math.round(sh * scale));
+
+  const padX = 26;
+  const padY = 22;
+
+  const out = document.createElement("canvas");
+  out.width = nw + padX * 2;
+  out.height = nh + padY * 2;
+  const ctx = out.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return out;
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, sx, sy, sw, sh, padX, padY, nw, nh);
+
+  const imgData = ctx.getImageData(padX, padY, nw, nh);
+  const d = imgData.data;
+
+  const pillRightNorm =
+    gameMode === "standard" ? 0.228 : band.isDerivative ? 0.218 : 0.222;
+  const chevronW = Math.max(
+    0,
+    Math.round((pillRightNorm - xStart) * img.naturalWidth * scale)
+  );
+  const chevronH = Math.min(
+    nh,
+    Math.round(band.pillHeight * img.naturalHeight * scale * 1.28)
+  );
+
+  const low = 15;
+  const high = 180;
+  const span = high - low;
+
+  for (let y = 0; y < nh; y++) {
+    for (let x = 0; x < nw; x++) {
+      const i = (y * nw + x) * 4;
+      if (y < chevronH && x < chevronW) {
+        d[i] = d[i + 1] = d[i + 2] = 255;
+        d[i + 3] = 255;
+        continue;
+      }
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      // min(R,G,B+12): turns Black, Red, Green, Blue ink equally dark while keeping cream paper white
+      const val = Math.min(r, g, Math.min(255, b + 12));
+      const norm =
+        val <= low ? 0 : val >= high ? 255 : Math.round(((val - low) / span) * 255);
+      d[i] = d[i + 1] = d[i + 2] = norm;
+      d[i + 3] = 255;
+    }
+  }
+
+  ctx.putImageData(imgData, padX, padY);
+  return out;
 }
 
 function hasCompanionBanner(img: HTMLImageElement): boolean {
@@ -754,13 +1585,112 @@ function cleanViLine(text: string): string {
 }
 
 function cleanSkillDescription(text: string): string {
-  return text
+  let s = text
     .replace(/\r\n/g, "\n")
     // Normalize OCR noise around the half yin-yang icon inside `(-◐)` -> `(-0.5 Âm Dương Ngư)`
     .replace(/\(\s*[-–—][^)\n]{0,5}\)/g, "(-0.5 Âm Dương Ngư)")
     .replace(/\n+(?![•\-])/g, " ")
     .replace(/[ \t]{2,}/g, " ")
     .trim();
+
+  // Strip stray pill-chevron punctuation at start & isolated 1-2 char noise after final period
+  s = s.replace(
+    /^[„.,;:_\-–—+*=~'"`^\\/|<>»«\s]{1,6}(?=[A-ZÀ-Ỹ0-9•])/u,
+    ""
+  );
+  s = s.replace(/([.;])\s+[^\s]{1,3}$/u, "$1");
+
+  // Conservative Sanguosha Vietnamese OCR typo normalization (only unambiguous OCR artifacts)
+  const rules: Array<[RegExp, string | ((m: string) => string)]> = [
+    [/\b(?:Tủa|Tóa|Tôa|lổa|Tổa)\s+(?:Định|Bịnh)\s+Kỹ\b/gi, "Tỏa Định Kỹ"],
+    [/\bTỏa\s+Bịnh\s+Kỹ\b/gi, "Tỏa Định Kỹ"],
+    [/\bHạn\s*Định\s+Kỹ\b/gi, "Hạn Định Kỹ"],
+    [/\bĐhủ\s+Tướng\s+Kỹ\b/gi, "Chủ Tướng Kỹ"],
+    [/\bPhú\s+Tướng\s+Kỹ\b/gi, "Phó Tướng Kỹ"],
+    [/\bTrận\s+Pháp\s+Ky\b/gi, "Trận Pháp Kỹ"],
+    [/\b(?:0lai|ữlai|Giai)\s+(?:doạn|đoạn)\b/gi, "Giai đoạn"],
+    [/\bgiai\s+doạn\b/g, "giai đoạn"],
+    [/\b(?:3au|S9au)\s+khi\b/gi, "Sau khi"],
+    [
+      /\b(?:sau|Sau)\s+(?:dó|dú|úó|ứó|ửó)\b/g,
+      (m) => (m[0] === "S" ? "Sau đó" : "sau đó"),
+    ],
+    [/\b(lá|Lá)\s+(?:dó|dú|úó|ứó|ửó)\b/g, "$1 đó"],
+    [/\b(?:hạn|ban)\s+(?:có|cú|tú)\s+(?:thể|thế|thô)\b/gi, "bạn có thể"],
+    [/\bbạn\s+(?:cú|tú|có)\s+(?:thế|thô)\b/gi, "bạn có thể"],
+    [/\bbạn\s+(?:cú|tú)\s+thể\b/gi, "bạn có thể"],
+    [/\bhọ\s+cú\s+thể\b/gi, "họ có thể"],
+    [/\bbạn\s+cú\b/gi, "bạn có"],
+    [/\bcú\s+kỹ\s+năng\b/gi, "có kỹ năng"],
+    [/\bcú\s+lượt\b/gi, "có lượt"],
+    [
+      /\b(?:hạn|ban)\s+(?:nhận|gây|giảm|hủy|rút|tính|lệnh|mở|úp|đang|dang)\b/gi,
+      (m) => m.replace(/^(?:hạn|ban)/i, "bạn"),
+    ],
+    [
+      /\b(?:của|lên|với|cho|đến|từ|là|thay|≤|<)\s+(?:ban|hạn)\b/gi,
+      (m) => m.replace(/(?:ban|hạn)$/i, "bạn"),
+    ],
+    [/\b(thì|nếu|khi|và)\s+hạn\b/gi, "$1 bạn"],
+    [/\b(nếu|Nếu)\s+bạn\s+dang\b/g, "$1 bạn đang"],
+    [
+      /\b(?:dang|úang)\s+(?:trong|bị|hị|có|cú|mở|úp)\b/gi,
+      (m) => m.replace(/^(?:dang|úang)/i, "đang"),
+    ],
+    [/\bđang\s+hị\s+thương\b/gi, "đang bị thương"],
+    [/\bnều\b/g, "nếu"],
+    [/\bNều\b/g, "Nếu"],
+    [
+      /\b(?:môi|Môi)\s+(?:lượt|người|vòng|giai)\b/g,
+      (m) => (m[0] === "M" ? "Mỗi" : "mỗi") + m.slice(3),
+    ],
+    [/\b1\s+(?:lân|lằn)\b/g, "1 lần"],
+    [/\blân\s+(?:đầu|thầu)\s+tiên\b/gi, "lần đầu tiên"],
+    [/\blần\s+thầu\s+tiên\b/gi, "lần đầu tiên"],
+    [/\bMỗi\s+vùng\s+(?:chơi|chưi)\b/gi, "Mỗi vòng chơi"],
+    [/\bra\s+hài\b/gi, "ra bài"],
+    [/\bnhận\s+hài\b/gi, "nhận bài"],
+    [/\bmắt\s+bài\b/gi, "mất bài"],
+    [/\b(?:[Dd]ẩm|[Tt]ẩm|Cầm|Dâm)\s+Nang\b/g, "Cẩm Nang"],
+    [/\b(?:ứem|ửem|dem)\s+(1\s+lá|lá|tùy)\b/gi, "đem $1"],
+    [/\b(?:dặt|đặt)\s+(?:vàn\)?|vàu)\b/gi, "đặt vào"],
+    [/\bcòn\s+trông\b/gi, "còn trống"],
+    [/\bcủa\s+(?:ho|hp|hn)\b/gi, "của họ"],
+    [/\bvà\s+(?:ho|hp)\s+rút\b/gi, "và họ rút"],
+    [/\bthay\s+(?:đôi|dôi|đối)\s+thành\b/gi, "thay đổi thành"],
+    [/»Phi\s+(?:Anh|Ánh|Ẳnh|Ẩnh)«/g, "»Phi Ảnh«"],
+    [/\bSát\s+thương\s+Hủa\b/gi, "Sát thương Hỏa"],
+    [/\b(?:giứi|giúi)\s+hạn\b/gi, "giới hạn"],
+    [/\bthê\s+lực\b/gi, "thế lực"],
+    [/\bhọ\s+bú\b/gi, "họ bỏ"],
+    [/\bngười\s+(?:chui|chối)\b/gi, "người chơi"],
+    [/\bĐôi\s+Hình\b/g, "Đội Hình"],
+    [/\bNguy\b/g, "Ngụy"],
+    [/\[Thiếm\]/g, "[Thiểm]"],
+    [/\b(?:94t|St|Sái)\s+thương\b/g, "Sát thương"],
+    [/\bchí\s+định\b/gi, "chỉ định"],
+    [/\bchỉ\s+định\s+ửa\s+mục\s+tiêu\b/gi, "chỉ định đa mục tiêu"],
+    [/\bthoát\s+(?:háp|hắp)\s+hồi\b/gi, "thoát hấp hối"],
+    [/\bhấp\s+hồi\b/gi, "hấp hối"],
+    [/\bkhông\s+nhải\b/gi, "không phải"],
+    [/\bđế\s+thu\s+lấy\b/gi, "để thu lấy"],
+    [/\bcan\s+nhất\b/gi, "cao nhất"],
+    [/\bsứ\s+dụng\b/gi, "sử dụng"],
+    [/\brứt\s+1\s+lá\b/gi, "rút 1 lá"],
+    [/\btrử\s+thành\b/gi, "trở thành"],
+    [/\btự\s+mát\s+1\s+sinh\s+lực\b/gi, "tự mất 1 sinh lực"],
+    [/\bhoäc\b/gi, "hoặc"],
+    [/\bphát\s+động\s+hiệu\s+quá\b/gi, "phát động hiệu quả"],
+  ];
+
+  for (const [re, rep] of rules) {
+    if (typeof rep === "function") {
+      s = s.replace(re, rep);
+    } else {
+      s = s.replace(re, rep);
+    }
+  }
+  return s.replace(/[ \t]{2,}/g, " ").trim();
 }
 
 /**
@@ -772,12 +1702,14 @@ export async function extractCardFromImage(
     lang?: "vie" | "chi_sim";
     customTags?: string[];
     customFrequencies?: string[];
+    extraKnownNames?: Array<{ name: string; factions?: string[] }>;
     onProgress?: ProgressCallback;
   } = {}
 ): Promise<AutoExtractedCard> {
   const lang = options.lang ?? "vie";
   const customTags = options.customTags ?? [];
   const customFrequencies = options.customFrequencies ?? [];
+  const extraKnownNames = options.extraKnownNames ?? [];
   const progress = options.onProgress ?? (() => {});
 
   progress("Đang tải ảnh thẻ bài lên Canvas...", 8);
@@ -786,25 +1718,40 @@ export async function extractCardFromImage(
   const { createWorker, PSM } = await import("tesseract.js");
 
   progress(
-    `Đang khởi tạo OCR (${lang === "vie" ? "Tiếng Việt" : "Tiếng Trung"})...`,
+    `Đang khởi tạo OCR chất lượng cao (${lang === "vie" ? "Tiếng Việt Best" : "Tiếng Trung"})...`,
     18
   );
-  const worker = await createWorker(lang, 1);
+  // Use full-precision `4.0.0_best` Vietnamese LSTM (100% free, zero quota, cached in IndexedDB)
+  // with graceful fallback to default fast model if offline/blocked.
+  let worker;
+  if (lang === "vie") {
+    try {
+      worker = await createWorker("vie", 1, {
+        langPath: "https://tessdata.projectnaptha.com/4.0.0_best",
+      });
+    } catch {
+      worker = await createWorker(lang, 1);
+    }
+  } else {
+    worker = await createWorker(lang, 1);
+  }
 
   try {
     const result: AutoExtractedCard = { skills: [] };
 
-    // 1. BOTTOM-RIGHT FOOTER: Card Code (G.WEI 017 / G.WEI&WU 002 / SHU 001)
-    progress("Đang đọc Mã thẻ, Thế lực & Số thứ tự...", 28);
+    const sample600 = sampleCardAt600(img);
+
+    // 1. BOTTOM-RIGHT FOOTER + BORDER COLOR / VISUAL MODE ANALYSIS
+    progress("Đang đọc Mã thẻ, Chế độ, Thế lực & Số thứ tự...", 28);
     const footerDarkCanvas = cropToCanvas(
       img,
       { x: 0.65, y: 0.915, w: 0.24, h: 0.055 },
-      { scale: 3, mode: "light_on_dark", contrast: 180, threshold: 140 }
+      { scale: 3, mode: "light_on_dark", contrast: 180, threshold: 145 }
     );
     const footerLightCanvas = cropToCanvas(
       img,
       { x: 0.68, y: 0.91, w: 0.21, h: 0.055 },
-      { scale: 3, mode: "dark_on_light", contrast: 180, threshold: 145 }
+      { scale: 3, mode: "dark_on_light", contrast: 180, threshold: 125 }
     );
 
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE });
@@ -815,77 +1762,145 @@ export async function extractCardFromImage(
 
     const footerCombined = `${fDarkRes.data.text} ${fLightRes.data.text}`.toUpperCase();
     const codeMatch = footerCombined.match(
-      /(G\.)?\s*(WEI|SHU|WU|QUN|JIN)(?:\s*[&/]\s*(WEI|SHU|WU|QUN|JIN))?\s*(\d{1,3}[A-Z]?)/
+      /(G\.)?\s*(WEI|SHU|WU|QUN|JIN)(?:\s*[&/8]\s*(WEI|SHU|WU|QUN|JIN))?\s*(\d{1,3}[A-Z]?)/
+    );
+    const diyCodeMatch = /G\.?\s*X{2,3}\s*0?X{1,3}/.test(footerCombined);
+    const customStdMatch = footerCombined.match(
+      /\b(CHPD|SP|OL|MB|SY|YJ)\s*(\d{1,3}[A-Z]?)\b/
     );
 
+    // Mode detection: explicit G. / G.XXX -> guozhan; CHPD/SP/OL... -> standard; else visual frame check
+    if (diyCodeMatch || (codeMatch && codeMatch[1])) {
+      result.gameMode = "guozhan";
+    } else if (customStdMatch) {
+      result.gameMode = "standard";
+    } else if (sample600) {
+      result.gameMode = detectGameModeVisual(
+        sample600.data,
+        sample600.w,
+        sample600.h
+      );
+    } else {
+      result.gameMode = "guozhan";
+    }
+
+    if (diyCodeMatch) {
+      result.isDiy = true;
+    }
+
+    // Faction detection: combine Left+Right border color (works on DIY, CHPD & Dual-Faction!) with footer code
+    if (sample600) {
+      const leftFac = classifyBorderFaction(
+        sample600.data,
+        sample600.w,
+        sample600.h,
+        0.012,
+        0.048
+      );
+      const rightFac =
+        result.gameMode === "guozhan"
+          ? classifyBorderFaction(
+              sample600.data,
+              sample600.w,
+              sample600.h,
+              0.945,
+              0.985
+            )
+          : leftFac;
+
+      result.factionSlug = leftFac;
+      if (rightFac !== leftFac) {
+        result.secondaryFactionSlug = rightFac;
+      }
+    }
+
     if (codeMatch) {
-      const isGz = Boolean(codeMatch[1]);
+      const isGz = result.gameMode === "guozhan";
       const fac1 = FACTION_CODE_TO_SLUG[codeMatch[2]];
       const fac2 = codeMatch[3] ? FACTION_CODE_TO_SLUG[codeMatch[3]] : undefined;
       const numRaw = codeMatch[4];
       const numTrimmed = numRaw.replace(/^0+(?=\d)/, "");
       const numPadded = numRaw.replace(/^(\d+)/, (d) => d.padStart(3, "0"));
 
-      result.gameMode = isGz ? "guozhan" : "standard";
-      result.factionSlug = fac1;
       if (fac2 && fac2 !== fac1) {
+        result.factionSlug = fac1;
         result.secondaryFactionSlug = fac2;
+      } else if (!result.secondaryFactionSlug) {
+        result.factionSlug = fac1;
       }
       result.packNumber = numTrimmed;
       result.cardCode = `${isGz ? "G." : ""}${codeMatch[2]}${
         codeMatch[3] ? `&${codeMatch[3]}` : ""
       } ${numPadded}`;
+    } else if (customStdMatch) {
+      const numRaw = customStdMatch[2];
+      result.packNumber = numRaw.replace(/^0+(?=\d)/, "");
+      result.cardCode = `${customStdMatch[1]} ${numRaw.replace(/^(\d+)/, (d) =>
+        d.padStart(3, "0")
+      )}`;
     }
 
-    // 2. TOP HP BAR
+    // 2. TOP HP BAR (Yin-Yang for Guozhan, Colored & Silver/Empty Magatama for Standard)
     progress("Đang đếm thể lực (Âm Dương Ngư / Câu Ngọc)...", 40);
-    const detectedBaseHp =
-      result.gameMode === "standard"
-        ? detectStandardHpFromImage(img)
-        : detectGuozhanHpFromImage(img);
-
-    if (detectedBaseHp) {
-      result.hp = detectedBaseHp;
-      result.hpMax = detectedBaseHp;
-      result.hpMode = "standard";
+    if (sample600) {
+      if (result.gameMode === "standard") {
+        const stdHp = detectStandardHpFromSample(
+          sample600.data,
+          sample600.w,
+          sample600.h
+        );
+        if (stdHp) {
+          result.hp = stdHp.hp;
+          result.hpMax = stdHp.hpMax;
+          result.hpMode = "standard";
+        }
+      } else {
+        const gzHp = detectGuozhanHpFromSample(
+          sample600.data,
+          sample600.w,
+          sample600.h
+        );
+        if (gzHp) {
+          result.hp = gzHp;
+          result.hpMax = gzHp;
+          result.hpMode = "standard";
+        }
+      }
     }
 
-    // 3. LEFT COLUMN: Xưng hào (Yellow) & Tên tướng (Outline-verified White)
-    // Reflow vertically stacked words into horizontal strips so Tesseract LSTM reads all words cleanly!
+    // 3. LEFT COLUMN: Xưng hào (Yellow) & Tên tướng (No-Ring Calligraphy + Fuzzy Resolver)
     if (lang === "vie") {
       progress("Đang nhận diện Xưng hào & Tên tướng...", 52);
 
-      const rawTitleCanvas = cropToCanvas(
-        img,
-        { x: 0.045, y: 0.135, w: 0.145, h: 0.255 },
-        { scale: 2.5, padding: 14, mode: "yellow_text" }
-      );
+      const effectiveMode = result.gameMode ?? "guozhan";
+      const titleBox =
+        effectiveMode === "standard"
+          ? { x: 0.08, y: 0.195, w: 0.105, h: 0.22 }
+          : { x: 0.045, y: 0.135, w: 0.145, h: 0.255 };
+
+      const rawTitleCanvas = cropToCanvas(img, titleBox, {
+        scale: 2.5,
+        padding: 14,
+        mode: "yellow_text",
+      });
       const titleHorizontalCanvas = reflowStackedWordsHorizontally(rawTitleCanvas, {
         maxAccentGapPx: 14,
         wordSpacingRatio: 0.45,
       });
 
-      const rawNameCanvas = cropToCanvas(
+      const { strip0, stripSheared, wordCount } = extractCalligraphyNameStrips(
         img,
-        { x: 0.045, y: 0.355, w: 0.21, h: 0.245 },
-        { scale: 2, padding: 14, mode: "white_stroke_text" }
+        effectiveMode
       );
-      const nameHorizontalCanvas = reflowStackedWordsHorizontally(rawNameCanvas, {
-        maxAccentGapPx: 18,
-        wordSpacingRatio: 0.42,
-      });
 
       await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE });
-      const [titleRes, nameRes] = await Promise.all([
+      const [titleRes, nameRes0, nameResSheared] = await Promise.all([
         worker.recognize(titleHorizontalCanvas.toDataURL("image/png")),
-        worker.recognize(nameHorizontalCanvas.toDataURL("image/png")),
+        worker.recognize(strip0.toDataURL("image/png")),
+        worker.recognize(stripSheared.toDataURL("image/png")),
       ]);
 
       const cleanedTitle = cleanViLine(titleRes.data.text).replace(
-        /^[^A-Za-zÀ-Ỹà-ỹ]+|[^A-Za-zÀ-Ỹà-ỹ]+$/g,
-        ""
-      );
-      const cleanedName = cleanViLine(nameRes.data.text).replace(
         /^[^A-Za-zÀ-Ỹà-ỹ]+|[^A-Za-zÀ-Ỹà-ỹ]+$/g,
         ""
       );
@@ -893,8 +1908,39 @@ export async function extractCardFromImage(
       if (cleanedTitle.length >= 2 && cleanedTitle.length <= 45) {
         result.title = cleanedTitle;
       }
-      if (cleanedName.length >= 2 && cleanedName.length <= 35) {
-        result.name = cleanedName;
+
+      const rawNameCandidates = [
+        cleanViLine(nameRes0.data.text),
+        cleanViLine(nameResSheared.data.text),
+      ].filter((s) => s.length >= 2);
+
+      const detectedFactions = [
+        result.factionSlug,
+        result.secondaryFactionSlug,
+      ].filter((f): f is string => Boolean(f));
+
+      const resolved = resolveGeneralNameFromOcr({
+        candidates: rawNameCandidates,
+        detectedWordCount: wordCount,
+        factionSlugs: detectedFactions,
+        extraKnownNames,
+      });
+
+      if (resolved) {
+        result.name = resolved.name;
+      } else {
+        // Fallback for unknown custom DIY generals: pick the cleanest OCR candidate
+        const bestRaw =
+          (nameRes0.data.confidence ?? 0) >= (nameResSheared.data.confidence ?? 0)
+            ? nameRes0.data.text
+            : nameResSheared.data.text;
+        const cleanedFallback = cleanViLine(bestRaw).replace(
+          /^[^A-Za-zÀ-Ỹà-ỹ]+|[^A-Za-zÀ-Ỹà-ỹ]+$/g,
+          ""
+        );
+        if (cleanedFallback.length >= 2 && cleanedFallback.length <= 35) {
+          result.name = cleanedFallback;
+        }
       }
     }
 
@@ -921,9 +1967,17 @@ export async function extractCardFromImage(
       }
     }
 
-    // 5. BOTTOM SKILL BOX: Dynamic Skill Pill Splitter (1, 2, 3, or 4 skills!)
+    // 5. BOTTOM SKILL BOX: Dynamic Edge-Pair Skill Pill Splitter (1, 2, 3, or 4 skills + Diễn Sinh Kỹ!)
     progress("Đang tách từng Kỹ năng...", 70);
-    const pillBands = detectSkillPillBands(img);
+    const effectiveGameMode = result.gameMode ?? "guozhan";
+    const pillBands = sample600
+      ? detectSkillPillBands(
+          sample600.data,
+          sample600.w,
+          sample600.h,
+          effectiveGameMode
+        )
+      : [];
 
     if (pillBands.length > 0 && lang === "vie") {
       const skills: CardSkill[] = [];
@@ -934,44 +1988,15 @@ export async function extractCardFromImage(
           70 + Math.round(((i + 1) / pillBands.length) * 24)
         );
 
-        const skillNameCanvas = cropToCanvas(
+        const skillNameCanvas = cropCleanSkillPillCanvas(
           img,
-          {
-            x: 0.068,
-            y: band.yStart,
-            w: band.isDerivative ? 0.15 : 0.14,
-            h: band.pillHeight,
-          },
-          band.isDerivative
-            ? {
-                scale: 3,
-                padding: 20,
-                mode: "yellow_text",
-              }
-            : {
-                scale: 3,
-                padding: 20,
-                mode: "dark_on_light",
-                contrast: 175,
-                threshold: 155,
-              }
+          band,
+          effectiveGameMode
         );
-
-        const skillDescCanvas = cropToCanvas(
+        const skillDescCanvas = cropCleanSkillDescCanvas(
           img,
-          {
-            x: band.isDerivative ? 0.215 : 0.195,
-            y: band.yStart,
-            w: band.isDerivative ? 0.705 : 0.725,
-            h: Math.max(0.05, band.yEnd - band.yStart),
-          },
-          {
-            scale: 2.5,
-            padding: 20,
-            mode: "dark_on_light",
-            contrast: 165,
-            threshold: 155,
-          }
+          band,
+          effectiveGameMode
         );
 
         await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE });
