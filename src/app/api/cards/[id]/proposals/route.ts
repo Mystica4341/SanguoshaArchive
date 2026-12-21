@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { requireActiveUser } from "@/lib/auth-guard";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { cardPayloadSchema } from "../../route";
+import { cardPayloadSchema } from "@/lib/card-schema";
 import { computeCardDiff, extractCardSnapshot } from "@/lib/diff";
 import { normalizeName } from "@/lib/utils";
 import { sendDiscordWebhookNotification } from "@/lib/discord";
