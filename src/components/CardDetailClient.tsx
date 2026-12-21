@@ -533,7 +533,13 @@ export function CardDetailClient({
                       className="rounded-xl border gold-border bg-[var(--bg-canvas)] p-4 space-y-2"
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
+                        <span
+                          className={`font-serif-title text-base font-bold ${
+                            sk.tags?.includes("Diễn Sinh Kỹ")
+                              ? "rounded-md border border-amber-400/60 bg-neutral-950 px-2 py-0.5 text-amber-300"
+                              : "text-[var(--accent-gold)]"
+                          }`}
+                        >
                           【{sk.name}】
                         </span>
                         {sk.name_zh && (
@@ -541,10 +547,19 @@ export function CardDetailClient({
                             {sk.name_zh}
                           </span>
                         )}
+                        {sk.frequency && (
+                          <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-400">
+                            {sk.frequency}
+                          </span>
+                        )}
                         {sk.tags?.map((tag) => (
                           <span
                             key={tag}
-                            className="rounded-full bg-[var(--accent-gold-soft)] border border-[var(--accent-gold)]/30 px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-gold)]"
+                            className={
+                              tag === "Diễn Sinh Kỹ"
+                                ? "rounded-full border border-amber-400/60 bg-neutral-950 px-2 py-0.5 text-[11px] font-bold text-amber-300"
+                                : "rounded-full bg-[var(--accent-gold-soft)] border border-[var(--accent-gold)]/30 px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-gold)]"
+                            }
                           >
                             {tag}
                           </span>

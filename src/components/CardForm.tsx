@@ -33,6 +33,7 @@ import {
   getEffectiveGameMode,
   getPrimaryImage,
   normalizeName,
+  SKILL_FREQUENCY_OPTIONS,
   SKILL_TAG_OPTIONS,
 } from "@/lib/utils";
 import { OCR_TRANSFER_STORAGE_KEY, OcrStudio } from "./OcrStudio";
@@ -1766,7 +1767,7 @@ export function CardForm({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <input
                     type="text"
                     value={skill.name}
@@ -1780,9 +1781,26 @@ export function CardForm({
                     onChange={(e) =>
                       updateSkill(idx, { name_zh: e.target.value })
                     }
-                    placeholder="Tên gốc tiếng Trung (vd: 奸雄 — tùy chọn)"
+                    placeholder="Tên gốc tiếng Trung (tùy chọn)"
                     className="rounded-lg border gold-border bg-[var(--bg-surface)] px-3 py-2 text-sm focus:border-[var(--accent-gold)] focus:outline-none"
                   />
+                  <select
+                    value={skill.frequency ?? ""}
+                    onChange={(e) =>
+                      updateSkill(idx, {
+                        frequency: e.target.value || null,
+                      })
+                    }
+                    className="rounded-lg border border-emerald-500/30 bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium focus:border-emerald-400 focus:outline-none"
+                    title="Tần suất / Giới hạn phát động"
+                  >
+                    <option value="">Tần suất: Không giới hạn / Không chọn</option>
+                    {SKILL_FREQUENCY_OPTIONS.map((freq) => (
+                      <option key={freq} value={freq}>
+                        {freq}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 {/* Tags */}
@@ -1792,14 +1810,24 @@ export function CardForm({
                   </span>
                   {SKILL_TAG_OPTIONS.map((tag) => {
                     const selected = skill.tags.includes(tag);
+                    const isDeriv = tag === "Diễn Sinh Kỹ";
                     return (
                       <button
                         key={tag}
                         type="button"
                         onClick={() => toggleSkillTag(idx, tag)}
+                        title={
+                          isDeriv
+                            ? "Diễn Sinh Kỹ (衍生技 — Kỹ năng thêm nền đen chữ vàng)"
+                            : undefined
+                        }
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
                           selected
-                            ? "bg-[var(--accent-gold)] text-neutral-950 font-semibold"
+                            ? isDeriv
+                              ? "border border-amber-400 bg-neutral-950 text-amber-300 font-bold"
+                              : "bg-[var(--accent-gold)] text-neutral-950 font-semibold"
+                            : isDeriv
+                            ? "border border-amber-500/40 bg-neutral-950/60 text-amber-300/80 hover:text-amber-300"
                             : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                         }`}
                       >

@@ -246,6 +246,125 @@ function cropToCanvas(
 }
 
 /**
+ * Converts a vertically-stacked column of words (e.g. "Tào \n Hồng" or "Ngụy \n Chi \n Phúc \n Tướng")
+ * into a single crisp horizontal line ("Tào   Hồng") on a padded white Canvas so Tesseract's
+ * horizontal Vietnamese LSTM reads every word and diacritic with dramatically higher accuracy.
+ */
+function reflowStackedWordsHorizontally(
+  srcCanvas: HTMLCanvasElement,
+  options: { maxAccentGapPx?: number; wordSpacingRatio?: number } = {}
+): HTMLCanvasElement {
+  const ctx = srcCanvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return srcCanvas;
+
+  const w = srcCanvas.width;
+  const h = srcCanvas.height;
+  const data = ctx.getImageData(0, 0, w, h).data;
+
+  // 1. Project black pixels onto Y axis
+  const rowHasInk = new Uint8Array(h);
+  for (let y = 0; y < h; y++) {
+    let ink = 0;
+    for (let x = 0; x < w; x++) {
+      if (data[(y * w + x) * 4] < 128) ink++;
+    }
+    if (ink >= 3) rowHasInk[y] = 1;
+  }
+
+  // 2. Find raw vertical ink segments
+  const rawSegs: Array<{ y0: number; y1: number }> = [];
+  let inSeg = false;
+  let segStart = 0;
+  for (let y = 0; y < h; y++) {
+    if (rowHasInk[y] && !inSeg) {
+      inSeg = true;
+      segStart = y;
+    } else if (!rowHasInk[y] && inSeg) {
+      inSeg = false;
+      rawSegs.push({ y0: segStart, y1: y - 1 });
+    }
+  }
+  if (inSeg) rawSegs.push({ y0: segStart, y1: h - 1 });
+
+  if (rawSegs.length <= 1) return srcCanvas;
+
+  // 3. Merge small Vietnamese diacritic/accent dots (short segments close to a taller letter body)
+  const accentGap = options.maxAccentGapPx ?? Math.max(8, Math.round(h * 0.024));
+  const merged: Array<{ y0: number; y1: number }> = [];
+  for (const seg of rawSegs) {
+    const prev = merged[merged.length - 1];
+    const segH = seg.y1 - seg.y0 + 1;
+    if (prev) {
+      const prevH = prev.y1 - prev.y0 + 1;
+      const gap = seg.y0 - prev.y1;
+      // Merge if gap is very small OR one of the two pieces is a thin diacritic mark (accent/dot)
+      const isDiacriticAttach =
+        gap <= accentGap &&
+        (prevH <= accentGap * 1.5 || segH <= accentGap * 1.2 || gap <= Math.round(accentGap * 0.45));
+      if (isDiacriticAttach) {
+        prev.y1 = seg.y1;
+        continue;
+      }
+    }
+    merged.push({ ...seg });
+  }
+
+  // 4. Trim horizontal bounds for each word band & discard tiny noise specks
+  const words: Array<{ x0: number; y0: number; x1: number; y1: number }> = [];
+  for (const band of merged) {
+    const bh = band.y1 - band.y0 + 1;
+    if (bh < 12) continue;
+
+    let minX = w;
+    let maxX = -1;
+    for (let y = band.y0; y <= band.y1; y++) {
+      for (let x = 0; x < w; x++) {
+        if (data[(y * w + x) * 4] < 128) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+        }
+      }
+    }
+    if (maxX - minX >= 10) {
+      words.push({ x0: minX, y0: band.y0, x1: maxX, y1: band.y1 });
+    }
+  }
+
+  if (words.length <= 1) return srcCanvas;
+
+  // 5. Render all word bands left-to-right onto one clean horizontal canvas
+  const maxH = Math.max(...words.map((b) => b.y1 - b.y0 + 1));
+  const wordGap = Math.max(24, Math.round(maxH * (options.wordSpacingRatio ?? 0.42)));
+  const pad = 28;
+  const totalW =
+    words.reduce((acc, b) => acc + (b.x1 - b.x0 + 1), 0) +
+    wordGap * (words.length - 1) +
+    pad * 2;
+  const outH = maxH + pad * 2;
+
+  const out = document.createElement("canvas");
+  out.width = totalW;
+  out.height = outH;
+  const outCtx = out.getContext("2d");
+  if (!outCtx) return srcCanvas;
+
+  outCtx.fillStyle = "#ffffff";
+  outCtx.fillRect(0, 0, totalW, outH);
+
+  let cursorX = pad;
+  for (const b of words) {
+    const bw = b.x1 - b.x0 + 1;
+    const bh = b.y1 - b.y0 + 1;
+    // Align near bottom baseline (leaves room for tall accents above shorter words)
+    const destY = pad + (maxH - bh);
+    outCtx.drawImage(srcCanvas, b.x0, b.y0, bw, bh, cursorX, destY, bw, bh);
+    cursorX += bw + wordGap;
+  }
+
+  return out;
+}
+
+/**
  * Calibrated Guozhan Yin-Yang HP orb counter (verified across 8 real Guozhan cards).
  * Uses both luminance (>135) and vivid channel (>155) so blue/red/green Yang halves count cleanly.
  */
@@ -708,27 +827,40 @@ export async function extractCardFromImage(
     }
 
     // 3. LEFT COLUMN: Xưng hào (Yellow) & Tên tướng (Outline-verified White)
+    // Reflow vertically stacked words into horizontal strips so Tesseract LSTM reads all words cleanly!
     if (lang === "vie") {
       progress("Đang nhận diện Xưng hào & Tên tướng...", 52);
-      await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
 
-      const titleCanvas = cropToCanvas(
+      const rawTitleCanvas = cropToCanvas(
         img,
-        { x: 0.05, y: 0.135, w: 0.14, h: 0.25 },
-        { scale: 2.5, padding: 20, mode: "yellow_text" }
+        { x: 0.045, y: 0.135, w: 0.145, h: 0.255 },
+        { scale: 2.5, padding: 14, mode: "yellow_text" }
       );
-      const nameCanvas = cropToCanvas(
-        img,
-        { x: 0.05, y: 0.365, w: 0.2, h: 0.22 },
-        { scale: 2, padding: 24, mode: "white_stroke_text" }
-      );
+      const titleHorizontalCanvas = reflowStackedWordsHorizontally(rawTitleCanvas, {
+        maxAccentGapPx: 14,
+        wordSpacingRatio: 0.45,
+      });
 
+      const rawNameCanvas = cropToCanvas(
+        img,
+        { x: 0.045, y: 0.355, w: 0.21, h: 0.245 },
+        { scale: 2, padding: 14, mode: "white_stroke_text" }
+      );
+      const nameHorizontalCanvas = reflowStackedWordsHorizontally(rawNameCanvas, {
+        maxAccentGapPx: 18,
+        wordSpacingRatio: 0.42,
+      });
+
+      await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE });
       const [titleRes, nameRes] = await Promise.all([
-        worker.recognize(titleCanvas.toDataURL("image/png")),
-        worker.recognize(nameCanvas.toDataURL("image/png")),
+        worker.recognize(titleHorizontalCanvas.toDataURL("image/png")),
+        worker.recognize(nameHorizontalCanvas.toDataURL("image/png")),
       ]);
 
-      const cleanedTitle = cleanViLine(titleRes.data.text);
+      const cleanedTitle = cleanViLine(titleRes.data.text).replace(
+        /^[^A-Za-zÀ-Ỹà-ỹ]+|[^A-Za-zÀ-Ỹà-ỹ]+$/g,
+        ""
+      );
       const cleanedName = cleanViLine(nameRes.data.text).replace(
         /^[^A-Za-zÀ-Ỹà-ỹ]+|[^A-Za-zÀ-Ỹà-ỹ]+$/g,
         ""
@@ -742,22 +874,26 @@ export async function extractCardFromImage(
       }
     }
 
-    // 4. OPTIONAL COMPANION BANNER (Châu Liên — e.g., Gia Cát Lượng on Khương Duy)
+    // 4. OPTIONAL COMPANION BANNER (Châu Liên — e.g., Gia Cát Lượng on Khương Duy, Tào Nhân on Tào Hồng)
     if (result.gameMode !== "standard" && hasCompanionBanner(img)) {
       progress("Đang đọc tên tướng Châu Liên...", 62);
       const compCanvas = cropToCanvas(
         img,
         { x: 0.635, y: 0.625, w: 0.225, h: 0.045 },
-        { scale: 3, mode: "light_on_dark", contrast: 190, threshold: 140 }
+        { scale: 3, padding: 20, mode: "light_on_dark", contrast: 190, threshold: 140 }
       );
       await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE });
       const compRes = await worker.recognize(compCanvas.toDataURL("image/png"));
       const compText = cleanViLine(compRes.data.text);
       if (compText.length >= 2 && compText.length <= 40) {
         result.companionNames = compText
-          .split(/[,/·•]/)
-          .map((s) => s.trim())
-          .filter(Boolean);
+          .split(/[,/·•;]/)
+          .map((s) =>
+            s
+              .replace(/^[^A-Za-zÀ-Ỹà-ỹ0-9]+|[^A-Za-zÀ-Ỹà-ỹ0-9]+$/g, "")
+              .trim()
+          )
+          .filter((s) => s.length >= 2);
       }
     }
 

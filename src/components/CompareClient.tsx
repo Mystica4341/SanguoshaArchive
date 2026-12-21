@@ -236,13 +236,28 @@ export function CompareClient({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-sm text-[var(--accent-gold)]">
+                      <span
+                        className={`font-bold text-sm ${
+                          sk.tags?.includes("Diễn Sinh Kỹ")
+                            ? "rounded border border-amber-400/60 bg-neutral-950 px-1.5 py-0.5 text-amber-300"
+                            : "text-[var(--accent-gold)]"
+                        }`}
+                      >
                         【{sk.name}】
                       </span>
+                      {sk.frequency && (
+                        <span className="rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">
+                          {sk.frequency}
+                        </span>
+                      )}
                       {sk.tags?.map((t) => (
                         <span
                           key={t}
-                          className="rounded bg-[var(--accent-gold-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-gold)]"
+                          className={
+                            t === "Diễn Sinh Kỹ"
+                              ? "rounded border border-amber-400/60 bg-neutral-950 px-1.5 py-0.5 text-[10px] font-bold text-amber-300"
+                              : "rounded bg-[var(--accent-gold-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-gold)]"
+                          }
                         >
                           {t}
                         </span>
