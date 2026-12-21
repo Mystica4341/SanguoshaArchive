@@ -40,6 +40,9 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 ## Changelog
 
+### v0.9.1
+- **Blur-Up Progressive Image Loading (LQIP ~1KB) & Scroll Lazy Load:** Added a dedicated `?w=32` blurred WebP placeholder bucket (~1KB, 30-day cached) on `/api/card-image/[cardId]/[imageId]` and a reusable `ProgressiveCardImage` component using `IntersectionObserver` across Archive Grids, Card Detail, Compare, Card Editor, and the Zoom Lightbox — showing an instant soft blurred preview that smoothly cross-fades into the crisp image once loaded, plus a 1-click **Retry** button on network failure.
+
 ### v0.9.0
 - **Signed Direct Upload & Client-Side WebP Optimization:** Card and avatar uploads now request short-lived signed parameters (`/api/upload/sign`) and upload in parallel directly from the browser to Cloudinary CDN (skipping the server hop). Images are lightly optimized client-side to crisp **WebP 92%** (max 1600px edge, ~5–8x smaller) with an opt-in **"Keep 100% original"** checkbox when uncompressed archival files are needed.
 - **Responsive Multi-Size Image Proxy, WebP Delivery & Smart Caching:** Upgraded `/api/card-image/[cardId]/[imageId]` with width buckets (`w=480` for archive grids/thumbnails, `w=1000` for card details, full resolution for zoom/downloads), Cloudinary on-the-fly resize (`f_auto,q_auto:best`), cached pre-resized watermark layers, sharp WebP delivery for web viewing (with high-quality JPEG for downloads), and `private, max-age=3600` browser caching for Admin originals.

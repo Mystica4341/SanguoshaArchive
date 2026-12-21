@@ -14,7 +14,7 @@ import type { CardWithRelations, SkillTaxonomyItem } from "@/types/database";
 import { formatHp, getPrimaryImage } from "@/lib/utils";
 import { FactionBadge } from "./FactionBadge";
 import { ImageZoomLightbox } from "./ImageZoomLightbox";
-import { withCardImageWidth } from "@/lib/image-client";
+import { ProgressiveCardImage } from "./ProgressiveCardImage";
 
 interface CompareClientProps {
   cards: CardWithRelations[];
@@ -140,12 +140,14 @@ export function CompareClient({
                     title={`Phóng to ảnh ${card.name}`}
                     className="group relative h-full w-full cursor-zoom-in"
                   >
-                    <img
-                      src={withCardImageWidth(img.url, 480)}
+                    <ProgressiveCardImage
+                      src={img.url}
                       alt={card.name}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover"
+                      targetWidth={480}
+                      lazy={false}
+                      compactError
+                      accentColor={card.faction.color_hex}
+                      className="h-full w-full"
                     />
                     <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity">
                       <ZoomIn className="h-4 w-4 text-amber-300" />

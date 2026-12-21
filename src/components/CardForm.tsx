@@ -46,8 +46,8 @@ import {
 import {
   fetchCloudinarySignParams,
   uploadImageFast,
-  withCardImageWidth,
 } from "@/lib/image-client";
+import { ProgressiveCardImage } from "./ProgressiveCardImage";
 
 interface CardFormProps {
   mode: "create" | "edit";
@@ -1187,12 +1187,12 @@ export function CardForm({
                       Chờ lưu
                     </span>
                   )}
-                  <img
-                    src={withCardImageWidth(img.url, 480)}
+                  <ProgressiveCardImage
+                    src={img.url}
                     alt={img.label}
-                    loading="lazy"
-                    decoding="async"
-                    className="aspect-[3/4] w-full object-cover bg-black/20"
+                    targetWidth={480}
+                    lazy
+                    className="aspect-[3/4] w-full bg-black/20"
                   />
                   <div className="p-2 bg-[var(--bg-canvas)] space-y-1.5">
                     <input

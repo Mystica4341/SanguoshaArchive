@@ -224,3 +224,25 @@ export function getFullResCardImageUrl(url: string | null | undefined): string {
   const qs = params.toString();
   return qs ? `${base}?${qs}` : base;
 }
+
+/**
+ * Build the ultra-tiny (~1KB) blurred LQIP placeholder URL (`?w=32`) for a card image.
+ * Always strips `original=1` so the 32px blur loads instantaneously from public cache
+ * even for Admin accounts, while the crisp target image still respects `original=1`.
+ */
+export function getCardImageLqipUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (url.startsWith("blob:") || url.startsWith("data:")) return null;
+  if (url.startsWith("/api/card-image/")) {
+    const [base] = url.split("?");
+    return `${base}?w=32`;
+  }
+  if (url.includes("res.cloudinary.com/") && url.includes("/image/upload/")) {
+    return url.replace(
+      "/image/upload/",
+      "/image/upload/f_auto,q_auto:low,w_32,e_blur:200,c_limit/"
+    );
+  }
+  return null;
+}
+

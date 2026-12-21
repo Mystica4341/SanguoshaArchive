@@ -30,6 +30,7 @@ function normalizeTargetWidth(raw: string | null): number | null {
   if (!raw) return null;
   const parsed = Number.parseInt(raw, 10);
   if (!Number.isFinite(parsed) || parsed <= 0) return null;
+  if (parsed <= 48) return 32; // Ultra-tiny ~1KB Blur-Up LQIP placeholder
   if (parsed <= 520) return 480;
   if (parsed <= 1100) return 1000;
   if (parsed <= 1700) return 1600;
@@ -38,17 +39,18 @@ function normalizeTargetWidth(raw: string | null): number | null {
 
 /**
  * If the image is hosted on Cloudinary, inject an on-the-fly resize transform
- * (`f_auto,q_auto:best,w_<w>,c_limit`) so our server downloads a lightweight
- * ~40-100KB image instead of a multi-megabyte original when serving previews.
+ * (`f_auto,q_auto:best,w_<w>,c_limit`, or `q_auto:low` for 32px LQIP) so our
+ * server downloads a tiny payload instead of a multi-megabyte original.
  */
 function buildCloudinarySizedUrl(url: string, width: number | null): string {
   if (!width) return url;
   if (!url.includes("res.cloudinary.com/") || !url.includes("/image/upload/")) {
     return url;
   }
+  const q = width <= 48 ? "q_auto:low" : "q_auto:best";
   return url.replace(
     "/image/upload/",
-    `/image/upload/f_auto,q_auto:best,w_${width},c_limit/`
+    `/image/upload/f_auto,${q},w_${width},c_limit/`
   );
 }
 
@@ -233,6 +235,26 @@ export async function GET(
     const arrayBuf = await upstream.arrayBuffer();
     const rawBuffer = Buffer.from(arrayBuf);
     const safeFilename = cardSlug.replace(/[^a-zA-Z0-9_-]/g, "_");
+
+    // 4.0 Ultra-tiny Blur-Up LQIP placeholder (w=32, ~1KB WebP, safe & instant)
+    if (targetWidth === 32 && !wantDownload) {
+      const lqipBuffer = await sharp(rawBuffer)
+        .rotate()
+        .resize(32, undefined, { withoutEnlargement: true })
+        .blur(1.2)
+        .webp({ quality: 35, effort: 2 })
+        .toBuffer();
+
+      return new NextResponse(new Uint8Array(lqipBuffer), {
+        status: 200,
+        headers: {
+          "Content-Type": "image/webp",
+          "Content-Disposition": `inline; filename="${safeFilename}-lqip.webp"`,
+          "Cache-Control":
+            "public, max-age=2592000, s-maxage=2592000, stale-while-revalidate=2592000",
+        },
+      });
+    }
 
     // 4A. Admin requesting clean original (browser-private cache for instant reload, never public CDN cached)
     if (wantOriginal) {

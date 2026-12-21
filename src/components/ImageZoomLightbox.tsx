@@ -13,7 +13,11 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { getFullResCardImageUrl } from "@/lib/image-client";
+import {
+  getCardImageLqipUrl,
+  getFullResCardImageUrl,
+  withCardImageWidth,
+} from "@/lib/image-client";
 
 export interface LightboxImageItem {
   id: string;
@@ -50,8 +54,11 @@ export function ImageZoomLightbox({
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
+  const [imgError, setImgError] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   const stageRef = useRef<HTMLDivElement>(null);
+  const fullImgRef = useRef<HTMLImageElement>(null);
   const dragStartRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(
     null
   );
@@ -67,6 +74,8 @@ export function ImageZoomLightbox({
       setScale(1);
       setOffset({ x: 0, y: 0 });
       setImgLoaded(false);
+      setImgError(false);
+      setRetryCount(0);
     }
   }, [open, initialIndex, images.length]);
 
@@ -107,6 +116,8 @@ export function ImageZoomLightbox({
     setScale(1);
     setOffset({ x: 0, y: 0 });
     setImgLoaded(false);
+    setImgError(false);
+    setRetryCount(0);
   }, [images.length]);
 
   const goNext = useCallback(() => {
@@ -115,6 +126,8 @@ export function ImageZoomLightbox({
     setScale(1);
     setOffset({ x: 0, y: 0 });
     setImgLoaded(false);
+    setImgError(false);
+    setRetryCount(0);
   }, [images.length]);
 
   // Lock body scroll & attach keyboard shortcuts while open
@@ -172,10 +185,28 @@ export function ImageZoomLightbox({
     return () => el.removeEventListener("wheel", onWheel);
   }, [open, clampOffset]);
 
+  // Immediately reveal if full-resolution image is already cached in browser
+  useEffect(() => {
+    if (!open) return;
+    const img = fullImgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setImgLoaded(true);
+      setImgError(false);
+    }
+  }, [open, index, retryCount]);
+
   if (!open || images.length === 0) return null;
 
   const current = images[index] ?? images[0];
-  const fullUrl = getFullResCardImageUrl(current.url);
+  const baseFullUrl = getFullResCardImageUrl(current.url);
+  const fullUrl =
+    retryCount > 0 && !baseFullUrl.startsWith("blob:")
+      ? `${baseFullUrl}${baseFullUrl.includes("?") ? "&" : "?"}_r=${retryCount}`
+      : baseFullUrl;
+  const previewUrl =
+    withCardImageWidth(current.url, 480) ||
+    getCardImageLqipUrl(current.url) ||
+    baseFullUrl;
 
   const handleMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0 || scale <= 1) return;
@@ -430,37 +461,81 @@ export function ImageZoomLightbox({
             : "cursor-zoom-in"
         }`}
       >
-        {!imgLoaded && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-10">
-            <div className="flex items-center gap-2 rounded-full bg-black/70 px-4 py-2 text-xs text-amber-300 border border-white/10">
-              <Loader2 className="h-4 w-4 animate-spin" />
+        {/* Blur-Up instant preview while Full-Res decodes */}
+        {!imgLoaded && !imgError && previewUrl && (
+          <img
+            src={previewUrl}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            style={{
+              transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`,
+            }}
+            className="pointer-events-none absolute max-h-[82vh] max-w-[92vw] rounded-xl object-contain blur-md opacity-85 shadow-2xl"
+          />
+        )}
+
+        {!imgLoaded && !imgError && (
+          <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-20">
+            <div className="flex items-center gap-2 rounded-full bg-black/75 px-3.5 py-1.5 text-xs text-amber-300 border border-white/15 backdrop-blur-sm">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
               Đang tải bản sắc nét...
             </div>
           </div>
         )}
 
-        <img
-          key={fullUrl}
-          src={fullUrl}
-          alt={title}
-          draggable={false}
-          onLoad={() => setImgLoaded(true)}
-          onDoubleClick={handleDoubleClick}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (scale === 1 && !didDragRef.current) {
-              // Single click at 1x zooms smoothly to 2x for quick inspection
-              applyZoom(2);
-            }
-          }}
-          style={{
-            transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`,
-            transition: isDragging ? "none" : "transform 160ms ease-out",
-          }}
-          className={`max-h-[82vh] max-w-[92vw] rounded-xl object-contain shadow-2xl will-change-transform ${
-            imgLoaded ? "opacity-100" : "opacity-0"
-          }`}
-        />
+        {imgError ? (
+          <div className="z-20 flex flex-col items-center gap-3 rounded-2xl border border-white/15 bg-black/80 px-6 py-5 text-center text-white">
+            <p className="text-sm text-neutral-300">
+              Không thể tải ảnh độ phân giải cao.
+            </p>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setImgError(false);
+                setImgLoaded(false);
+                setRetryCount((c) => c + 1);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-neutral-950 hover:opacity-90 cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Thử tải lại
+            </button>
+          </div>
+        ) : (
+          <img
+            ref={fullImgRef}
+            key={fullUrl}
+            src={fullUrl}
+            alt={title}
+            draggable={false}
+            onLoad={() => {
+              setImgLoaded(true);
+              setImgError(false);
+            }}
+            onError={() => {
+              setImgError(true);
+            }}
+            onDoubleClick={handleDoubleClick}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (scale === 1 && !didDragRef.current) {
+                // Single click at 1x zooms smoothly to 2x for quick inspection
+                applyZoom(2);
+              }
+            }}
+            style={{
+              transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`,
+              transition: isDragging
+                ? "none"
+                : "transform 160ms ease-out, opacity 300ms ease-out",
+            }}
+            className={`relative z-10 max-h-[82vh] max-w-[92vw] rounded-xl object-contain shadow-2xl will-change-transform ${
+              imgLoaded ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        )}
 
         {/* Prev / Next Gallery Arrows */}
         {images.length > 1 && (

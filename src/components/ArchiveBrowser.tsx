@@ -39,7 +39,7 @@ import {
 } from "@/lib/utils";
 import { FactionBadge } from "./FactionBadge";
 import { ImageZoomLightbox } from "./ImageZoomLightbox";
-import { withCardImageWidth } from "@/lib/image-client";
+import { ProgressiveCardImage } from "./ProgressiveCardImage";
 
 interface ArchiveBrowserProps {
   mode: "guozhan" | "vuong-trieu" | "diy";
@@ -960,12 +960,14 @@ export function ArchiveBrowser({
                 {/* Card Image Area */}
                 <div className="relative aspect-[3/4] w-full overflow-hidden bg-[var(--bg-elevated)]">
                   {primaryImg ? (
-                    <img
-                      src={withCardImageWidth(primaryImg.url, 480)}
+                    <ProgressiveCardImage
+                      src={primaryImg.url}
                       alt={card.name}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      loading="lazy"
-                      decoding="async"
+                      targetWidth={480}
+                      lazy
+                      accentColor={card.faction.color_hex}
+                      className="h-full w-full"
+                      imgClassName="group-hover:scale-105"
                     />
                   ) : (
                     <div

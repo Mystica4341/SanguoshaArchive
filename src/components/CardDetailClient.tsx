@@ -43,7 +43,7 @@ import { UserAvatar } from "./UserAvatar";
 import { OCR_TRANSFER_STORAGE_KEY, OcrStudio } from "./OcrStudio";
 import type { ParsedOcrResult } from "@/lib/ocr-parser";
 import { ImageZoomLightbox } from "./ImageZoomLightbox";
-import { withCardImageWidth } from "@/lib/image-client";
+import { ProgressiveCardImage } from "./ProgressiveCardImage";
 
 interface CardDetailClientProps {
   card: CardWithRelations;
@@ -315,11 +315,14 @@ export function CardDetailClient({
                   className="group relative block w-full cursor-zoom-in bg-black/20"
                   title="Bấm để phóng to & soi chi tiết lá bài"
                 >
-                  <img
-                    src={withCardImageWidth(activeImageUrl, 1000)}
+                  <ProgressiveCardImage
+                    src={activeImageUrl}
                     alt={card.name}
-                    decoding="async"
-                    className="aspect-[3/4] w-full object-contain"
+                    targetWidth={1000}
+                    lazy={false}
+                    objectFit="contain"
+                    accentColor={card.faction.color_hex}
+                    className="aspect-[3/4] w-full bg-black/20"
                   />
                   <span className="pointer-events-none absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white opacity-85 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity backdrop-blur-sm">
                     <ZoomIn className="h-3.5 w-3.5 text-amber-400" />
@@ -406,12 +409,14 @@ export function CardDetailClient({
                       : "gold-border opacity-75 hover:opacity-100"
                   }`}
                 >
-                  <img
-                    src={withCardImageWidth(img.url, 480)}
+                  <ProgressiveCardImage
+                    src={img.url}
                     alt={img.label}
-                    loading="lazy"
-                    decoding="async"
-                    className="aspect-[3/4] w-full object-cover"
+                    targetWidth={480}
+                    lazy
+                    compactError
+                    accentColor={card.faction.color_hex}
+                    className="aspect-[3/4] w-full"
                   />
                   <span className="block truncate bg-[var(--bg-surface)] px-1 py-0.5 text-[10px] text-center">
                     {img.label}
