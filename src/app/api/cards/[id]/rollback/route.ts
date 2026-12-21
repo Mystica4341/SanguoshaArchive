@@ -5,6 +5,7 @@ import {
 } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { computeCardDiff, extractCardSnapshot } from "@/lib/diff";
+import { pruneCardChangelogs } from "@/lib/changelog-retention";
 import { normalizeName } from "@/lib/utils";
 import { sendDiscordWebhookNotification } from "@/lib/discord";
 import type { Card, CardChangelog, Faction, Pack } from "@/types/database";
@@ -147,6 +148,9 @@ export async function POST(
       })
       .select("id")
       .single();
+
+    // Auto-prune oldest changelog versions beyond the latest 3
+    await pruneCardChangelogs(supabase, cardId);
 
     await supabase.from("notifications").insert({
       type: "card_rollback",

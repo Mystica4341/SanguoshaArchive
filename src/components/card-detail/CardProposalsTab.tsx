@@ -13,6 +13,7 @@ import {
 import type { CardEditProposal, Profile } from "@/types/database";
 import { formatDateVi, formatRelativeTimeVi } from "@/lib/utils";
 import { UserAvatar } from "../UserAvatar";
+import { RichDiffViewer } from "../RichDiffViewer";
 
 interface CardProposalsTabProps {
   cardSlug: string;
@@ -207,30 +208,9 @@ export function CardProposalsTab({
                   </p>
                 )}
 
-                {/* Field-by-field Diff */}
+                {/* Field-by-field Rich Word Diff */}
                 {prop.diff && prop.diff.length > 0 && (
-                  <div className="space-y-2 pt-1">
-                    {prop.diff.map((d, i) => (
-                      <div
-                        key={`${prop.id}-${d.field}-${i}`}
-                        className="rounded-lg border gold-border bg-[var(--bg-surface)] p-2.5 text-xs space-y-1"
-                      >
-                        <div className="font-semibold text-[var(--accent-gold)]">
-                          {d.label}
-                        </div>
-                        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                          <div className="rounded bg-red-500/10 border border-red-500/20 px-2 py-1 text-red-300 whitespace-pre-line">
-                            <span className="font-bold mr-1">−</span>
-                            {d.oldValue}
-                          </div>
-                          <div className="rounded bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 text-emerald-300 whitespace-pre-line">
-                            <span className="font-bold mr-1">+</span>
-                            {d.newValue}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <RichDiffViewer diffs={prop.diff} idPrefix={prop.id} />
                 )}
 
                 {/* Reviewer info for completed proposals */}

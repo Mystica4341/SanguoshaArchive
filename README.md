@@ -40,6 +40,10 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 ## Changelog
 
+### v0.10.2
+- **Visual Word-Level & Per-Skill Change Log Diff (`RichDiffViewer`):** Replaced raw full-block red/green boxes with token-level LCS highlighting that automatically isolates modified skills (hiding unchanged skills with a toggle to reveal), highlights only the exact removed/added words (strikethrough rose vs bold emerald), and provides a 1-click **`[Gộp | 2 cột]`** layout switcher across Change Logs, Card Proposals, and Admin Proposals.
+- **Auto-Pruned 3-Version Change Log Retention (`006_changelog_retention_limit.sql`):** Automatically keeps only the 3 most recent Change Log versions per card via both API cleanup (`pruneCardChangelogs`) and a `SECURITY DEFINER` PostgreSQL `AFTER INSERT` trigger (plus one-time cleanup of excess legacy logs).
+
 ### v0.10.1
 - **Material Dark & Light Theme Overhaul:** Replaced eye-straining bright orange/amber buttons with the calm **Material Dark** palette (`Primary #BB86FC` pastel purple, `Secondary #03DAC6` mint teal, `#121212` / `#1B1B20` neutral dark surfaces, `#CF6679` muted error) and matching **Material Light** palette (`Primary #6200EE` with white text, `Secondary #018786`, `#F6F6FA` canvas), updating all DIY badges, pack popovers, lightbox controls, and primary buttons with automatic contrast (`--accent-on-primary`).
 - **Official Sanguosha Skill Tag Colors:** Calibrated dark-mode-readable skill tag & frequency colors (`005_skill_tag_colors.sql`) matching official Vietnamese Sanguosha card conventions and added `Ẩn Nặc Kỹ`, `Quân Chủ Kỹ`, `Vận Luật Kỹ`, `Súc Lực Kỹ`, `Dã Tâm Kỹ`, and `Hoành Trí` across UI, OCR, and the spell-checker.

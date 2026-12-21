@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -19,6 +19,7 @@ import type {
 } from "@/types/database";
 import { formatDateVi, formatRelativeTimeVi } from "@/lib/utils";
 import { UserAvatar } from "../UserAvatar";
+import { RichDiffViewer } from "../RichDiffViewer";
 import { CardProposalsTab } from "./CardProposalsTab";
 
 interface CardCommentsAndLogTabsProps {
@@ -244,6 +245,15 @@ export function CardCommentsAndLogTabs({
           </div>
         ) : (
           <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+              <span>
+                Hiển thị chính xác từng từ &amp; kỹ năng thay đổi (ẩn phần không đổi).
+              </span>
+              <span className="rounded-full border gold-border bg-[var(--bg-canvas)] px-2.5 py-0.5 text-[11px]">
+                Giữ tối đa 3 phiên bản mới nhất / lá bài
+              </span>
+            </div>
+
             {changelogs.length === 0 ? (
               <p className="py-6 text-center text-sm text-[var(--text-secondary)]">
                 Chưa có bản ghi Change Log nào cho lá bài này.
@@ -332,28 +342,7 @@ export function CardCommentsAndLogTabs({
                   )}
 
                   {log.diff && log.diff.length > 0 && (
-                    <div className="space-y-2 pt-1">
-                      {log.diff.map((d, i) => (
-                        <div
-                          key={`${log.id}-${d.field}-${i}`}
-                          className="rounded-lg border gold-border bg-[var(--bg-surface)] p-2.5 text-xs space-y-1"
-                        >
-                          <div className="font-semibold text-[var(--accent-gold)]">
-                            {d.label}
-                          </div>
-                          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                            <div className="rounded bg-red-500/10 border border-red-500/20 px-2 py-1 text-red-300 whitespace-pre-line">
-                              <span className="font-bold mr-1">−</span>
-                              {d.oldValue}
-                            </div>
-                            <div className="rounded bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 text-emerald-300 whitespace-pre-line">
-                              <span className="font-bold mr-1">+</span>
-                              {d.newValue}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                    <RichDiffViewer diffs={log.diff} idPrefix={log.id} />
                   )}
                 </div>
               ))

@@ -18,6 +18,7 @@ import {
   SKILL_TAG_DEFAULT_COLORS,
   SKILL_TAG_OPTIONS,
 } from "./utils";
+import { MAX_CARD_CHANGELOGS } from "./changelog-retention";
 import type {
   CardChangelog,
   CardComment,
@@ -330,7 +331,10 @@ export async function getCardDetailBySlug(slug: string): Promise<{
         (directIds.has(c.id) ||
           (c.extra_metadata?.companion_ids ?? []).includes(card.id))
     );
-    const changelogs = DEMO_CHANGELOGS.filter((l) => l.card_id === card.id);
+    const changelogs = DEMO_CHANGELOGS.filter((l) => l.card_id === card.id).slice(
+      0,
+      MAX_CARD_CHANGELOGS
+    );
     const comments = DEMO_COMMENTS.filter((c) => c.card_id === card.id);
     return {
       card: protectCardImages(card, isAdmin),
@@ -415,7 +419,7 @@ export async function getCardDetailBySlug(slug: string): Promise<{
         .select("*")
         .eq("card_id", card.id)
         .order("created_at", { ascending: false })
-        .limit(50),
+        .limit(MAX_CARD_CHANGELOGS),
       supabase
         .from("card_comments")
         .select(

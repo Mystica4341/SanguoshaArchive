@@ -3,6 +3,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { requireActiveUser } from "@/lib/auth-guard";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { computeCardDiff, extractCardSnapshot } from "@/lib/diff";
+import { pruneCardChangelogs } from "@/lib/changelog-retention";
 import { deleteCloudinaryImages } from "@/lib/cloudinary";
 import { sendDiscordWebhookNotification } from "@/lib/discord";
 import type {
@@ -295,6 +296,9 @@ export async function POST(
       })
       .select("id")
       .single();
+
+    // Auto-prune oldest changelog versions beyond the latest 3
+    await pruneCardChangelogs(supabase, updatedCard.id);
 
     await supabase.from("notifications").insert({
       type: "proposal_approved",

@@ -7,6 +7,7 @@ import { requireActiveUser } from "@/lib/auth-guard";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { cardPayloadSchema } from "../route";
 import { computeCardDiff, extractCardSnapshot } from "@/lib/diff";
+import { pruneCardChangelogs } from "@/lib/changelog-retention";
 import { normalizeName } from "@/lib/utils";
 import { deleteCloudinaryImages } from "@/lib/cloudinary";
 import { sendDiscordWebhookNotification } from "@/lib/discord";
@@ -192,6 +193,9 @@ export async function PATCH(
       })
       .select("id")
       .single();
+
+    // Auto-prune oldest changelog versions beyond the latest 3
+    await pruneCardChangelogs(supabase, updatedCard.id);
 
     // Insert in-app notification
     await supabase.from("notifications").insert({
