@@ -1,6 +1,6 @@
-﻿"use client";
+"use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -92,6 +92,59 @@ export function CardDetailClient({
   const [deleting, setDeleting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const homePath =
+    getEffectiveGameMode(card.pack?.game_mode) === "guozhan"
+      ? "/"
+      : "/vuong-trieu";
+
+  const lightboxOpenRef = useRef(lightboxOpen);
+  lightboxOpenRef.current = lightboxOpen;
+
+  // Browser Back button handler:
+  // - If Zoom Lightbox is open -> close Lightbox first and keep guard active.
+  // - Otherwise -> jump straight to the card's primary mode home (/ or /vuong-trieu)
+  //   instead of getting trapped bouncing back into /edit, /propose, /new, or variants.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const currentState = (window.history.state ?? {}) as Record<
+      string,
+      unknown
+    >;
+    if (currentState.sgsCardGuard !== card.slug) {
+      window.history.pushState(
+        { ...currentState, sgsCardGuard: card.slug },
+        "",
+        window.location.href
+      );
+    }
+
+    let navigatingHome = false;
+
+    const handlePopState = () => {
+      if (navigatingHome) return;
+
+      if (lightboxOpenRef.current) {
+        setLightboxOpen(false);
+        const st = (window.history.state ?? {}) as Record<string, unknown>;
+        window.history.pushState(
+          { ...st, sgsCardGuard: card.slug },
+          "",
+          window.location.href
+        );
+        return;
+      }
+
+      navigatingHome = true;
+      router.replace(homePath);
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, [card.slug, homePath, router]);
+
   const isAdmin = profile?.role === "admin";
   const canDirectEdit =
     isAdmin || Boolean(profile && card.is_diy && card.created_by === profile.id);
@@ -155,7 +208,7 @@ export function CardDetailClient({
         getEffectiveGameMode(card.pack?.game_mode) === "guozhan"
           ? "/"
           : "/vuong-trieu";
-      router.push(backPath);
+      router.replace(backPath);
       router.refresh();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Xóa thất bại.");
@@ -221,7 +274,7 @@ export function CardDetailClient({
               className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90"
             >
               <Edit3 className="h-3.5 w-3.5" />
-              Sửa Wiki
+              Sửa
             </Link>
           )}
 

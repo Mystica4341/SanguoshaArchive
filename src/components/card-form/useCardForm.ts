@@ -692,9 +692,9 @@ export function useCardForm({
       pendingFilesRef.current.clear();
 
       if (isProposalMode && initialCard) {
-        router.push(`/cards/${initialCard.slug}?tab=proposals&proposed=1`);
+        router.replace(`/cards/${initialCard.slug}?tab=proposals&proposed=1`);
       } else {
-        router.push(`/cards/${data.card.slug}`);
+        router.replace(`/cards/${data.card.slug}`);
       }
       router.refresh();
     } catch (err) {

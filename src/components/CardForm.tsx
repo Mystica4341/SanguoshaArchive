@@ -71,6 +71,7 @@ export function CardForm({
         <div className="flex items-center gap-3">
           <Link
             href={backHref}
+            replace={mode === "edit" || mode === "propose"}
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg border gold-border hover:bg-[var(--bg-elevated)]"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -268,8 +269,8 @@ export function CardForm({
         <section className="surface-card rounded-2xl p-5 space-y-4">
           <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
             {f.isProposalMode
-              ? "5. Ghi chú FAQ & Lý do đề xuất chỉnh sửa"
-              : "5. Ghi chú FAQ & Lý do chỉnh sửa (Change Log)"}
+              ? "5. Ghi chú FAQ & Changelog"
+              : "5. Ghi chú FAQ & Changelog"}
           </h2>
 
           <div>
@@ -311,6 +312,7 @@ export function CardForm({
         <div className="flex items-center justify-end gap-3">
           <Link
             href={backHref}
+            replace={mode === "edit" || mode === "propose"}
             className="rounded-lg border gold-border px-4 py-2.5 text-sm font-medium hover:bg-[var(--bg-elevated)]"
           >
             Hủy

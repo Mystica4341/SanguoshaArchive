@@ -147,7 +147,7 @@ export function ProgressiveCardImage({
           decoding="async"
           fetchPriority="low"
           onLoad={() => setLqipLoaded(true)}
-          className={`pointer-events-none absolute inset-0 h-full w-full ${fitClass} scale-110 blur-xl transition-opacity duration-500 ${
+          className={`pointer-events-none absolute inset-0 h-full w-full ${fitClass} scale-108 blur-xl transition-opacity duration-500 ${
             loaded ? "opacity-0" : lqipLoaded ? "opacity-100" : "opacity-0"
           }`}
         />

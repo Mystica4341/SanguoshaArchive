@@ -32,15 +32,17 @@ export function ArchiveCardGrid({ cards, onZoomCard }: ArchiveCardGridProps) {
                 : "hover:border-[var(--accent-gold)]/60"
             }`}
           >
-            {/* Faction top accent bar */}
-            <div
-              className="h-1.5 w-full"
-              style={{
-                background: card.secondary_faction
-                  ? `linear-gradient(90deg, ${card.faction.color_hex} 50%, ${card.secondary_faction.color_hex} 50%)`
-                  : card.faction.color_hex,
-              }}
-            />
+            {/* Faction top accent bar (only when card has no image yet) */}
+            {!primaryImg && (
+              <div
+                className="h-1.5 w-full"
+                style={{
+                  background: card.secondary_faction
+                    ? `linear-gradient(90deg, ${card.faction.color_hex} 50%, ${card.secondary_faction.color_hex} 50%)`
+                    : card.faction.color_hex,
+                }}
+              />
+            )}
 
             {/* Card Image Area */}
             <div className="relative aspect-[3/4] w-full overflow-hidden bg-[var(--bg-elevated)]">
@@ -52,7 +54,7 @@ export function ArchiveCardGrid({ cards, onZoomCard }: ArchiveCardGridProps) {
                   lazy
                   accentColor={card.faction.color_hex}
                   className="h-full w-full"
-                  imgClassName="group-hover:scale-105"
+                  imgClassName="scale-[1.065] group-hover:scale-[1.1]"
                 />
               ) : (
                 <div
@@ -82,21 +84,20 @@ export function ArchiveCardGrid({ cards, onZoomCard }: ArchiveCardGridProps) {
                 </div>
               )}
 
-              {/* Top-left: Faction badges */}
-              <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1">
-                <FactionBadge
-                  faction={card.faction}
-                  secondaryFaction={card.secondary_faction}
-                />
-              </div>
-
-              {/* Top-right: Manual Card Code / Pack Number + Quick Zoom button */}
-              <div className="absolute right-2.5 top-2.5 flex flex-col items-end gap-1.5">
-                {(card.card_code || card.pack_number) && (
-                  <span className="rounded-md bg-black/75 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#bb86fc] backdrop-blur-sm">
-                    {card.card_code || `#${card.pack_number}`}
-                  </span>
-                )}
+              {/* Top-right: Compact Faction badge + Card Code + Quick Zoom (keeps top-left HP orbs & emblem uncovered!) */}
+              <div className="absolute right-2 top-2 flex flex-col items-end gap-1">
+                <div className="flex flex-wrap items-center justify-end gap-1">
+                  <FactionBadge
+                    faction={card.faction}
+                    secondaryFaction={card.secondary_faction}
+                    size="xs"
+                  />
+                  {(card.card_code || card.pack_number) && (
+                    <span className="rounded-md bg-black/75 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#bb86fc] backdrop-blur-sm">
+                      {card.card_code || `#${card.pack_number}`}
+                    </span>
+                  )}
+                </div>
                 {primaryImg && (
                   <button
                     type="button"

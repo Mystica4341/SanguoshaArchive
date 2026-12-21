@@ -3,7 +3,7 @@ import type { Faction } from "@/types/database";
 interface FactionBadgeProps {
   faction: Faction;
   secondaryFaction?: Faction | null;
-  size?: "sm" | "md";
+  size?: "xs" | "sm" | "md";
 }
 
 export function FactionBadge({
@@ -11,7 +11,12 @@ export function FactionBadge({
   secondaryFaction,
   size = "sm",
 }: FactionBadgeProps) {
-  const pad = size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs";
+  const pad =
+    size === "xs"
+      ? "px-1.5 py-0.5 text-[10px]"
+      : size === "sm"
+      ? "px-2 py-0.5 text-[11px]"
+      : "px-2.5 py-1 text-xs";
 
   return (
     <span className="inline-flex items-center gap-1">
