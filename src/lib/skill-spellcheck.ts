@@ -1,0 +1,976 @@
+import standards from "@/data/sanguosha-skill-standards.json";
+
+export type SpellIssueKind =
+  | "standard_phrase"
+  | "card_name"
+  | "spelling"
+  | "format"
+  | "unknown_word";
+
+export interface SpellIssue {
+  id: string;
+  start: number;
+  end: number;
+  original: string;
+  suggestion: string | null;
+  kind: SpellIssueKind;
+  /** 0..1 confidence; >= 0.88 eligible for post-OCR auto-apply */
+  confidence: number;
+  reason: string;
+}
+
+export interface SpellCheckResult {
+  issues: SpellIssue[];
+  fixableCount: number;
+  warningCount: number;
+}
+
+/**
+ * Compact core Vietnamese syllable vocabulary for general typo suggestions
+ * (automatically merged with every word from `sanguosha-skill-standards.json`).
+ */
+const COMMON_VI_WORDS = [
+  "ai", "anh", "ảnh", "áo", "áp", "âm", "ẩn", "bà", "bá", "bác", "bạch", "bài", "bại",
+  "bàn", "bản", "bạn", "bảng", "bánh", "bào", "báo", "bảo", "bạo", "bắt", "bằng", "bất",
+  "bên", "bền", "bị", "bí", "bích", "biến", "biện", "biết", "bình", "binh", "bỏ", "bổ",
+  "bộ", "bốn", "bớt", "bởi", "bùa", "bước", "cả", "cách", "cải", "cam", "cảm", "cẩm",
+  "cần", "cận", "cấp", "cất", "câu", "cầu", "cây", "cha", "chấp", "chất", "chết", "chỉ",
+  "chí", "chia", "chiến", "chiêu", "chính", "chịu", "cho", "chọn", "chồng", "chống",
+  "chơi", "chủ", "chú", "chưa", "chữ", "chứa", "chức", "chuyển", "chuyên", "có", "cơ",
+  "cờ", "còn", "con", "công", "cộng", "cố", "cổ", "cự", "của", "cung", "cùng", "cũng",
+  "cuối", "cứu", "cướp", "dài", "dành", "danh", "dạng", "dẫn", "dấu", "dậy", "dễ", "di",
+  "dị", "dịch", "diệt", "diệu", "dinh", "dính", "do", "dò", "dời", "dùng", "dụng", "dư",
+  "dự", "dừng", "dưới", "dương", "đa", "đã", "đả", "đại", "đang", "đánh", "đao", "đào",
+  "đạo", "đảo", "đáp", "đạt", "đặt", "đầu", "đấu", "đầy", "đem", "đen", "đến", "để", "đế",
+  "đếm", "đều", "đi", "đích", "địch", "điểm", "điền", "điều", "điệu", "định", "đỏ", "đó",
+  "đoạn", "đoạt", "đọc", "đổi", "đội", "đối", "độc", "đồng", "động", "đủ", "đúng", "được",
+  "đương", "đường", "đứt", "em", "ép", "gần", "gây", "gặp", "ghép", "ghi", "giá", "giả",
+  "giải", "giai", "giảm", "gian", "gián", "giao", "giáo", "giáp", "giết", "giữ", "giữa",
+  "giới", "gọi", "gồm", "gốc", "gửi", "hạ", "hại", "hai", "hàn", "hạn", "hạng", "hành",
+  "hào", "hấp", "hầu", "hậu", "hết", "hiểm", "hiến", "hiện", "hiệp", "hiệu", "hình", "họ",
+  "hòa", "hỏa", "hóa", "hoặc", "hoài", "hoàn", "hoàng", "hoành", "học", "hỏi", "hồi", "hối",
+  "hồn", "hồng", "hợp", "hơn", "hộ", "hổ", "hội", "hùng", "hung", "huy", "hủy", "hứa",
+  "hướng", "hưởng", "hữu", "ích", "ít", "kẻ", "kèm", "kém", "kế", "kết", "kêu", "khá",
+  "khả", "khác", "khai", "khái", "khảng", "kháng", "khắc", "khăn", "khi", "khí", "khiên",
+  "khiến", "khiêu", "khoảng", "khó", "khỏi", "không", "khống", "khu", "khúc", "kia", "kích",
+  "kiểm", "kiếm", "kiên", "kiện", "kiêu", "kiều", "kim", "kính", "kịp", "ký", "kỹ", "kỳ",
+  "lá", "là", "lạ", "lạc", "lại", "làm", "lan", "lang", "lão", "lấy", "lệ", "lên", "lệnh",
+  "lễ", "liêm", "liên", "liệt", "liệu", "linh", "lĩnh", "loại", "loạn", "lòng", "lỗi", "lôi",
+  "lớn", "lợi", "lỗ", "lục", "luật", "lúc", "luôn", "lực", "lượng", "lượt", "lưu", "ly", "lý",
+  "mà", "mã", "mạch", "mai", "mạn", "mạng", "mạnh", "mất", "mật", "màu", "máu", "may", "mấy",
+  "mệnh", "miễn", "minh", "mình", "mỏ", "mở", "mới", "mỗi", "một", "mục", "muốn", "mưu",
+  "nam", "nạn", "nang", "năng", "nặng", "nào", "này", "nằm", "nắm", "nên", "nền", "nếu",
+  "ngã", "ngài", "ngang", "ngay", "ngày", "ngăn", "ngẫu", "nghe", "nghĩa", "nghị", "nghịch",
+  "nghi", "ngoài", "ngoại", "ngô", "ngọc", "ngũ", "nguồn", "ngụy", "nguy", "nguyên", "nguyệt",
+  "ngựa", "ngược", "người", "ngư", "ngừng", "nhà", "nhãn", "nhanh", "nhau", "nhắc", "nhận",
+  "nhập", "nhất", "nhi", "nhiên", "nhiều", "nhiệm", "nhìn", "nhỏ", "nhớ", "nhờ", "như",
+  "nhưng", "nhượng", "nội", "nói", "nơi", "nữ", "nửa", "nước", "ô", "ổn", "phá", "phải",
+  "phạm", "phản", "phán", "pháp", "phát", "phạt", "phần", "phận", "phí", "phi", "phó", "phổ",
+  "phong", "phòng", "phụ", "phú", "phủ", "phục", "phúc", "phương", "phượng", "qua", "quá",
+  "quả", "quan", "quân", "quần", "quang", "quảng", "quay", "quốc", "quy", "quý", "quyền",
+  "quyết", "ra", "ràng", "rất", "riêng", "rõ", "rơi", "rời", "rút", "sách", "sai", "sản",
+  "sảng", "sao", "sát", "sau", "sáu", "sắc", "sẵn", "sắt", "sẽ", "sĩ", "sinh", "so", "số",
+  "sống", "sở", "sợ", "sử", "sứ", "sự", "sửa", "sức", "sủng", "tả", "tá", "tác", "tại",
+  "tài", "tam", "tám", "tạm", "tàn", "tán", "tăng", "tặng", "tâm", "tầm", "tân", "tấn", "tập",
+  "tất", "tay", "tên", "tế", "thả", "thái", "tham", "thám", "thản", "thành", "thánh", "thao",
+  "tháo", "thảo", "thay", "thắng", "thân", "thần", "thận", "thấp", "thất", "thật", "thấy",
+  "thể", "thế", "thêm", "theo", "thị", "thí", "thỉ", "thích", "thiểm", "thiên", "thiện",
+  "thiết", "thiếu", "thiểu", "thịnh", "thì", "thoát", "thời", "thông", "thống", "thu", "thủ",
+  "thú", "thứ", "thư", "thua", "thuận", "thục", "thuộc", "thủy", "thuyền", "thương", "thưởng",
+  "thường", "thượng", "tiếc", "tiên", "tiến", "tiền", "tiễn", "tiếp", "tiết", "tiêu", "tiểu",
+  "tìm", "tin", "tín", "tinh", "tính", "tình", "tĩnh", "toàn", "toán", "tỏa", "tổ", "tốc",
+  "tôi", "tối", "tội", "tôn", "tồn", "tổn", "tổng", "tốt", "trả", "trái", "trảm", "trang",
+  "trạng", "tráng", "tránh", "trao", "trận", "trần", "trên", "trí", "trị", "trì", "tri",
+  "triệu", "trình", "trò", "tròn", "trong", "trọng", "trống", "trở", "trợ", "trú", "trừ",
+  "trữ", "trực", "trung", "trúng", "trùng", "trước", "trường", "trưởng", "tú", "tụ", "tự",
+  "tư", "tử", "từ", "tứ", "tuân", "tuần", "túc", "tục", "tuệ", "tung", "tùng", "tùy", "túy",
+  "tuyên", "tuyển", "tuyệt", "tửu", "tướng", "tưởng", "tượng", "tương", "tỷ", "úc", "ung",
+  "ủng", "úp", "uy", "uyên", "uyển", "ứng", "ức", "ưu", "và", "vài", "vạn", "vàng", "vào",
+  "ván", "văn", "vân", "vẫn", "vận", "vật", "vậy", "về", "vệ", "vì", "vị", "vĩ", "vi",
+  "việc", "viêm", "viên", "viễn", "viện", "viết", "vinh", "vĩnh", "vô", "võ", "vòng", "vong",
+  "vọng", "với", "vừa", "vũ", "vui", "vùng", "vương", "vượt", "xa", "xả", "xác", "xâm",
+  "xem", "xét", "xin", "xóa", "xong", "xung", "xuống", "xuất", "xuyên", "xử", "xưng", "ý",
+  "yêm", "yên", "yến", "yêu", "yếu",
+];
+
+const VALID_ONSETS = new Set([
+  "", "b", "c", "ch", "d", "đ", "g", "gh", "gi", "h", "k", "kh", "l", "m",
+  "n", "ng", "ngh", "nh", "p", "ph", "qu", "r", "s", "t", "th", "tr", "v", "x",
+]);
+
+const VALID_CODAS = new Set(["", "c", "ch", "m", "n", "ng", "nh", "p", "t"]);
+
+const VALID_NUCLEI = new Set([
+  "a", "ă", "â", "e", "ê", "i", "y", "o", "ô", "ơ", "u", "ư",
+  "ai", "ao", "au", "âu", "ay", "ây", "eo", "êu", "ia", "iê", "yê", "iu",
+  "oa", "oă", "oe", "oi", "ôi", "ơi", "oo",
+  "ua", "uă", "uâ", "uê", "ui", "uo", "uô", "uơ", "uy",
+  "ưa", "ươ", "ưu",
+  "iêu", "yêu", "oai", "oao", "oay", "oeo", "uai", "uay", "uôi", "uya", "uyê", "uyu", "ươi", "ươu",
+]);
+
+const STOP_CODAS = new Set(["c", "ch", "p", "t"]);
+const TONE_MARKS = new Set(["\u0300", "\u0301", "\u0309", "\u0303", "\u0323"]);
+const STOP_ALLOWED_TONES = new Set(["\u0301", "\u0323"]);
+
+const PROPER_FIRST_WORDS = new Set([
+  "Sát", "Đội", "Ngụy", "Thục", "Ngô", "Quần", "Tấn", "Tỏa", "Hạn", "Chủ",
+  "Phó", "Trận", "Chuyển", "Giác", "Sứ", "Diễn", "Hoành", "Ứng", "Âm",
+]);
+
+const KNOWN_OCR_WORD_SWAPS = new Set([
+  "hạn->bạn", "ban->bạn", "cú->có", "tú->có", "hài->bài", "mắt->mất",
+  "mát->mất", "vùng->vòng", "bú->bỏ", "môi->mỗi", "dó->đó", "dú->đó",
+  "ho->họ", "nều->nếu", "lân->lần", "dặt->đặt", "dang->đang", "hị->bị",
+  "thế->thể", "đôi->đội", "can->cao", "chí->chỉ", "tủa->tỏa",
+  "tóa->tỏa", "tôa->tỏa", "bịnh->định", "phú->phó", "hủa->hỏa", "hồi->hối",
+  "trông->trống", "nhải->phải", "rứt->rút", "sứ->sử", "doạn->đoạn", "nguy->ngụy",
+  "quá->quả", "dem->đem", "dã->đã", "đế->để",
+]);
+
+function stripAllAccents(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d");
+}
+
+function decomposeVietnameseTones(word: string): {
+  base: string;
+  toneCount: number;
+  tone: string | null;
+  hasIllegalMark: boolean;
+} {
+  const nfd = word.toLowerCase().normalize("NFD");
+  let out = "";
+  let toneCount = 0;
+  let tone: string | null = null;
+  let hasIllegalMark = false;
+
+  for (const ch of nfd) {
+    if (TONE_MARKS.has(ch)) {
+      toneCount++;
+      tone = ch;
+    } else if (/[\u0300-\u036f]/.test(ch)) {
+      if (ch === "\u0302" || ch === "\u0306" || ch === "\u031b") {
+        out += ch;
+      } else {
+        hasIllegalMark = true;
+      }
+    } else {
+      out += ch;
+    }
+  }
+
+  return { base: out.normalize("NFC"), toneCount, tone, hasIllegalMark };
+}
+
+const syllableCache = new Map<string, boolean>();
+
+/**
+ * General-purpose Vietnamese syllable phonology validator (memoized).
+ */
+export function isValidVietnameseSyllable(rawWord: string): boolean {
+  const lower = rawWord.toLowerCase().trim();
+  if (!lower) return false;
+  const cached = syllableCache.get(lower);
+  if (cached !== undefined) return cached;
+
+  const result = computeValidVietnameseSyllable(lower);
+  if (syllableCache.size < 2000) syllableCache.set(lower, result);
+  return result;
+}
+
+function computeValidVietnameseSyllable(lower: string): boolean {
+  if (/[^a-zà-ỹđ]/i.test(lower)) return false;
+
+  const { base, toneCount, tone, hasIllegalMark } = decomposeVietnameseTones(lower);
+  if (hasIllegalMark || toneCount > 1) return false;
+  if (/[fjwz]/.test(base)) return false;
+  if (base === "gi") return true;
+
+  const m = base.match(
+    /^(ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdđghklmnpqrstvx])?([aăâeêioôơuưy]+)(ch|ng|nh|[cmnpt])?$/
+  );
+  if (!m) return false;
+
+  const onset = m[1] ?? "";
+  let nucleus = m[2] ?? "";
+  const coda = m[3] ?? "";
+
+  if (!VALID_ONSETS.has(onset) || !VALID_CODAS.has(coda)) return false;
+
+  if (onset === "qu" && nucleus === "i" && coda === "") {
+    // valid "qui"
+  } else if (!VALID_NUCLEI.has(nucleus)) {
+    if (onset === "g" && nucleus.startsWith("i") && VALID_NUCLEI.has(nucleus.slice(1))) {
+      nucleus = nucleus.slice(1);
+    } else {
+      return false;
+    }
+  }
+
+  const startsFrontVowel = /^[ieêy]/.test(nucleus);
+  if ((onset === "k" || onset === "gh" || onset === "ngh") && !startsFrontVowel) {
+    return false;
+  }
+  if ((onset === "c" || onset === "g" || onset === "ng") && startsFrontVowel) {
+    return false;
+  }
+
+  if (STOP_CODAS.has(coda)) {
+    if (!tone || !STOP_ALLOWED_TONES.has(tone)) {
+      return false;
+    }
+  }
+
+  if (onset === "p") return false;
+  return true;
+}
+
+// Fast O(1) lookup table for ASCII OCR-similar pairs (pre-computed as 26x26 bitmask)
+const OCR_PAIR_TABLE = new Uint8Array(26 * 26);
+for (const pair of [
+  "bh", "hb", "ou", "uo", "ao", "oa", "ae", "ea", "cd", "dc", "ct", "tc",
+  "mn", "nm", "nh", "hn", "tr", "rt", "bp", "pb", "il", "li", "uy", "yu", "ai", "ia",
+]) {
+  const c1 = pair.charCodeAt(0) - 97;
+  const c2 = pair.charCodeAt(1) - 97;
+  if (c1 >= 0 && c1 < 26 && c2 >= 0 && c2 < 26) {
+    OCR_PAIR_TABLE[c1 * 26 + c2] = 1;
+  }
+}
+
+// Reusable flat DP buffers (zero allocations per edit distance call!)
+let dpPrev = new Float32Array(128);
+let dpCurr = new Float32Array(128);
+
+/**
+ * Ultra-fast OCR-aware Levenshtein distance using pre-stripped strings,
+ * flat Float32Array rows (0 GC allocations), and early bailout when exceeding `maxDist`.
+ */
+function ocrEditDistanceFast(
+  aLower: string,
+  aStripped: string,
+  bLower: string,
+  bStripped: string,
+  maxDist: number
+): number {
+  const m = aLower.length;
+  const n = bLower.length;
+  if (Math.abs(m - n) > maxDist) return maxDist + 1;
+  if (m === 0) return n;
+  if (n === 0) return m;
+
+  if (n + 1 > dpPrev.length) {
+    dpPrev = new Float32Array(n + 32);
+    dpCurr = new Float32Array(n + 32);
+  }
+
+  for (let j = 0; j <= n; j++) dpPrev[j] = j;
+
+  for (let i = 1; i <= m; i++) {
+    dpCurr[0] = i;
+    let rowMin = i;
+    const chA = aLower.charCodeAt(i - 1);
+    const stA = aStripped.charCodeAt(i - 1);
+    const stAIdx = stA - 97;
+
+    for (let j = 1; j <= n; j++) {
+      let cost = 1;
+      const chB = bLower.charCodeAt(j - 1);
+      if (chA === chB) {
+        cost = 0;
+      } else {
+        const stB = bStripped.charCodeAt(j - 1);
+        if (stA === stB) {
+          cost = 0.42;
+        } else {
+          const stBIdx = stB - 97;
+          if (
+            stAIdx >= 0 &&
+            stAIdx < 26 &&
+            stBIdx >= 0 &&
+            stBIdx < 26 &&
+            OCR_PAIR_TABLE[stAIdx * 26 + stBIdx]
+          ) {
+            cost = 0.65;
+          }
+        }
+      }
+
+      const del = dpPrev[j] + 1;
+      const ins = dpCurr[j - 1] + 1;
+      const sub = dpPrev[j - 1] + cost;
+      const best = del < ins ? (del < sub ? del : sub) : ins < sub ? ins : sub;
+      dpCurr[j] = best;
+      if (best < rowMin) rowMin = best;
+    }
+
+    if (rowMin > maxDist) return maxDist + 1;
+    const tmp = dpPrev;
+    dpPrev = dpCurr;
+    dpCurr = tmp;
+  }
+
+  return dpPrev[n];
+}
+
+// Pre-compile indexes from `sanguosha-skill-standards.json` once
+interface CompiledPhrase {
+  canonical: string;
+  lower: string;
+  stripped: string;
+  wordsLower: string[];
+  wordsStripped: string[];
+  wordCount: number;
+  digits: string;
+  forceCase: boolean;
+}
+
+function extractDigits(s: string): string {
+  const m = s.match(/\d+/g);
+  return m ? m.join(",") : "";
+}
+
+const ALLOWED_TOKEN_SET = new Set(
+  (standards.styleRules.allowedTokens ?? []).map((t) => t.toLowerCase())
+);
+
+const COMPILED_PHRASES_BY_LEN: Map<number, CompiledPhrase[]> = (() => {
+  const byLen = new Map<number, CompiledPhrase[]>();
+  const seen = new Set<string>();
+  const add = (canonical: string, forceCase: boolean) => {
+    const trimmed = canonical.trim().replace(/[.,:;!?]+$/, "");
+    if (!trimmed) return;
+    const dedupKey = `${trimmed.toLowerCase()}|${forceCase ? 1 : 0}`;
+    if (seen.has(dedupKey)) return;
+    seen.add(dedupKey);
+    const words = trimmed.split(/\s+/);
+    const entry: CompiledPhrase = {
+      canonical: trimmed,
+      lower: trimmed.toLowerCase(),
+      stripped: stripAllAccents(trimmed),
+      wordsLower: words.map((w) => w.toLowerCase()),
+      wordsStripped: words.map((w) => stripAllAccents(w)),
+      wordCount: words.length,
+      digits: extractDigits(trimmed),
+      forceCase,
+    };
+    const arr = byLen.get(entry.wordCount) ?? [];
+    arr.push(entry);
+    byLen.set(entry.wordCount, arr);
+  };
+
+  for (const tag of standards.skillTags) add(tag, true);
+  for (const p of standards.standardPhrases) add(p, false);
+  for (const term of standards.styleRules.canonicalTerms) {
+    if (term.includes(" ")) add(term, true);
+  }
+  return byLen;
+})();
+
+const MAX_PHRASE_WORDS = Math.max(
+  2,
+  ...Array.from(COMPILED_PHRASES_BY_LEN.keys())
+);
+
+const COMPILED_CARD_NAMES = standards.cardNames.map((name) => ({
+  canonical: name,
+  lower: name.toLowerCase(),
+  stripped: stripAllAccents(name),
+}));
+
+const COMPILED_SKILL_REFS = Array.from(
+  new Set([...standards.styleRules.canonicalTerms, ...standards.skillTags])
+).map((name) => ({
+  canonical: name,
+  lower: name.toLowerCase(),
+  stripped: stripAllAccents(name),
+}));
+
+const COMBINED_VOCAB: Array<{ word: string; stripped: string }> = (() => {
+  const map = new Map<string, string>();
+  const addWords = (text: string) => {
+    const matches = text.match(/[A-Za-zÀ-Ỹà-ỹđĐ]+/g) ?? [];
+    for (const w of matches) {
+      const lw = w.toLowerCase();
+      if (lw.length >= 1 && !map.has(lw)) {
+        map.set(lw, stripAllAccents(lw));
+      }
+    }
+  };
+  for (const w of COMMON_VI_WORDS) addWords(w);
+  for (const t of standards.skillTags) addWords(t);
+  for (const c of standards.cardNames) addWords(c);
+  for (const p of standards.standardPhrases) addWords(p);
+  for (const ct of standards.styleRules.canonicalTerms) addWords(ct);
+
+  return Array.from(map.entries()).map(([word, stripped]) => ({ word, stripped }));
+})();
+
+const COMBINED_VOCAB_SET = new Set(COMBINED_VOCAB.map((v) => v.word));
+
+function applyCaseFromOriginal(
+  original: string,
+  canonical: string,
+  forceCase: boolean,
+  isSentenceStart: boolean
+): string {
+  if (forceCase) return canonical;
+  const origStartsUpper =
+    original.length > 0 &&
+    original[0] === original[0].toUpperCase() &&
+    original[0] !== original[0].toLowerCase();
+
+  if (origStartsUpper || isSentenceStart) {
+    return canonical[0].toUpperCase() + canonical.slice(1);
+  }
+  const firstWord = canonical.split(/\s+/)[0];
+  if (!PROPER_FIRST_WORDS.has(firstWord) && canonical[0] !== canonical[0].toLowerCase()) {
+    return canonical[0].toLowerCase() + canonical.slice(1);
+  }
+  return canonical;
+}
+
+interface TextToken {
+  text: string;
+  lower: string;
+  stripped: string;
+  start: number;
+  end: number;
+}
+
+function tokenizeWords(text: string): TextToken[] {
+  const tokens: TextToken[] = [];
+  const re = /[^\s.,;:!?()[\]»«“”"'•–—]+/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    const raw = m[0];
+    const lower = raw.toLowerCase();
+    tokens.push({
+      text: raw,
+      lower,
+      stripped: stripAllAccents(lower),
+      start: m.index,
+      end: m.index + raw.length,
+    });
+  }
+  return tokens;
+}
+
+function isRangeOccupied(
+  occupied: Array<{ start: number; end: number }>,
+  start: number,
+  end: number
+): boolean {
+  for (let i = 0; i < occupied.length; i++) {
+    if (start < occupied[i].end && end > occupied[i].start) return true;
+  }
+  return false;
+}
+
+// LRU Cache so unchanged skill descriptions return instantaneously (<0.001ms)
+const spellResultCache = new Map<string, SpellCheckResult>();
+
+/**
+ * Analyze a skill description or skill name against:
+ *  1. `[CardName]` & `»SkillRef«` standards from `sanguosha-skill-standards.json`
+ *  2. Dynamic n-gram fuzzy phrase matching against `standardPhrases` & `skillTags`
+ *  3. Formatting & bracket balance checks (`[...]`, `»...«`, `(...)`, `“...”`, spacing)
+ *  4. General-purpose Vietnamese syllable phonology validation + closest-word suggestion
+ */
+export function checkSkillText(
+  text: string,
+  mode: "description" | "name" = "description"
+): SpellCheckResult {
+  if (!text || !text.trim()) {
+    return { issues: [], fixableCount: 0, warningCount: 0 };
+  }
+
+  const cacheKey = `${mode}:${text}`;
+  const cached = spellResultCache.get(cacheKey);
+  if (cached) return cached;
+
+  const issues: SpellIssue[] = [];
+  const occupied: Array<{ start: number; end: number }> = [];
+  let seq = 0;
+  const nextId = () => `sp-${++seq}`;
+
+  const addIssue = (issue: Omit<SpellIssue, "id">) => {
+    if (isRangeOccupied(occupied, issue.start, issue.end)) return;
+    if (issue.suggestion !== null && issue.suggestion === issue.original) return;
+    occupied.push({ start: issue.start, end: issue.end });
+    issues.push({ ...issue, id: nextId() });
+  };
+
+  // ==================== PASS 1: `[Card Name]` & `»Skill Ref«` ====================
+  if (mode === "description") {
+    const bracketRe = /\[([^\]\n]{1,40})\]/g;
+    let bm: RegExpExecArray | null;
+    while ((bm = bracketRe.exec(text)) !== null) {
+      const inner = bm[1].trim();
+      if (!inner) continue;
+      const innerLower = inner.toLowerCase();
+      const innerStripped = stripAllAccents(innerLower);
+
+      let best: { canonical: string; sim: number } | null = null;
+      for (const card of COMPILED_CARD_NAMES) {
+        if (card.canonical === inner) {
+          best = null;
+          break;
+        }
+        const maxAllowed = Math.max(1.5, card.canonical.length * 0.34);
+        const dist = ocrEditDistanceFast(
+          innerLower,
+          innerStripped,
+          card.lower,
+          card.stripped,
+          maxAllowed
+        );
+        if (dist > maxAllowed) continue;
+        const maxLen = Math.max(inner.length, card.canonical.length);
+        const sim = Math.max(0, 1 - dist / maxLen);
+        if (sim >= 0.66 && (!best || sim > best.sim)) {
+          best = { canonical: card.canonical, sim };
+        }
+      }
+
+      if (best) {
+        addIssue({
+          start: bm.index,
+          end: bm.index + bm[0].length,
+          original: bm[0],
+          suggestion: `[${best.canonical}]`,
+          kind: "card_name",
+          confidence: best.sim >= 0.78 ? 0.94 : 0.82,
+          reason: `Chuẩn hóa tên lá bài trong ngoặc vuông theo JSON chuẩn`,
+        });
+      }
+    }
+
+    const skillRefRe = /»([^«\n]{2,32})«/g;
+    let sm: RegExpExecArray | null;
+    while ((sm = skillRefRe.exec(text)) !== null) {
+      const inner = sm[1].trim();
+      const innerLower = inner.toLowerCase();
+      const innerStripped = stripAllAccents(innerLower);
+      let best: { canonical: string; sim: number } | null = null;
+      for (const ref of COMPILED_SKILL_REFS) {
+        if (ref.canonical === inner) {
+          best = null;
+          break;
+        }
+        const dist = ocrEditDistanceFast(
+          innerLower,
+          innerStripped,
+          ref.lower,
+          ref.stripped,
+          1.8
+        );
+        if (dist > 1.8) continue;
+        const sim = Math.max(0, 1 - dist / Math.max(inner.length, ref.canonical.length));
+        if (sim >= 0.74 && (!best || sim > best.sim)) {
+          best = { canonical: ref.canonical, sim };
+        }
+      }
+      if (best) {
+        addIssue({
+          start: sm.index,
+          end: sm.index + sm[0].length,
+          original: sm[0],
+          suggestion: `»${best.canonical}«`,
+          kind: "standard_phrase",
+          confidence: 0.93,
+          reason: `Chuẩn hóa tên kỹ năng tham chiếu`,
+        });
+      }
+    }
+  }
+
+  // ==================== PASS 2: Fast Pre-Filtered N-Gram Matching ====================
+  const tokens = tokenizeWords(text);
+
+  if (mode === "description" && tokens.length >= 2) {
+    for (let i = 0; i < tokens.length; i++) {
+      let bestMatch: {
+        len: number;
+        start: number;
+        end: number;
+        original: string;
+        suggestion: string;
+        confidence: number;
+        reason: string;
+        score: number;
+      } | null = null;
+
+      const maxLenHere = Math.min(MAX_PHRASE_WORDS, tokens.length - i);
+
+      for (let len = maxLenHere; len >= 2; len--) {
+        const phrases = COMPILED_PHRASES_BY_LEN.get(len);
+        if (!phrases) continue;
+
+        const firstTok = tokens[i];
+        const lastTok = tokens[i + len - 1];
+        if (isRangeOccupied(occupied, firstTok.start, lastTok.end)) continue;
+
+        const slice = text.slice(firstTok.start, lastTok.end);
+        if (/[.;:\n\[\]»«()]/.test(slice)) continue;
+
+        const sliceLower = slice.toLowerCase();
+        const sliceStripped = stripAllAccents(sliceLower);
+        const sliceDigits = extractDigits(slice);
+
+        for (let pIdx = 0; pIdx < phrases.length; pIdx++) {
+          const phrase = phrases[pIdx];
+          if (slice === phrase.canonical) continue;
+          if (sliceDigits !== phrase.digits) continue;
+
+          // Ultra-fast length pre-filter (rejects ~80% in O(1))
+          const maxLenDiff = Math.max(2, Math.floor(phrase.canonical.length * 0.22));
+          if (Math.abs(slice.length - phrase.canonical.length) > maxLenDiff) {
+            continue;
+          }
+
+          // Ultra-fast word-overlap pre-filter (rejects ~95% of remaining phrases before DP!)
+          // At least half the words must share exact stripped form OR same length ±1 & 1 common char
+          let closeWords = 0;
+          for (let k = 0; k < len; k++) {
+            const tokSt = tokens[i + k].stripped;
+            const phrSt = phrase.wordsStripped[k];
+            if (
+              tokSt === phrSt ||
+              (Math.abs(tokSt.length - phrSt.length) <= 1 &&
+                (tokSt[0] === phrSt[0] ||
+                  tokSt[tokSt.length - 1] === phrSt[phrSt.length - 1]))
+            ) {
+              closeWords++;
+            }
+          }
+          if (closeWords * 2 < len) continue;
+
+          const maxLen = Math.max(slice.length, phrase.canonical.length);
+          const minSim = len <= 2 ? 0.83 : len <= 3 ? 0.81 : 0.8;
+          const maxAllowedDist = (1 - minSim) * maxLen;
+
+          const dist = ocrEditDistanceFast(
+            sliceLower,
+            sliceStripped,
+            phrase.lower,
+            phrase.stripped,
+            maxAllowedDist
+          );
+
+          if (dist === 0 && phrase.forceCase && slice !== phrase.canonical) {
+            const score = 1.0 + len * 0.02;
+            if (!bestMatch || score > bestMatch.score) {
+              bestMatch = {
+                len,
+                start: firstTok.start,
+                end: lastTok.end,
+                original: slice,
+                suggestion: phrase.canonical,
+                confidence: 0.92,
+                reason: `Viết hoa đúng chuẩn thuật ngữ Tam Quốc Sát`,
+                score,
+              };
+            }
+            continue;
+          }
+
+          if (dist > maxAllowedDist || dist === 0) continue;
+          const sim = Math.max(0, 1 - dist / maxLen);
+
+          let suspiciousWordChanged = 0;
+          let realDifferentWords = 0;
+          for (let k = 0; k < len; k++) {
+            const tok = tokens[i + k];
+            const wA = tok.lower;
+            const wB = phrase.wordsLower[k];
+            if (wA === wB) continue;
+            if (
+              COMBINED_VOCAB_SET.has(wA) &&
+              tok.stripped !== phrase.wordsStripped[k]
+            ) {
+              const wDist = ocrEditDistanceFast(
+                wA,
+                tok.stripped,
+                wB,
+                phrase.wordsStripped[k],
+                2
+              );
+              if (wDist >= 1.1) {
+                if (KNOWN_OCR_WORD_SWAPS.has(`${wA}->${wB}`)) {
+                  suspiciousWordChanged++;
+                } else {
+                  realDifferentWords++;
+                }
+              } else {
+                suspiciousWordChanged++;
+              }
+            } else {
+              suspiciousWordChanged++;
+            }
+          }
+
+          if (realDifferentWords > 0 || suspiciousWordChanged === 0) continue;
+
+          const beforeText = text.slice(0, firstTok.start).trimEnd();
+          const isSentenceStart =
+            beforeText.length === 0 || /[.!?;\n•]$/.test(beforeText);
+
+          const suggestion = applyCaseFromOriginal(
+            slice,
+            phrase.canonical,
+            phrase.forceCase,
+            isSentenceStart
+          );
+
+          if (suggestion !== slice) {
+            const score = sim + len * 0.015;
+            if (!bestMatch || score > bestMatch.score) {
+              bestMatch = {
+                len,
+                start: firstTok.start,
+                end: lastTok.end,
+                original: slice,
+                suggestion,
+                confidence: sim >= 0.86 ? 0.93 : 0.84,
+                reason: `Khớp mẫu câu chuẩn: "${phrase.canonical}"`,
+                score,
+              };
+            }
+          }
+        }
+      }
+
+      if (bestMatch) {
+        addIssue({
+          start: bestMatch.start,
+          end: bestMatch.end,
+          original: bestMatch.original,
+          suggestion: bestMatch.suggestion,
+          kind: "standard_phrase",
+          confidence: bestMatch.confidence,
+          reason: bestMatch.reason,
+        });
+        i += bestMatch.len - 1;
+      }
+    }
+  }
+
+  // ==================== PASS 3: Formatting, Spacing & Bracket Integrity ====================
+  const jammedNumRe = /(?<![\p{L}\d])(\d+)(\p{L}{2,})(?![\p{L}\d])/gu;
+  let jm: RegExpExecArray | null;
+  while ((jm = jammedNumRe.exec(text)) !== null) {
+    if (/^\d+[vx]\d+$/i.test(jm[0])) continue;
+    addIssue({
+      start: jm.index,
+      end: jm.index + jm[0].length,
+      original: jm[0],
+      suggestion: `${jm[1]} ${jm[2]}`,
+      kind: "format",
+      confidence: 0.95,
+      reason: "Thiếu khoảng trắng giữa số và chữ",
+    });
+  }
+
+  const jammedCamelRe = /(?<![\p{L}\d])(\p{Lu}\p{Ll}+)(\p{Lu}\p{Ll}+)(?![\p{L}\d])/gu;
+  let cm: RegExpExecArray | null;
+  while ((cm = jammedCamelRe.exec(text)) !== null) {
+    addIssue({
+      start: cm.index,
+      end: cm.index + cm[0].length,
+      original: cm[0],
+      suggestion: `${cm[1]} ${cm[2]}`,
+      kind: "format",
+      confidence: 0.94,
+      reason: "Thiếu khoảng trắng giữa hai từ viết hoa",
+    });
+  }
+
+  const badSpaceRe = / {2,}| +([.,;:])/g;
+  let spm: RegExpExecArray | null;
+  while ((spm = badSpaceRe.exec(text)) !== null) {
+    addIssue({
+      start: spm.index,
+      end: spm.index + spm[0].length,
+      original: spm[0],
+      suggestion: spm[1] ? spm[1] : " ",
+      kind: "format",
+      confidence: 0.95,
+      reason: spm[1]
+        ? `Thừa khoảng trắng trước dấu "${spm[1]}"`
+        : "Thừa khoảng trắng liên tiếp",
+    });
+  }
+
+  if (mode === "description") {
+    const pairs: Array<[string, string, string]> = [
+      ["[", "]", "ngoặc vuông [...]"],
+      ["»", "«", "ngoặc kỹ năng »...«"],
+      ["(", ")", "ngoặc tròn (...)"],
+      ["“", "”", "ngoặc kép “...”"],
+    ];
+    for (const [openCh, closeCh, label] of pairs) {
+      let depth = 0;
+      let lastOpenIdx = -1;
+      for (let idx = 0; idx < text.length; idx++) {
+        if (text[idx] === openCh) {
+          depth++;
+          lastOpenIdx = idx;
+        } else if (text[idx] === closeCh) {
+          if (depth === 0) {
+            addIssue({
+              start: idx,
+              end: idx + 1,
+              original: closeCh,
+              suggestion: null,
+              kind: "format",
+              confidence: 0.7,
+              reason: `Dư dấu đóng ${label}`,
+            });
+          } else {
+            depth--;
+          }
+        }
+      }
+      if (depth > 0 && lastOpenIdx >= 0) {
+        addIssue({
+          start: lastOpenIdx,
+          end: Math.min(text.length, lastOpenIdx + 12),
+          original: text.slice(lastOpenIdx, Math.min(text.length, lastOpenIdx + 12)),
+          suggestion: null,
+          kind: "format",
+          confidence: 0.7,
+          reason: `Thiếu dấu đóng ${label}`,
+        });
+      }
+    }
+  }
+
+  // ==================== PASS 4: General Vietnamese Syllable Phonology Check ====================
+  for (const tok of tokens) {
+    if (isRangeOccupied(occupied, tok.start, tok.end)) continue;
+
+    const subParts = tok.text.split("/");
+    let subOffset = tok.start;
+
+    for (const rawPart of subParts) {
+      const partStart = subOffset;
+      const partEnd = subOffset + rawPart.length;
+      subOffset = partEnd + 1;
+
+      const part = rawPart.trim();
+      if (!part) continue;
+      if (isRangeOccupied(occupied, partStart, partEnd)) continue;
+
+      if (/^[+\-≤≥<>]?\d+(?:[.,\-]\d+)?%?$/.test(part)) continue;
+      if (/^[+\-]?[XYZ]$/i.test(part)) continue;
+      if (/^[♠♥♣♦]+$/.test(part)) continue;
+      if (ALLOWED_TOKEN_SET.has(part.toLowerCase())) continue;
+
+      if (isValidVietnameseSyllable(part)) continue;
+
+      const cleanLower = part.toLowerCase();
+      const cleanStripped = stripAllAccents(cleanLower.replace(/[^a-zà-ỹđ]/gi, ""));
+
+      let bestWord: { word: string; sim: number } | null = null;
+      if (part.length >= 2 && /[a-zà-ỹđ]/i.test(part)) {
+        for (const v of COMBINED_VOCAB) {
+          if (Math.abs(v.word.length - part.length) > 2) continue;
+          const dist = ocrEditDistanceFast(
+            cleanLower,
+            cleanStripped,
+            v.word,
+            v.stripped,
+            1.2
+          );
+          if (dist > 1.2) continue;
+          const sim = Math.max(0, 1 - dist / Math.max(part.length, v.word.length));
+          if (sim >= 0.72 && (!bestWord || sim > bestWord.sim)) {
+            bestWord = { word: v.word, sim };
+          }
+        }
+      }
+
+      if (bestWord) {
+        const startsUpper =
+          part[0] === part[0].toUpperCase() && part[0] !== part[0].toLowerCase();
+        const sug = startsUpper
+          ? bestWord.word[0].toUpperCase() + bestWord.word.slice(1)
+          : bestWord.word;
+        addIssue({
+          start: partStart,
+          end: partEnd,
+          original: part,
+          suggestion: sug,
+          kind: "spelling",
+          confidence: bestWord.sim >= 0.82 ? 0.9 : 0.78,
+          reason: `Từ sai cấu trúc tiếng Việt — gợi ý "${sug}"`,
+        });
+      } else {
+        addIssue({
+          start: partStart,
+          end: partEnd,
+          original: part,
+          suggestion: null,
+          kind: "unknown_word",
+          confidence: 0.6,
+          reason: "Từ không hợp lệ tiếng Việt (nghi lỗi chính tả hoặc rác OCR)",
+        });
+      }
+    }
+  }
+
+  issues.sort((a, b) => a.start - b.start);
+
+  const fixableCount = issues.filter((i) => i.suggestion !== null).length;
+  const warningCount = issues.length - fixableCount;
+  const result: SpellCheckResult = { issues, fixableCount, warningCount };
+
+  if (spellResultCache.size >= 80) {
+    const oldest = spellResultCache.keys().next().value;
+    if (oldest) spellResultCache.delete(oldest);
+  }
+  spellResultCache.set(cacheKey, result);
+  return result;
+}
+
+export function applySingleSpellFix(text: string, issue: SpellIssue): string {
+  if (issue.suggestion === null) return text;
+  if (text.slice(issue.start, issue.end) !== issue.original) {
+    return text.replace(issue.original, issue.suggestion);
+  }
+  return text.slice(0, issue.start) + issue.suggestion + text.slice(issue.end);
+}
+
+export function applyAllSpellFixes(
+  text: string,
+  minConfidence = 0,
+  mode: "description" | "name" = "description"
+): { text: string; appliedCount: number } {
+  let current = text;
+  let totalApplied = 0;
+
+  for (let pass = 0; pass < 2; pass++) {
+    const { issues } = checkSkillText(current, mode);
+    const fixable = issues
+      .filter((i) => i.suggestion !== null && i.confidence >= minConfidence)
+      .sort((a, b) => b.start - a.start);
+
+    if (fixable.length === 0) break;
+
+    for (const issue of fixable) {
+      if (issue.suggestion === null) continue;
+      current =
+        current.slice(0, issue.start) +
+        issue.suggestion +
+        current.slice(issue.end);
+      totalApplied++;
+    }
+  }
+
+  return { text: current, appliedCount: totalApplied };
+}

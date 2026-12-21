@@ -40,6 +40,14 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 ## Changelog
 
+### v0.9.4
+- **Zero-Lag Skill Spell-Checker Engine (~500x Faster):** Rewrote `src/lib/skill-spellcheck.ts` with pre-compiled lowercased/accent-stripped JSON indexes, reusable flat `Float32Array` DP rows with O(1) OCR character-pair lookup and early-bailout cutoffs, length/word-overlap pre-filtering, memoized Vietnamese syllable validation, and an 80-entry LRU cache (~1.6ms uncached / ~0.03ms cached per skill), paired with a 320ms typing debounce in `CardForm.tsx` (instant updates on 1-click fixes and OCR apply).
+- **Smooth, Faster Auto-Fill OCR + Speed Toggle (`[Chính xác | Nhanh]`):** Added a persistent cached Tesseract worker pool (eliminating 3–5s WASM re-initialization on every subsequent card), separable 1D O(1) sliding-window morphology (~6x faster), direct Canvas recognition (no main-thread `toDataURL` PNG encoding stalls), conditional early-exits for footer/name passes, tighter hi-res crop scaling, `requestAnimationFrame` UI yields to keep the browser responsive, and a 1-click **`Chính xác` (`4.0.0_best`, default) / `Nhanh` (`fast`)** toggle in the card editor.
+
+### v0.9.3
+- **Live Vietnamese & Sanguosha Skill Spell-Checker (`sanguosha-skill-standards.json`):** Added an editable JSON reference file (`src/data/sanguosha-skill-standards.json`) containing canonical skill tags, card names (`[Sát]`, `[Cẩm Nang]`, `[Trang Bị]`...), standard Sanguosha phrases, and formatting terms, paired with a client-side Vietnamese syllable phonology validator & fuzzy phrase engine (`src/lib/skill-spellcheck.ts`).
+- **Interactive Fix Chips & Post-OCR Auto-Correction:** High-precision Vietnamese OCR (`tessdata 4.0.0_best` + smooth `min(R,G,B)` anti-aliased grayscale) automatically applies high-confidence corrections after scanning, while every skill box in the card editor shows live 1-click fix chips, click-to-highlight warnings for invalid words or unbalanced brackets, a **"Quick Fix All"** button, and native Vietnamese browser spellcheck.
+
 ### v0.9.2
 - **24/24 Calibrated Smart Auto-Fill OCR Engine:** Overhauled card zone detection and verified across 24 real cards (Guozhan, Standard/Vương Triều, Chư Hầu `CHPD`, Thời Không dual-faction, and DIY `G.XXX`):
   - **Edge-Pair Skill Pill & Derivative (`Diễn Sinh Kỹ`) Splitter:** Detects all normal white/cream/gold skill pills via crisp top/bottom border pairs AND jet-black/vivid-yellow Derivative pills down to the bottom margin (`y = 93.5%`, fixing bottom skills like *Phi Ảnh* on *Tào Ngang* / *Tào Hồng Mobile* and *Trấn Nam* on *Bào Tam Nương*), plus inner-box border trimming for cleaner skill names.

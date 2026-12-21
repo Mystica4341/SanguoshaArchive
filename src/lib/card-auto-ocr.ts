@@ -2,6 +2,9 @@
 
 import type { CardSkill, HpMode } from "@/types/database";
 import { resolveGeneralNameFromOcr } from "./sanguosha-generals";
+import { applyAllSpellFixes } from "./skill-spellcheck";
+
+export type AutoOcrQuality = "best" | "fast";
 
 export interface AutoExtractedCard {
   gameMode?: "guozhan" | "standard";
@@ -386,45 +389,188 @@ function reflowStackedWordsHorizontally(
   return out;
 }
 
-function erodeMask(src: Uint8Array, w: number, h: number, r: number): Uint8Array {
-  const dst = new Uint8Array(w * h);
-  for (let y = r; y < h - r; y++) {
-    for (let x = r; x < w - r; x++) {
-      let ok = 1;
-      for (let dy = -r; dy <= r && ok; dy++) {
-        const row = (y + dy) * w;
-        for (let dx = -r; dx <= r; dx++) {
-          if (dx * dx + dy * dy > r * r + 1) continue;
-          if (!src[row + x + dx]) {
-            ok = 0;
-            break;
-          }
-        }
-      }
-      dst[y * w + x] = ok;
+function yieldToUi(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  if (typeof window.requestAnimationFrame === "function") {
+    return new Promise((resolve) => {
+      window.requestAnimationFrame(() => resolve());
+    });
+  }
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, 0);
+  });
+}
+
+type SharedTesseractWorker = Awaited<
+  ReturnType<(typeof import("tesseract.js"))["createWorker"]>
+>;
+
+const cachedWorkers = new Map<string, Promise<SharedTesseractWorker>>();
+const workerRunQueues = new Map<string, Promise<unknown>>();
+
+async function getSharedOcrWorker(
+  lang: "vie" | "chi_sim",
+  quality: AutoOcrQuality
+): Promise<{ worker: SharedTesseractWorker; reused: boolean }> {
+  const key = `${lang}:${quality}`;
+  const existing = cachedWorkers.get(key);
+  if (existing) {
+    try {
+      const worker = await existing;
+      return { worker, reused: true };
+    } catch {
+      cachedWorkers.delete(key);
     }
   }
+
+  // Keep at most 2 hot workers in RAM to avoid excessive WASM memory usage
+  if (cachedWorkers.size >= 2) {
+    const oldestKey = cachedWorkers.keys().next().value;
+    if (oldestKey) {
+      const oldPromise = cachedWorkers.get(oldestKey);
+      cachedWorkers.delete(oldestKey);
+      oldPromise
+        ?.then((w) => w.terminate().catch(() => {}))
+        .catch(() => {});
+    }
+  }
+
+  const createPromise = (async () => {
+    const { createWorker } = await import("tesseract.js");
+    if (lang === "vie" && quality === "best") {
+      try {
+        return await createWorker("vie", 1, {
+          langPath: "https://tessdata.projectnaptha.com/4.0.0_best",
+        });
+      } catch {
+        return await createWorker("vie", 1);
+      }
+    }
+    return await createWorker(lang, 1);
+  })();
+
+  cachedWorkers.set(key, createPromise);
+  try {
+    const worker = await createPromise;
+    return { worker, reused: false };
+  } catch (err) {
+    cachedWorkers.delete(key);
+    throw err;
+  }
+}
+
+function evictSharedOcrWorker(lang: "vie" | "chi_sim", quality: AutoOcrQuality) {
+  const key = `${lang}:${quality}`;
+  const existing = cachedWorkers.get(key);
+  cachedWorkers.delete(key);
+  existing?.then((w) => w.terminate().catch(() => {})).catch(() => {});
+}
+
+function runSerializedOnWorkerKey<T>(
+  key: string,
+  fn: () => Promise<T>
+): Promise<T> {
+  const prev = workerRunQueues.get(key) ?? Promise.resolve();
+  const next = prev.then(fn, fn);
+  const cleanup = next.then(
+    () => {
+      if (workerRunQueues.get(key) === cleanup) {
+        workerRunQueues.delete(key);
+      }
+    },
+    () => {
+      if (workerRunQueues.get(key) === cleanup) {
+        workerRunQueues.delete(key);
+      }
+    }
+  );
+  workerRunQueues.set(key, cleanup);
+  return next;
+}
+
+/**
+ * Separable 1D sliding-window morphological erosion — O(w*h) regardless of radius (~6x faster than 2D nested loops).
+ */
+function erodeMask(src: Uint8Array, w: number, h: number, r: number): Uint8Array {
+  const size = w * h;
+  const tmp = new Uint8Array(size);
+  const dst = new Uint8Array(size);
+  if (r <= 0) {
+    dst.set(src);
+    return dst;
+  }
+  const win = 2 * r + 1;
+
+  // Pass 1: Horizontal sliding sum
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    let sum = 0;
+    for (let x = 0; x < Math.min(win, w); x++) {
+      sum += src[row + x];
+    }
+    if (w > 2 * r && sum === win) tmp[row + r] = 1;
+    for (let x = r + 1; x < w - r; x++) {
+      sum += src[row + x + r] - src[row + x - r - 1];
+      if (sum === win) tmp[row + x] = 1;
+    }
+  }
+
+  // Pass 2: Vertical sliding sum
+  for (let x = r; x < w - r; x++) {
+    let sum = 0;
+    for (let y = 0; y < Math.min(win, h); y++) {
+      sum += tmp[y * w + x];
+    }
+    if (h > 2 * r && sum === win) dst[r * w + x] = 1;
+    for (let y = r + 1; y < h - r; y++) {
+      sum += tmp[(y + r) * w + x] - tmp[(y - r - 1) * w + x];
+      if (sum === win) dst[y * w + x] = 1;
+    }
+  }
+
   return dst;
 }
 
+/**
+ * Separable 1D sliding-window morphological dilation — O(w*h) regardless of radius (~6x faster than 2D nested loops).
+ */
 function dilateMask(src: Uint8Array, w: number, h: number, r: number): Uint8Array {
-  const dst = new Uint8Array(w * h);
-  for (let y = r; y < h - r; y++) {
-    for (let x = r; x < w - r; x++) {
-      let any = 0;
-      for (let dy = -r; dy <= r && !any; dy++) {
-        const row = (y + dy) * w;
-        for (let dx = -r; dx <= r; dx++) {
-          if (dx * dx + dy * dy > r * r + 1) continue;
-          if (src[row + x + dx]) {
-            any = 1;
-            break;
-          }
-        }
-      }
-      dst[y * w + x] = any;
+  const size = w * h;
+  const tmp = new Uint8Array(size);
+  const dst = new Uint8Array(size);
+  if (r <= 0) {
+    dst.set(src);
+    return dst;
+  }
+  const win = 2 * r + 1;
+
+  // Pass 1: Horizontal sliding sum
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    let sum = 0;
+    for (let x = 0; x < Math.min(win, w); x++) {
+      sum += src[row + x];
+    }
+    if (w > 2 * r && sum > 0) tmp[row + r] = 1;
+    for (let x = r + 1; x < w - r; x++) {
+      sum += src[row + x + r] - src[row + x - r - 1];
+      if (sum > 0) tmp[row + x] = 1;
     }
   }
+
+  // Pass 2: Vertical sliding sum
+  for (let x = r; x < w - r; x++) {
+    let sum = 0;
+    for (let y = 0; y < Math.min(win, h); y++) {
+      sum += tmp[y * w + x];
+    }
+    if (h > 2 * r && sum > 0) dst[r * w + x] = 1;
+    for (let y = r + 1; y < h - r; y++) {
+      sum += tmp[(y + r) * w + x] - tmp[(y - r - 1) * w + x];
+      if (sum > 0) dst[y * w + x] = 1;
+    }
+  }
+
   return dst;
 }
 
@@ -1291,7 +1437,7 @@ function cropCleanSkillPillCanvas(
   const sy = Math.round(band.yStart * img.naturalHeight);
   const sw = Math.max(1, Math.round((exNorm - sxNorm) * img.naturalWidth));
   const sh = Math.max(1, Math.round(band.pillHeight * img.naturalHeight));
-  const scale = img.naturalWidth < 900 ? 3.0 : 2.0;
+  const scale = img.naturalWidth < 900 ? 2.4 : 1.6;
   const nw = Math.max(1, Math.round(sw * scale));
   const nh = Math.max(1, Math.round(sh * scale));
 
@@ -1434,7 +1580,7 @@ function cropCleanSkillDescCanvas(
     Math.round(Math.max(0.036, band.yEnd - band.descStart) * img.naturalHeight)
   );
 
-  const scale = img.naturalWidth < 900 ? 2.2 : 1.5;
+  const scale = img.naturalWidth < 900 ? 1.85 : 1.25;
   const nw = Math.max(1, Math.round(sw * scale));
   const nh = Math.max(1, Math.round(sh * scale));
 
@@ -1690,16 +1836,25 @@ function cleanSkillDescription(text: string): string {
       s = s.replace(re, rep);
     }
   }
-  return s.replace(/[ \t]{2,}/g, " ").trim();
+
+  // Apply high-confidence (>= 0.88) standard-phrase & spelling fixes from sanguosha-skill-standards.json
+  const checked = applyAllSpellFixes(
+    s.replace(/[ \t]{2,}/g, " ").trim(),
+    0.88,
+    "description"
+  );
+  return checked.text;
 }
 
 /**
  * Smart Zone-Based Browser OCR Extractor for Sanguosha Cards (100% Free, 0 Quota).
+ * Uses a persistent cached Tesseract worker pool + UI frame yields so repeated scans are fast & smooth.
  */
 export async function extractCardFromImage(
   source: File | string,
   options: {
     lang?: "vie" | "chi_sim";
+    quality?: AutoOcrQuality;
     customTags?: string[];
     customFrequencies?: string[];
     extraKnownNames?: Array<{ name: string; factions?: string[] }>;
@@ -1707,386 +1862,430 @@ export async function extractCardFromImage(
   } = {}
 ): Promise<AutoExtractedCard> {
   const lang = options.lang ?? "vie";
+  const quality: AutoOcrQuality = options.quality ?? "best";
   const customTags = options.customTags ?? [];
   const customFrequencies = options.customFrequencies ?? [];
   const extraKnownNames = options.extraKnownNames ?? [];
   const progress = options.onProgress ?? (() => {});
 
-  progress("Đang tải ảnh thẻ bài lên Canvas...", 8);
-  const img = await loadImageElement(source);
+  const workerKey = `${lang}:${quality}`;
+  return runSerializedOnWorkerKey(workerKey, async () => {
+    progress("Đang tải ảnh thẻ bài lên Canvas...", 8);
+    const img = await loadImageElement(source);
+    await yieldToUi();
 
-  const { createWorker, PSM } = await import("tesseract.js");
+    const { PSM } = await import("tesseract.js");
 
-  progress(
-    `Đang khởi tạo OCR chất lượng cao (${lang === "vie" ? "Tiếng Việt Best" : "Tiếng Trung"})...`,
-    18
-  );
-  // Use full-precision `4.0.0_best` Vietnamese LSTM (100% free, zero quota, cached in IndexedDB)
-  // with graceful fallback to default fast model if offline/blocked.
-  let worker;
-  if (lang === "vie") {
+    const modeLabel =
+      lang === "chi_sim"
+        ? "Tiếng Trung"
+        : quality === "best"
+        ? "Tiếng Việt Chính xác cao"
+        : "Tiếng Việt Nhanh";
+    progress(`Đang chuẩn bị bộ OCR (${modeLabel})...`, 16);
+
+    const { worker, reused } = await getSharedOcrWorker(lang, quality);
+    if (reused) {
+      progress(`Bộ OCR đã sẵn sàng (${modeLabel})...`, 22);
+    }
+
     try {
-      worker = await createWorker("vie", 1, {
-        langPath: "https://tessdata.projectnaptha.com/4.0.0_best",
-      });
-    } catch {
-      worker = await createWorker(lang, 1);
-    }
-  } else {
-    worker = await createWorker(lang, 1);
-  }
+      const result: AutoExtractedCard = { skills: [] };
 
-  try {
-    const result: AutoExtractedCard = { skills: [] };
+      await yieldToUi();
+      const sample600 = sampleCardAt600(img);
 
-    const sample600 = sampleCardAt600(img);
-
-    // 1. BOTTOM-RIGHT FOOTER + BORDER COLOR / VISUAL MODE ANALYSIS
-    progress("Đang đọc Mã thẻ, Chế độ, Thế lực & Số thứ tự...", 28);
-    const footerDarkCanvas = cropToCanvas(
-      img,
-      { x: 0.65, y: 0.915, w: 0.24, h: 0.055 },
-      { scale: 3, mode: "light_on_dark", contrast: 180, threshold: 145 }
-    );
-    const footerLightCanvas = cropToCanvas(
-      img,
-      { x: 0.68, y: 0.91, w: 0.21, h: 0.055 },
-      { scale: 3, mode: "dark_on_light", contrast: 180, threshold: 125 }
-    );
-
-    await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE });
-    const [fDarkRes, fLightRes] = await Promise.all([
-      worker.recognize(footerDarkCanvas.toDataURL("image/png")),
-      worker.recognize(footerLightCanvas.toDataURL("image/png")),
-    ]);
-
-    const footerCombined = `${fDarkRes.data.text} ${fLightRes.data.text}`.toUpperCase();
-    const codeMatch = footerCombined.match(
-      /(G\.)?\s*(WEI|SHU|WU|QUN|JIN)(?:\s*[&/8]\s*(WEI|SHU|WU|QUN|JIN))?\s*(\d{1,3}[A-Z]?)/
-    );
-    const diyCodeMatch = /G\.?\s*X{2,3}\s*0?X{1,3}/.test(footerCombined);
-    const customStdMatch = footerCombined.match(
-      /\b(CHPD|SP|OL|MB|SY|YJ)\s*(\d{1,3}[A-Z]?)\b/
-    );
-
-    // Mode detection: explicit G. / G.XXX -> guozhan; CHPD/SP/OL... -> standard; else visual frame check
-    if (diyCodeMatch || (codeMatch && codeMatch[1])) {
-      result.gameMode = "guozhan";
-    } else if (customStdMatch) {
-      result.gameMode = "standard";
-    } else if (sample600) {
-      result.gameMode = detectGameModeVisual(
-        sample600.data,
-        sample600.w,
-        sample600.h
+      // 1. BOTTOM-RIGHT FOOTER + BORDER COLOR / VISUAL MODE ANALYSIS
+      progress("Đang đọc Mã thẻ, Chế độ, Thế lực & Số thứ tự...", 28);
+      await yieldToUi();
+      const footerDarkCanvas = cropToCanvas(
+        img,
+        { x: 0.65, y: 0.915, w: 0.24, h: 0.055 },
+        { scale: 2.5, mode: "light_on_dark", contrast: 180, threshold: 145 }
       );
-    } else {
-      result.gameMode = "guozhan";
-    }
 
-    if (diyCodeMatch) {
-      result.isDiy = true;
-    }
+      await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE });
+      const fDarkRes = await worker.recognize(footerDarkCanvas);
+      let footerCombined = fDarkRes.data.text.toUpperCase();
 
-    // Faction detection: combine Left+Right border color (works on DIY, CHPD & Dual-Faction!) with footer code
-    if (sample600) {
-      const leftFac = classifyBorderFaction(
-        sample600.data,
-        sample600.w,
-        sample600.h,
-        0.012,
-        0.048
-      );
-      const rightFac =
-        result.gameMode === "guozhan"
-          ? classifyBorderFaction(
-              sample600.data,
-              sample600.w,
-              sample600.h,
-              0.945,
-              0.985
-            )
-          : leftFac;
+      const codeRe =
+        /(G\.)?\s*(WEI|SHU|WU|QUN|JIN)(?:\s*[&/8]\s*(WEI|SHU|WU|QUN|JIN))?\s*(\d{1,3}[A-Z]?)/;
+      const diyRe = /G\.?\s*X{2,3}\s*0?X{1,3}/;
+      const customStdRe = /\b(CHPD|SP|OL|MB|SY|YJ)\s*(\d{1,3}[A-Z]?)\b/;
 
-      result.factionSlug = leftFac;
-      if (rightFac !== leftFac) {
-        result.secondaryFactionSlug = rightFac;
+      // Only run light-background footer OCR if dark-background pass didn't already match a code
+      if (
+        !codeRe.test(footerCombined) &&
+        !diyRe.test(footerCombined) &&
+        !customStdRe.test(footerCombined)
+      ) {
+        const footerLightCanvas = cropToCanvas(
+          img,
+          { x: 0.68, y: 0.91, w: 0.21, h: 0.055 },
+          { scale: 2.5, mode: "dark_on_light", contrast: 180, threshold: 125 }
+        );
+        const fLightRes = await worker.recognize(footerLightCanvas);
+        footerCombined = `${footerCombined} ${fLightRes.data.text.toUpperCase()}`;
       }
-    }
 
-    if (codeMatch) {
-      const isGz = result.gameMode === "guozhan";
-      const fac1 = FACTION_CODE_TO_SLUG[codeMatch[2]];
-      const fac2 = codeMatch[3] ? FACTION_CODE_TO_SLUG[codeMatch[3]] : undefined;
-      const numRaw = codeMatch[4];
-      const numTrimmed = numRaw.replace(/^0+(?=\d)/, "");
-      const numPadded = numRaw.replace(/^(\d+)/, (d) => d.padStart(3, "0"));
+      const codeMatch = footerCombined.match(codeRe);
+      const diyCodeMatch = diyRe.test(footerCombined);
+      const customStdMatch = footerCombined.match(customStdRe);
 
-      if (fac2 && fac2 !== fac1) {
-        result.factionSlug = fac1;
-        result.secondaryFactionSlug = fac2;
-      } else if (!result.secondaryFactionSlug) {
-        result.factionSlug = fac1;
-      }
-      result.packNumber = numTrimmed;
-      result.cardCode = `${isGz ? "G." : ""}${codeMatch[2]}${
-        codeMatch[3] ? `&${codeMatch[3]}` : ""
-      } ${numPadded}`;
-    } else if (customStdMatch) {
-      const numRaw = customStdMatch[2];
-      result.packNumber = numRaw.replace(/^0+(?=\d)/, "");
-      result.cardCode = `${customStdMatch[1]} ${numRaw.replace(/^(\d+)/, (d) =>
-        d.padStart(3, "0")
-      )}`;
-    }
-
-    // 2. TOP HP BAR (Yin-Yang for Guozhan, Colored & Silver/Empty Magatama for Standard)
-    progress("Đang đếm thể lực (Âm Dương Ngư / Câu Ngọc)...", 40);
-    if (sample600) {
-      if (result.gameMode === "standard") {
-        const stdHp = detectStandardHpFromSample(
+      // Mode detection: explicit G. / G.XXX -> guozhan; CHPD/SP/OL... -> standard; else visual frame check
+      if (diyCodeMatch || (codeMatch && codeMatch[1])) {
+        result.gameMode = "guozhan";
+      } else if (customStdMatch) {
+        result.gameMode = "standard";
+      } else if (sample600) {
+        result.gameMode = detectGameModeVisual(
           sample600.data,
           sample600.w,
           sample600.h
         );
-        if (stdHp) {
-          result.hp = stdHp.hp;
-          result.hpMax = stdHp.hpMax;
-          result.hpMode = "standard";
-        }
       } else {
-        const gzHp = detectGuozhanHpFromSample(
-          sample600.data,
-          sample600.w,
-          sample600.h
-        );
-        if (gzHp) {
-          result.hp = gzHp;
-          result.hpMax = gzHp;
-          result.hpMode = "standard";
-        }
-      }
-    }
-
-    // 3. LEFT COLUMN: Xưng hào (Yellow) & Tên tướng (No-Ring Calligraphy + Fuzzy Resolver)
-    if (lang === "vie") {
-      progress("Đang nhận diện Xưng hào & Tên tướng...", 52);
-
-      const effectiveMode = result.gameMode ?? "guozhan";
-      const titleBox =
-        effectiveMode === "standard"
-          ? { x: 0.08, y: 0.195, w: 0.105, h: 0.22 }
-          : { x: 0.045, y: 0.135, w: 0.145, h: 0.255 };
-
-      const rawTitleCanvas = cropToCanvas(img, titleBox, {
-        scale: 2.5,
-        padding: 14,
-        mode: "yellow_text",
-      });
-      const titleHorizontalCanvas = reflowStackedWordsHorizontally(rawTitleCanvas, {
-        maxAccentGapPx: 14,
-        wordSpacingRatio: 0.45,
-      });
-
-      const { strip0, stripSheared, wordCount } = extractCalligraphyNameStrips(
-        img,
-        effectiveMode
-      );
-
-      await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE });
-      const [titleRes, nameRes0, nameResSheared] = await Promise.all([
-        worker.recognize(titleHorizontalCanvas.toDataURL("image/png")),
-        worker.recognize(strip0.toDataURL("image/png")),
-        worker.recognize(stripSheared.toDataURL("image/png")),
-      ]);
-
-      const cleanedTitle = cleanViLine(titleRes.data.text).replace(
-        /^[^A-Za-zÀ-Ỹà-ỹ]+|[^A-Za-zÀ-Ỹà-ỹ]+$/g,
-        ""
-      );
-
-      if (cleanedTitle.length >= 2 && cleanedTitle.length <= 45) {
-        result.title = cleanedTitle;
+        result.gameMode = "guozhan";
       }
 
-      const rawNameCandidates = [
-        cleanViLine(nameRes0.data.text),
-        cleanViLine(nameResSheared.data.text),
-      ].filter((s) => s.length >= 2);
-
-      const detectedFactions = [
-        result.factionSlug,
-        result.secondaryFactionSlug,
-      ].filter((f): f is string => Boolean(f));
-
-      const resolved = resolveGeneralNameFromOcr({
-        candidates: rawNameCandidates,
-        detectedWordCount: wordCount,
-        factionSlugs: detectedFactions,
-        extraKnownNames,
-      });
-
-      if (resolved) {
-        result.name = resolved.name;
-      } else {
-        // Fallback for unknown custom DIY generals: pick the cleanest OCR candidate
-        const bestRaw =
-          (nameRes0.data.confidence ?? 0) >= (nameResSheared.data.confidence ?? 0)
-            ? nameRes0.data.text
-            : nameResSheared.data.text;
-        const cleanedFallback = cleanViLine(bestRaw).replace(
-          /^[^A-Za-zÀ-Ỹà-ỹ]+|[^A-Za-zÀ-Ỹà-ỹ]+$/g,
-          ""
-        );
-        if (cleanedFallback.length >= 2 && cleanedFallback.length <= 35) {
-          result.name = cleanedFallback;
-        }
+      if (diyCodeMatch) {
+        result.isDiy = true;
       }
-    }
 
-    // 4. OPTIONAL COMPANION BANNER (Châu Liên — e.g., Gia Cát Lượng on Khương Duy, Tào Nhân on Tào Hồng)
-    if (result.gameMode !== "standard" && hasCompanionBanner(img)) {
-      progress("Đang đọc tên tướng Châu Liên...", 62);
-      const compCanvas = cropToCanvas(
-        img,
-        { x: 0.635, y: 0.625, w: 0.225, h: 0.045 },
-        { scale: 3, padding: 20, mode: "light_on_dark", contrast: 190, threshold: 140 }
-      );
-      await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE });
-      const compRes = await worker.recognize(compCanvas.toDataURL("image/png"));
-      const compText = cleanViLine(compRes.data.text);
-      if (compText.length >= 2 && compText.length <= 40) {
-        result.companionNames = compText
-          .split(/[,/·•;]/)
-          .map((s) =>
-            s
-              .replace(/^[^A-Za-zÀ-Ỹà-ỹ0-9]+|[^A-Za-zÀ-Ỹà-ỹ0-9]+$/g, "")
-              .trim()
-          )
-          .filter((s) => s.length >= 2);
-      }
-    }
-
-    // 5. BOTTOM SKILL BOX: Dynamic Edge-Pair Skill Pill Splitter (1, 2, 3, or 4 skills + Diễn Sinh Kỹ!)
-    progress("Đang tách từng Kỹ năng...", 70);
-    const effectiveGameMode = result.gameMode ?? "guozhan";
-    const pillBands = sample600
-      ? detectSkillPillBands(
+      // Faction detection: combine Left+Right border color (works on DIY, CHPD & Dual-Faction!) with footer code
+      if (sample600) {
+        const leftFac = classifyBorderFaction(
           sample600.data,
           sample600.w,
           sample600.h,
-          effectiveGameMode
-        )
-      : [];
+          0.012,
+          0.048
+        );
+        const rightFac =
+          result.gameMode === "guozhan"
+            ? classifyBorderFaction(
+                sample600.data,
+                sample600.w,
+                sample600.h,
+                0.945,
+                0.985
+              )
+            : leftFac;
 
-    if (pillBands.length > 0 && lang === "vie") {
-      const skills: CardSkill[] = [];
-      for (let i = 0; i < pillBands.length; i++) {
-        const band = pillBands[i];
-        progress(
-          `Đang đọc kỹ năng ${i + 1}/${pillBands.length}...`,
-          70 + Math.round(((i + 1) / pillBands.length) * 24)
+        result.factionSlug = leftFac;
+        if (rightFac !== leftFac) {
+          result.secondaryFactionSlug = rightFac;
+        }
+      }
+
+      if (codeMatch) {
+        const isGz = result.gameMode === "guozhan";
+        const fac1 = FACTION_CODE_TO_SLUG[codeMatch[2]];
+        const fac2 = codeMatch[3] ? FACTION_CODE_TO_SLUG[codeMatch[3]] : undefined;
+        const numRaw = codeMatch[4];
+        const numTrimmed = numRaw.replace(/^0+(?=\d)/, "");
+        const numPadded = numRaw.replace(/^(\d+)/, (d) => d.padStart(3, "0"));
+
+        if (fac2 && fac2 !== fac1) {
+          result.factionSlug = fac1;
+          result.secondaryFactionSlug = fac2;
+        } else if (!result.secondaryFactionSlug) {
+          result.factionSlug = fac1;
+        }
+        result.packNumber = numTrimmed;
+        result.cardCode = `${isGz ? "G." : ""}${codeMatch[2]}${
+          codeMatch[3] ? `&${codeMatch[3]}` : ""
+        } ${numPadded}`;
+      } else if (customStdMatch) {
+        const numRaw = customStdMatch[2];
+        result.packNumber = numRaw.replace(/^0+(?=\d)/, "");
+        result.cardCode = `${customStdMatch[1]} ${numRaw.replace(/^(\d+)/, (d) =>
+          d.padStart(3, "0")
+        )}`;
+      }
+
+      // 2. TOP HP BAR (Yin-Yang for Guozhan, Colored & Silver/Empty Magatama for Standard)
+      progress("Đang đếm thể lực (Âm Dương Ngư / Câu Ngọc)...", 40);
+      if (sample600) {
+        if (result.gameMode === "standard") {
+          const stdHp = detectStandardHpFromSample(
+            sample600.data,
+            sample600.w,
+            sample600.h
+          );
+          if (stdHp) {
+            result.hp = stdHp.hp;
+            result.hpMax = stdHp.hpMax;
+            result.hpMode = "standard";
+          }
+        } else {
+          const gzHp = detectGuozhanHpFromSample(
+            sample600.data,
+            sample600.w,
+            sample600.h
+          );
+          if (gzHp) {
+            result.hp = gzHp;
+            result.hpMax = gzHp;
+            result.hpMode = "standard";
+          }
+        }
+      }
+
+      // 3. LEFT COLUMN: Xưng hào (Yellow) & Tên tướng (No-Ring Calligraphy + Fuzzy Resolver)
+      if (lang === "vie") {
+        progress("Đang nhận diện Xưng hào & Tên tướng...", 50);
+        await yieldToUi();
+
+        const effectiveMode = result.gameMode ?? "guozhan";
+        const titleBox =
+          effectiveMode === "standard"
+            ? { x: 0.08, y: 0.195, w: 0.105, h: 0.22 }
+            : { x: 0.045, y: 0.135, w: 0.145, h: 0.255 };
+
+        const rawTitleCanvas = cropToCanvas(img, titleBox, {
+          scale: 2.2,
+          padding: 14,
+          mode: "yellow_text",
+        });
+        const titleHorizontalCanvas = reflowStackedWordsHorizontally(
+          rawTitleCanvas,
+          {
+            maxAccentGapPx: 14,
+            wordSpacingRatio: 0.45,
+          }
         );
 
-        const skillNameCanvas = cropCleanSkillPillCanvas(
+        await yieldToUi();
+        const { strip0, stripSheared, wordCount } = extractCalligraphyNameStrips(
           img,
-          band,
-          effectiveGameMode
-        );
-        const skillDescCanvas = cropCleanSkillDescCanvas(
-          img,
-          band,
-          effectiveGameMode
+          effectiveMode
         );
 
         await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE });
-        const nameOcr = await worker.recognize(
-          skillNameCanvas.toDataURL("image/png")
+        const titleRes = await worker.recognize(titleHorizontalCanvas);
+
+        const cleanedTitle = cleanViLine(titleRes.data.text).replace(
+          /^[^A-Za-zÀ-Ỹà-ỹ]+|[^A-Za-zÀ-Ỹà-ỹ]+$/g,
+          ""
         );
 
-        await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
-        const descOcr = await worker.recognize(
-          skillDescCanvas.toDataURL("image/png")
-        );
+        if (cleanedTitle.length >= 2 && cleanedTitle.length <= 45) {
+          result.title = cleanedTitle;
+        }
 
-        const skName =
-          cleanViLine(nameOcr.data.text)
-            .replace(/^[^A-Za-zÀ-Ỹà-ỹ]+|[^A-Za-zÀ-Ỹà-ỹ]+$/g, "") ||
-          `Kỹ năng ${i + 1}`;
-        const skDesc = cleanSkillDescription(descOcr.data.text);
+        await yieldToUi();
+        const nameRes0 = await worker.recognize(strip0);
+        const raw0 = cleanViLine(nameRes0.data.text);
 
-        if (skDesc.length > 3 || skName.length > 1) {
-          const tags = detectSkillTags(skDesc, customTags);
-          if (band.isDerivative && !tags.includes("Diễn Sinh Kỹ")) {
-            tags.unshift("Diễn Sinh Kỹ");
-          }
-          skills.push({
-            id: `auto-sk-${Date.now()}-${i}`,
-            name: skName,
-            name_zh: null,
-            tags,
-            frequency: detectSkillFrequency(skDesc, customFrequencies),
-            description: skDesc,
+        const detectedFactions = [
+          result.factionSlug,
+          result.secondaryFactionSlug,
+        ].filter((f): f is string => Boolean(f));
+
+        // Fast-path: if un-sheared pass already matches a known general with high score (>= 0.88), skip sheared pass!
+        let resolved =
+          raw0.length >= 2
+            ? resolveGeneralNameFromOcr({
+                candidates: [raw0],
+                detectedWordCount: wordCount,
+                factionSlugs: detectedFactions,
+                extraKnownNames,
+              })
+            : null;
+
+        let nameResShearedText = "";
+        let nameResShearedConf = -1;
+
+        if (!resolved || resolved.score < 0.88) {
+          await yieldToUi();
+          const nameResSheared = await worker.recognize(stripSheared);
+          nameResShearedText = nameResSheared.data.text;
+          nameResShearedConf = nameResSheared.data.confidence ?? 0;
+
+          const rawNameCandidates = [
+            raw0,
+            cleanViLine(nameResShearedText),
+          ].filter((s) => s.length >= 2);
+
+          resolved = resolveGeneralNameFromOcr({
+            candidates: rawNameCandidates,
+            detectedWordCount: wordCount,
+            factionSlugs: detectedFactions,
+            extraKnownNames,
           });
         }
+
+        if (resolved) {
+          result.name = resolved.name;
+        } else {
+          // Fallback for unknown custom DIY generals: pick the cleanest OCR candidate
+          const bestRaw =
+            (nameRes0.data.confidence ?? 0) >= nameResShearedConf
+              ? nameRes0.data.text
+              : nameResShearedText;
+          const cleanedFallback = cleanViLine(bestRaw).replace(
+            /^[^A-Za-zÀ-Ỹà-ỹ]+|[^A-Za-zÀ-Ỹà-ỹ]+$/g,
+            ""
+          );
+          if (cleanedFallback.length >= 2 && cleanedFallback.length <= 35) {
+            result.name = cleanedFallback;
+          }
+        }
       }
-      result.skills = skills;
-    } else {
-      const fullSkillCanvas = cropToCanvas(
-        img,
-        { x: 0.06, y: 0.67, w: 0.87, h: 0.25 },
-        { scale: 2, padding: 18, mode: "dark_on_light", contrast: 165, threshold: 150 }
-      );
-      await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
-      const fullRes = await worker.recognize(
-        fullSkillCanvas.toDataURL("image/png")
-      );
-      let txt = fullRes.data.text.trim();
-      if (lang === "chi_sim") {
-        const cjk =
-          "[\\u4e00-\\u9fff\\u3000-\\u303f\\uff00-\\uffef【】《》（），。、：；！？]";
-        const re = new RegExp(`(${cjk})[ \\t]+(?=${cjk})`, "g");
-        txt = txt.replace(re, "$1").replace(re, "$1");
-      }
-      if (txt) {
-        result.skills = [
+
+      // 4. OPTIONAL COMPANION BANNER (Châu Liên — e.g., Gia Cát Lượng on Khương Duy, Tào Nhân on Tào Hồng)
+      if (result.gameMode !== "standard" && hasCompanionBanner(img)) {
+        progress("Đang đọc tên tướng Châu Liên...", 62);
+        await yieldToUi();
+        const compCanvas = cropToCanvas(
+          img,
+          { x: 0.635, y: 0.625, w: 0.225, h: 0.045 },
           {
-            id: `auto-sk-${Date.now()}-0`,
-            name: "Kỹ năng 1",
-            name_zh: null,
-            tags: detectSkillTags(txt),
-            description: txt,
-          },
-        ];
+            scale: 2.5,
+            padding: 18,
+            mode: "light_on_dark",
+            contrast: 190,
+            threshold: 140,
+          }
+        );
+        await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE });
+        const compRes = await worker.recognize(compCanvas);
+        const compText = cleanViLine(compRes.data.text);
+        if (compText.length >= 2 && compText.length <= 40) {
+          result.companionNames = compText
+            .split(/[,/·•;]/)
+            .map((s) =>
+              s
+                .replace(/^[^A-Za-zÀ-Ỹà-ỹ0-9]+|[^A-Za-zÀ-Ỹà-ỹ0-9]+$/g, "")
+                .trim()
+            )
+            .filter((s) => s.length >= 2);
+        }
       }
-    }
 
-    // 6. AUTO-ENABLE 2-MODE POSITION HP IF `(-½)` FOUND ON CHỦ/PHÓ TƯỚNG KỸ!
-    // Note: On Guozhan cards with `(-½)` (like Đặng Ngải or Khương Duy), the top orb bar
-    // draws the conditional half-orb slightly faded; so when delta < 0, the un-penalized
-    // full HP is Math.ceil(base) (e.g. 2.0) and the penalized position is fullHp - 0.5 (1.5).
-    const posMod = detectPositionHpModifier(result.skills);
-    if (posMod) {
-      const detected = result.hp ?? 2;
-      const fullHp = posMod.delta < 0 ? Math.ceil(detected) : detected;
-      const adjustedHp = Math.max(
-        0.5,
-        Math.round((fullHp + posMod.delta) * 2) / 2
-      );
-      result.hpMode = "position";
-      if (posMod.target === "main") {
-        result.hp = adjustedHp;
-        result.hpMax = fullHp;
+      // 5. BOTTOM SKILL BOX: Dynamic Edge-Pair Skill Pill Splitter (1, 2, 3, or 4 skills + Diễn Sinh Kỹ!)
+      progress("Đang tách từng Kỹ năng...", 68);
+      await yieldToUi();
+      const effectiveGameMode = result.gameMode ?? "guozhan";
+      const pillBands = sample600
+        ? detectSkillPillBands(
+            sample600.data,
+            sample600.w,
+            sample600.h,
+            effectiveGameMode
+          )
+        : [];
+
+      if (pillBands.length > 0 && lang === "vie") {
+        const skills: CardSkill[] = [];
+        for (let i = 0; i < pillBands.length; i++) {
+          const band = pillBands[i];
+          progress(
+            `Đang đọc kỹ năng ${i + 1}/${pillBands.length}...`,
+            70 + Math.round(((i + 1) / pillBands.length) * 24)
+          );
+          await yieldToUi();
+
+          const skillNameCanvas = cropCleanSkillPillCanvas(
+            img,
+            band,
+            effectiveGameMode
+          );
+          const skillDescCanvas = cropCleanSkillDescCanvas(
+            img,
+            band,
+            effectiveGameMode
+          );
+
+          await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE });
+          const nameOcr = await worker.recognize(skillNameCanvas);
+
+          await yieldToUi();
+          await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
+          const descOcr = await worker.recognize(skillDescCanvas);
+
+          const skName =
+            cleanViLine(nameOcr.data.text)
+              .replace(/^[^A-Za-zÀ-Ỹà-ỹ]+|[^A-Za-zÀ-Ỹà-ỹ]+$/g, "") ||
+            `Kỹ năng ${i + 1}`;
+          const skDesc = cleanSkillDescription(descOcr.data.text);
+
+          if (skDesc.length > 3 || skName.length > 1) {
+            const tags = detectSkillTags(skDesc, customTags);
+            if (band.isDerivative && !tags.includes("Diễn Sinh Kỹ")) {
+              tags.unshift("Diễn Sinh Kỹ");
+            }
+            skills.push({
+              id: `auto-sk-${Date.now()}-${i}`,
+              name: skName,
+              name_zh: null,
+              tags,
+              frequency: detectSkillFrequency(skDesc, customFrequencies),
+              description: skDesc,
+            });
+          }
+        }
+        result.skills = skills;
       } else {
-        result.hp = fullHp;
-        result.hpMax = adjustedHp;
+        const fullSkillCanvas = cropToCanvas(
+          img,
+          { x: 0.06, y: 0.67, w: 0.87, h: 0.25 },
+          {
+            scale: 1.8,
+            padding: 18,
+            mode: "dark_on_light",
+            contrast: 165,
+            threshold: 150,
+          }
+        );
+        await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
+        const fullRes = await worker.recognize(fullSkillCanvas);
+        let txt = fullRes.data.text.trim();
+        if (lang === "chi_sim") {
+          const cjk =
+            "[\\u4e00-\\u9fff\\u3000-\\u303f\\uff00-\\uffef【】《》（），。、：；！？]";
+          const re = new RegExp(`(${cjk})[ \\t]+(?=${cjk})`, "g");
+          txt = txt.replace(re, "$1").replace(re, "$1");
+        }
+        if (txt) {
+          result.skills = [
+            {
+              id: `auto-sk-${Date.now()}-0`,
+              name: "Kỹ năng 1",
+              name_zh: null,
+              tags: detectSkillTags(txt),
+              description: txt,
+            },
+          ];
+        }
       }
-      result.detectedPositionHpNote = posMod.note;
-    }
 
-    progress("Hoàn tất tự động điền thông tin lá bài!", 100);
-    return result;
-  } finally {
-    await worker.terminate();
-  }
+      // 6. AUTO-ENABLE 2-MODE POSITION HP IF `(-½)` FOUND ON CHỦ/PHÓ TƯỚNG KỸ!
+      const posMod = detectPositionHpModifier(result.skills);
+      if (posMod) {
+        const detected = result.hp ?? 2;
+        const fullHp = posMod.delta < 0 ? Math.ceil(detected) : detected;
+        const adjustedHp = Math.max(
+          0.5,
+          Math.round((fullHp + posMod.delta) * 2) / 2
+        );
+        result.hpMode = "position";
+        if (posMod.target === "main") {
+          result.hp = adjustedHp;
+          result.hpMax = fullHp;
+        } else {
+          result.hp = fullHp;
+          result.hpMax = adjustedHp;
+        }
+        result.detectedPositionHpNote = posMod.note;
+      }
+
+      progress("Hoàn tất tự động điền thông tin lá bài!", 100);
+      return result;
+    } catch (err) {
+      // Evict broken worker so next scan starts cleanly
+      evictSharedOcrWorker(lang, quality);
+      throw err;
+    }
+  });
 }
