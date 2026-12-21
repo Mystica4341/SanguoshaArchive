@@ -29,6 +29,7 @@ export async function POST(request: Request) {
 
   const body = (await request.json()) as {
     name?: string;
+    slug?: string;
     name_zh?: string;
     color_hex?: string;
     sort_order?: number;
@@ -39,10 +40,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Tên thế lực không được trống." }, { status: 400 });
   }
 
+  const customSlug = body.slug ? slugify(body.slug) : "";
+  const finalSlug = customSlug || slugify(name) || `faction-${Date.now()}`;
+
   const { data, error } = await supabase
     .from("factions")
     .insert({
-      slug: slugify(name) || `faction-${Date.now()}`,
+      slug: finalSlug,
       name,
       name_zh: body.name_zh?.trim() || null,
       color_hex: body.color_hex || "#d97706",
@@ -53,7 +57,11 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    const msg =
+      error.code === "23505"
+        ? `Slug "${finalSlug}" đã tồn tại ở thế lực khác. Vui lòng chọn slug khác.`
+        : error.message;
+    return NextResponse.json({ error: msg }, { status: 400 });
   }
   return NextResponse.json({ faction: data }, { status: 201 });
 }

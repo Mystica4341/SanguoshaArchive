@@ -4,6 +4,7 @@ import {
   getCurrentUserWithProfile,
 } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { slugify } from "@/lib/utils";
 
 export async function PATCH(
   request: Request,
@@ -26,6 +27,7 @@ export async function PATCH(
 
   const body = (await request.json()) as {
     name?: string;
+    slug?: string;
     name_zh?: string | null;
     color_hex?: string;
     sort_order?: number;
@@ -36,20 +38,40 @@ export async function PATCH(
     return NextResponse.json({ error: "Tên thế lực không được trống." }, { status: 400 });
   }
 
+  const updatePayload: Record<string, unknown> = {
+    name,
+    name_zh: body.name_zh?.trim() || null,
+    color_hex: body.color_hex || "#64748b",
+  };
+
+  if (body.slug !== undefined) {
+    const cleanSlug = slugify(body.slug);
+    if (!cleanSlug || cleanSlug.length > 32) {
+      return NextResponse.json(
+        { error: "Slug thế lực phải gồm chữ/số không dấu (1–32 ký tự, vd: ye, god, wei)." },
+        { status: 400 }
+      );
+    }
+    updatePayload.slug = cleanSlug;
+  }
+
+  if (typeof body.sort_order === "number") {
+    updatePayload.sort_order = body.sort_order;
+  }
+
   const { data, error } = await supabase
     .from("factions")
-    .update({
-      name,
-      name_zh: body.name_zh?.trim() || null,
-      color_hex: body.color_hex || "#64748b",
-      ...(typeof body.sort_order === "number" ? { sort_order: body.sort_order } : {}),
-    })
+    .update(updatePayload)
     .eq("id", id)
     .select("*")
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    const msg =
+      error.code === "23505"
+        ? `Slug "${String(updatePayload.slug)}" đã tồn tại ở thế lực khác.`
+        : error.message;
+    return NextResponse.json({ error: msg }, { status: 400 });
   }
   return NextResponse.json({ faction: data });
 }

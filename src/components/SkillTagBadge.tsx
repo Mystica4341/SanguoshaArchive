@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { HelpCircle } from "lucide-react";
 
 interface SkillTagTooltipProps {
@@ -13,8 +14,15 @@ interface SkillTagTooltipProps {
   allowTapToggle?: boolean;
 }
 
+interface TooltipCoords {
+  left: number;
+  top: number;
+  placement: "top" | "bottom";
+}
+
 /**
- * Viewport-aware Material Dark/Light floating tooltip for Skill Tags & Frequencies.
+ * Portal-based fixed-position Material Dark/Light tooltip for Skill Tags & Frequencies.
+ * Never gets clipped by `overflow-y-auto` / `overflow-hidden` containers (Admin lists, cards, tables).
  * Opens on hover/focus (PC) and optionally toggles on tap (Mobile).
  */
 export function SkillTagTooltip({
@@ -26,28 +34,27 @@ export function SkillTagTooltip({
   allowTapToggle = true,
 }: SkillTagTooltipProps) {
   const [open, setOpen] = useState(false);
-  const [align, setAlign] = useState<"center" | "left" | "right">("center");
-  const [placement, setPlacement] = useState<"top" | "bottom">("top");
+  const [coords, setCoords] = useState<TooltipCoords | null>(null);
   const wrapRef = useRef<HTMLSpanElement>(null);
 
   const cleanDesc = description?.trim();
 
-  const computePosition = () => {
+  const computeCoords = () => {
     const el = wrapRef.current;
     if (!el || typeof window === "undefined") return;
     const rect = el.getBoundingClientRect();
     const vw = window.innerWidth;
-    const tooltipHalfW = 148;
+    const tooltipW = Math.min(288, vw - 24);
 
-    if (rect.left + rect.width / 2 < tooltipHalfW + 12) {
-      setAlign("left");
-    } else if (vw - (rect.left + rect.width / 2) < tooltipHalfW + 12) {
-      setAlign("right");
-    } else {
-      setAlign("center");
-    }
+    // Horizontally center over trigger, clamped strictly within [12, vw - tooltipW - 12]
+    const idealLeft = rect.left + rect.width / 2 - tooltipW / 2;
+    const clampedLeft = Math.max(12, Math.min(vw - tooltipW - 12, idealLeft));
 
-    setPlacement(rect.top < 140 ? "bottom" : "top");
+    // Place above trigger if there is room (>= 140px), otherwise below
+    const placement: "top" | "bottom" = rect.top >= 140 ? "top" : "bottom";
+    const top = placement === "top" ? rect.top - 8 : rect.bottom + 8;
+
+    setCoords({ left: clampedLeft, top, placement });
   };
 
   useEffect(() => {
@@ -60,13 +67,19 @@ export function SkillTagTooltip({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
+    const onScrollOrResize = () => setOpen(false);
+
     document.addEventListener("mousedown", onOutside);
     document.addEventListener("touchstart", onOutside, { passive: true });
     document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onScrollOrResize, true);
+    window.addEventListener("resize", onScrollOrResize);
     return () => {
       document.removeEventListener("mousedown", onOutside);
       document.removeEventListener("touchstart", onOutside);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onScrollOrResize, true);
+      window.removeEventListener("resize", onScrollOrResize);
     };
   }, [open]);
 
@@ -74,72 +87,71 @@ export function SkillTagTooltip({
     return <>{children}</>;
   }
 
-  const alignClass =
-    align === "left"
-      ? "left-0"
-      : align === "right"
-      ? "right-0"
-      : "left-1/2 -translate-x-1/2";
-
-  const placeClass =
-    placement === "top" ? "bottom-full mb-2" : "top-full mt-2";
-
   const isDeriv = title === "Diễn Sinh Kỹ";
   const headerColor = isDeriv
     ? "#fcd34d"
     : accentColor || (kind === "frequency" ? "#10b981" : "var(--accent-gold)");
+
+  const tooltipNode =
+    open && coords && typeof document !== "undefined"
+      ? createPortal(
+          <span
+            role="tooltip"
+            className="pointer-events-none fixed z-[100] w-64 sm:w-72 rounded-xl border bg-[var(--bg-surface)] p-3 text-left shadow-2xl backdrop-blur-md"
+            style={{
+              left: `${coords.left}px`,
+              top: `${coords.top}px`,
+              transform:
+                coords.placement === "top" ? "translateY(-100%)" : "none",
+              borderColor: isDeriv
+                ? "rgba(251, 191, 36, 0.55)"
+                : accentColor
+                ? `${accentColor}77`
+                : "var(--border-subtle)",
+            }}
+          >
+            <span className="flex items-center justify-between gap-2 mb-1">
+              <span
+                className="text-xs font-bold leading-tight"
+                style={{ color: headerColor }}
+              >
+                {title}
+              </span>
+              <span className="shrink-0 rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                {kind === "frequency" ? "Tần suất" : "Khái niệm"}
+              </span>
+            </span>
+            <span className="block text-[11px] font-normal leading-relaxed text-[var(--text-primary)] whitespace-pre-line">
+              {cleanDesc}
+            </span>
+          </span>,
+          document.body
+        )
+      : null;
 
   return (
     <span
       ref={wrapRef}
       className="relative inline-flex"
       onMouseEnter={() => {
-        computePosition();
+        computeCoords();
         setOpen(true);
       }}
       onMouseLeave={() => setOpen(false)}
       onFocus={() => {
-        computePosition();
+        computeCoords();
         setOpen(true);
       }}
       onBlur={() => setOpen(false)}
       onClick={(e) => {
         if (!allowTapToggle) return;
         e.stopPropagation();
-        computePosition();
+        computeCoords();
         setOpen((v) => !v);
       }}
     >
       {children}
-
-      {open && (
-        <span
-          role="tooltip"
-          className={`pointer-events-none absolute z-50 w-64 sm:w-72 rounded-xl border bg-[var(--bg-surface)] p-3 text-left shadow-2xl backdrop-blur-md ${alignClass} ${placeClass}`}
-          style={{
-            borderColor: isDeriv
-              ? "rgba(251, 191, 36, 0.55)"
-              : accentColor
-              ? `${accentColor}77`
-              : "var(--border-subtle)",
-          }}
-        >
-          <span className="flex items-center justify-between gap-2 mb-1">
-            <span
-              className="text-xs font-bold leading-tight"
-              style={{ color: headerColor }}
-            >
-              {title}
-            </span>
-            <span className="shrink-0 rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-              {kind === "frequency" ? "Tần suất" : "Khái niệm"}
-            </span>
-          </span>
-          <span className="block text-[11px] font-normal leading-relaxed text-[var(--text-primary)] whitespace-pre-line">
-            {cleanDesc}
-          </span>
-        </span>
-      )}
+      {tooltipNode}
     </span>
   );
 }

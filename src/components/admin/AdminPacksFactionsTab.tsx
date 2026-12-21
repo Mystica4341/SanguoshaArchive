@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Edit3, Plus, Trash2, X } from "lucide-react";
 import type { Faction, Pack } from "@/types/database";
-import { GAME_MODE_LABELS, getEffectiveGameMode } from "@/lib/utils";
+import { GAME_MODE_LABELS, getEffectiveGameMode, slugify } from "@/lib/utils";
 
 interface AdminPacksFactionsTabProps {
   packs: Pack[];
@@ -36,10 +36,12 @@ export function AdminPacksFactionsTab({
   const [editPackSort, setEditPackSort] = useState("50");
 
   const [facName, setFacName] = useState("");
+  const [facSlug, setFacSlug] = useState("");
   const [facZh, setFacZh] = useState("");
   const [facColor, setFacColor] = useState("#eab308");
   const [editingFaction, setEditingFaction] = useState<Faction | null>(null);
   const [editFacName, setEditFacName] = useState("");
+  const [editFacSlug, setEditFacSlug] = useState("");
   const [editFacZh, setEditFacZh] = useState("");
   const [editFacColor, setEditFacColor] = useState("#64748b");
   const [editFacSort, setEditFacSort] = useState("1");
@@ -128,6 +130,7 @@ export function AdminPacksFactionsTab({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name: facName.trim(),
+        slug: facSlug.trim() || undefined,
         name_zh: facZh.trim() || null,
         color_hex: facColor,
       }),
@@ -138,14 +141,16 @@ export function AdminPacksFactionsTab({
     } else {
       setFactions((prev) => [...prev, data.faction]);
       setFacName("");
+      setFacSlug("");
       setFacZh("");
-      onFlash("ok", `Đã thêm thế lực "${data.faction.name}".`);
+      onFlash("ok", `Đã thêm thế lực "${data.faction.name}" (slug: ${data.faction.slug}).`);
     }
   };
 
   const openEditFaction = (f: Faction) => {
     setEditingFaction(f);
     setEditFacName(f.name);
+    setEditFacSlug(f.slug);
     setEditFacZh(f.name_zh ?? "");
     setEditFacColor(f.color_hex);
     setEditFacSort(String(f.sort_order ?? 1));
@@ -159,6 +164,7 @@ export function AdminPacksFactionsTab({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name: editFacName.trim(),
+        slug: editFacSlug.trim(),
         name_zh: editFacZh.trim() || null,
         color_hex: editFacColor,
         sort_order: parseInt(editFacSort, 10) || 1,
@@ -172,7 +178,7 @@ export function AdminPacksFactionsTab({
         prev.map((f) => (f.id === editingFaction.id ? data.faction : f))
       );
       setEditingFaction(null);
-      onFlash("ok", `Đã cập nhật thế lực "${data.faction.name}".`);
+      onFlash("ok", `Đã cập nhật thế lực "${data.faction.name}" (slug: ${data.faction.slug}).`);
     }
   };
 
@@ -309,14 +315,22 @@ export function AdminPacksFactionsTab({
               value={facName}
               onChange={(e) => setFacName(e.target.value)}
               placeholder="Tên thế lực (vd: Thần)"
-              className="col-span-5 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs"
+              className="col-span-4 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs"
+            />
+            <input
+              type="text"
+              value={facSlug}
+              onChange={(e) => setFacSlug(e.target.value)}
+              placeholder="Slug (vd: god, ye)"
+              title="Mã slug viết thường dùng tạo mã thẻ tự động (bỏ trống sẽ tự tạo)"
+              className="col-span-3 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-mono"
             />
             <input
               type="text"
               value={facZh}
               onChange={(e) => setFacZh(e.target.value)}
-              placeholder="Chữ Hán (神)"
-              className="col-span-3 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs"
+              placeholder="Hán (神)"
+              className="col-span-2 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs"
             />
             <input
               type="color"
@@ -326,7 +340,7 @@ export function AdminPacksFactionsTab({
             />
             <button
               type="submit"
-              className="col-span-2 inline-flex items-center justify-center rounded-lg bg-[var(--accent-gold)] text-[var(--accent-on-primary)] font-semibold text-xs cursor-pointer"
+              className="col-span-1 inline-flex items-center justify-center rounded-lg bg-[var(--accent-gold)] text-[var(--accent-on-primary)] font-semibold text-xs cursor-pointer"
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -472,14 +486,51 @@ export function AdminPacksFactionsTab({
               </button>
             </div>
             <form onSubmit={handleSaveFactionEdit} className="space-y-3">
-              <input
-                type="text"
-                required
-                value={editFacName}
-                onChange={(e) => setEditFacName(e.target.value)}
-                placeholder="Tên thế lực"
-                className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs"
-              />
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-[var(--text-secondary)]">
+                  Tên thế lực
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editFacName}
+                  onChange={(e) => setEditFacName(e.target.value)}
+                  placeholder="Tên thế lực"
+                  className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-[var(--text-secondary)]">
+                  Slug (dùng tạo mã thẻ tự động, vd: wei, ye, god)
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editFacSlug}
+                  onChange={(e) => setEditFacSlug(e.target.value)}
+                  placeholder="vd: ye"
+                  className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs font-mono"
+                />
+                {slugify(editFacSlug) && (
+                  <p className="mt-1 text-[10px] text-[var(--text-secondary)]">
+                    Mã thẻ tự động:{" "}
+                    <code className="text-[var(--accent-gold)]">
+                      G.{slugify(editFacSlug).toUpperCase()} 001
+                    </code>{" "}
+                    /{" "}
+                    <code className="text-[var(--accent-gold)]">
+                      {slugify(editFacSlug).toUpperCase()} 001
+                    </code>
+                    {editingFaction.is_default && (
+                      <span className="block mt-0.5 text-amber-300/80">
+                        Lưu ý: 5 thế lực mặc định (wei, shu, wu, qun, jin) dùng để khớp OCR tự động.
+                      </span>
+                    )}
+                  </p>
+                )}
+              </div>
+
               <div className="grid grid-cols-3 gap-2">
                 <input
                   type="text"
