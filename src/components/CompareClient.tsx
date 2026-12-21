@@ -2,16 +2,26 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeftRight, ExternalLink, GitCompare, Heart, Sparkles } from "lucide-react";
+import {
+  ArrowLeftRight,
+  ExternalLink,
+  GitCompare,
+  Heart,
+  Sparkles,
+  ZoomIn,
+} from "lucide-react";
 import type { CardWithRelations, SkillTaxonomyItem } from "@/types/database";
 import { formatHp, getPrimaryImage } from "@/lib/utils";
 import { FactionBadge } from "./FactionBadge";
+import { ImageZoomLightbox } from "./ImageZoomLightbox";
+import { withCardImageWidth } from "@/lib/image-client";
 
 interface CompareClientProps {
   cards: CardWithRelations[];
   skillTaxonomy?: SkillTaxonomyItem[];
   initialLeftSlug?: string;
   initialRightSlug?: string;
+  isAdmin?: boolean;
 }
 
 export function CompareClient({
@@ -19,6 +29,7 @@ export function CompareClient({
   skillTaxonomy = [],
   initialLeftSlug,
   initialRightSlug,
+  isAdmin = false,
 }: CompareClientProps) {
   const tagColorMap = useMemo(
     () =>
@@ -48,6 +59,7 @@ export function CompareClient({
   const [leftSlug, setLeftSlug] = useState(initialLeftSlug || defaultPair[0]);
   const [rightSlug, setRightSlug] = useState(initialRightSlug || defaultPair[1]);
   const [sameNameOnly, setSameNameOnly] = useState(false);
+  const [zoomCard, setZoomCard] = useState<CardWithRelations | null>(null);
 
   const leftCard = useMemo(
     () => cards.find((c) => c.slug === leftSlug) ?? null,
@@ -122,11 +134,23 @@ export function CompareClient({
             <div className="flex items-center gap-3 min-w-0">
               <div className="h-20 w-14 shrink-0 overflow-hidden rounded-lg border gold-border bg-[var(--bg-elevated)] flex items-center justify-center">
                 {img ? (
-                  <img
-                    src={img.url}
-                    alt={card.name}
-                    className="h-full w-full object-cover"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => setZoomCard(card)}
+                    title={`Phóng to ảnh ${card.name}`}
+                    className="group relative h-full w-full cursor-zoom-in"
+                  >
+                    <img
+                      src={withCardImageWidth(img.url, 480)}
+                      alt={card.name}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover"
+                    />
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <ZoomIn className="h-4 w-4 text-amber-300" />
+                    </span>
+                  </button>
                 ) : (
                   <span
                     className="font-serif-title text-2xl font-bold opacity-50"
@@ -421,6 +445,27 @@ export function CompareClient({
         {renderCardColumn(leftCard, rightCard)}
         {renderCardColumn(rightCard, leftCard)}
       </div>
+
+      {/* Interactive Zoom Lightbox */}
+      <ImageZoomLightbox
+        open={Boolean(zoomCard && zoomCard.images && zoomCard.images.length > 0)}
+        images={
+          zoomCard?.images?.map((img) => ({
+            id: img.id,
+            url: img.url,
+            label: img.label,
+          })) ?? []
+        }
+        initialIndex={Math.max(
+          0,
+          zoomCard?.images?.findIndex((img) => img.is_primary) ?? 0
+        )}
+        title={zoomCard?.name ?? ""}
+        subtitle={zoomCard?.title ?? null}
+        cardId={zoomCard?.id}
+        isAdmin={isAdmin}
+        onClose={() => setZoomCard(null)}
+      />
     </div>
   );
 }

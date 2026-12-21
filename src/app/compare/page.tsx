@@ -1,5 +1,6 @@
 import { CompareClient } from "@/components/CompareClient";
 import { getCards, getSkillTaxonomy } from "@/lib/data-service";
+import { getCurrentUserWithProfile } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -13,9 +14,10 @@ export default async function ComparePage({
   searchParams: Promise<{ left?: string; right?: string }>;
 }) {
   const sp = await searchParams;
-  const [cards, skillTaxonomy] = await Promise.all([
+  const [cards, skillTaxonomy, { profile }] = await Promise.all([
     getCards(),
     getSkillTaxonomy(),
+    getCurrentUserWithProfile(),
   ]);
 
   return (
@@ -24,6 +26,7 @@ export default async function ComparePage({
       skillTaxonomy={skillTaxonomy}
       initialLeftSlug={sp.left}
       initialRightSlug={sp.right}
+      isAdmin={profile?.role === "admin"}
     />
   );
 }

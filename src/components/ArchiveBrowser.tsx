@@ -21,6 +21,7 @@ import {
   Swords,
   Table as TableIcon,
   X,
+  ZoomIn,
 } from "lucide-react";
 import type {
   CardWithRelations,
@@ -37,6 +38,8 @@ import {
   normalizeName,
 } from "@/lib/utils";
 import { FactionBadge } from "./FactionBadge";
+import { ImageZoomLightbox } from "./ImageZoomLightbox";
+import { withCardImageWidth } from "@/lib/image-client";
 
 interface ArchiveBrowserProps {
   mode: "guozhan" | "vuong-trieu" | "diy";
@@ -87,6 +90,7 @@ export function ArchiveBrowser({
     "pack_number"
   );
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
+  const [zoomCard, setZoomCard] = useState<CardWithRelations | null>(null);
 
   // Inline User Pack Create / Edit Modal
   const [packModalOpen, setPackModalOpen] = useState(false);
@@ -957,10 +961,11 @@ export function ArchiveBrowser({
                 <div className="relative aspect-[3/4] w-full overflow-hidden bg-[var(--bg-elevated)]">
                   {primaryImg ? (
                     <img
-                      src={primaryImg.url}
+                      src={withCardImageWidth(primaryImg.url, 480)}
                       alt={card.name}
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                       loading="lazy"
+                      decoding="async"
                     />
                   ) : (
                     <div
@@ -998,12 +1003,28 @@ export function ArchiveBrowser({
                     />
                   </div>
 
-                  {/* Top-right: Manual Card Code / Pack Number */}
-                  {(card.card_code || card.pack_number) && (
-                    <span className="absolute right-2.5 top-2.5 rounded-md bg-black/75 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-300 backdrop-blur-sm">
-                      {card.card_code || `#${card.pack_number}`}
-                    </span>
-                  )}
+                  {/* Top-right: Manual Card Code / Pack Number + Quick Zoom button */}
+                  <div className="absolute right-2.5 top-2.5 flex flex-col items-end gap-1.5">
+                    {(card.card_code || card.pack_number) && (
+                      <span className="rounded-md bg-black/75 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-300 backdrop-blur-sm">
+                        {card.card_code || `#${card.pack_number}`}
+                      </span>
+                    )}
+                    {primaryImg && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setZoomCard(card);
+                        }}
+                        title={`Phóng to ảnh ${card.name}`}
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/25 bg-black/70 text-white shadow-md backdrop-blur-sm opacity-90 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-amber-500 hover:text-neutral-950 hover:border-amber-400 transition-all cursor-zoom-in"
+                      >
+                        <ZoomIn className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
 
                   {/* Bottom-left: PROMINENT DIY TAG ON CARD IMAGE! */}
                   {card.is_diy && (
@@ -1294,6 +1315,26 @@ export function ArchiveBrowser({
           </div>
         </div>
       )}
+      {/* Quick Zoom Lightbox from Grid (Full Resolution) */}
+      <ImageZoomLightbox
+        open={Boolean(zoomCard && zoomCard.images && zoomCard.images.length > 0)}
+        images={
+          zoomCard?.images?.map((img) => ({
+            id: img.id,
+            url: img.url,
+            label: img.label,
+          })) ?? []
+        }
+        initialIndex={Math.max(
+          0,
+          zoomCard?.images?.findIndex((img) => img.is_primary) ?? 0
+        )}
+        title={zoomCard?.name ?? ""}
+        subtitle={zoomCard?.title ?? null}
+        cardId={zoomCard?.id}
+        isAdmin={profile?.role === "admin"}
+        onClose={() => setZoomCard(null)}
+      />
     </div>
   );
 }

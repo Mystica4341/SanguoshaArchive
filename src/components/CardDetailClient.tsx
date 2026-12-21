@@ -20,6 +20,7 @@ import {
   Trash2,
   Users,
   X,
+  ZoomIn,
 } from "lucide-react";
 import type {
   CardChangelog,
@@ -41,6 +42,8 @@ import { FactionBadge } from "./FactionBadge";
 import { UserAvatar } from "./UserAvatar";
 import { OCR_TRANSFER_STORAGE_KEY, OcrStudio } from "./OcrStudio";
 import type { ParsedOcrResult } from "@/lib/ocr-parser";
+import { ImageZoomLightbox } from "./ImageZoomLightbox";
+import { withCardImageWidth } from "@/lib/image-client";
 
 interface CardDetailClientProps {
   card: CardWithRelations;
@@ -309,13 +312,19 @@ export function CardDetailClient({
                 <button
                   type="button"
                   onClick={() => setLightboxOpen(true)}
-                  className="block w-full cursor-zoom-in bg-black/20"
+                  className="group relative block w-full cursor-zoom-in bg-black/20"
+                  title="Bấm để phóng to & soi chi tiết lá bài"
                 >
                   <img
-                    src={activeImageUrl}
+                    src={withCardImageWidth(activeImageUrl, 1000)}
                     alt={card.name}
+                    decoding="async"
                     className="aspect-[3/4] w-full object-contain"
                   />
+                  <span className="pointer-events-none absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white opacity-85 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity backdrop-blur-sm">
+                    <ZoomIn className="h-3.5 w-3.5 text-amber-400" />
+                    Phóng to
+                  </span>
                 </button>
               ) : (
                 <div
@@ -398,8 +407,10 @@ export function CardDetailClient({
                   }`}
                 >
                   <img
-                    src={img.url}
+                    src={withCardImageWidth(img.url, 480)}
                     alt={img.label}
+                    loading="lazy"
+                    decoding="async"
                     className="aspect-[3/4] w-full object-cover"
                   />
                   <span className="block truncate bg-[var(--bg-surface)] px-1 py-0.5 text-[10px] text-center">
@@ -980,19 +991,30 @@ export function CardDetailClient({
         </div>
       </section>
 
-      {/* Lightbox Modal */}
-      {lightboxOpen && activeImageUrl && (
-        <div
-          onClick={() => setLightboxOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm cursor-zoom-out"
-        >
-          <img
-            src={activeImageUrl}
-            alt={card.name}
-            className="max-h-[90vh] max-w-[90vw] rounded-xl object-contain shadow-2xl"
-          />
-        </div>
-      )}
+      {/* Interactive Zoom Lightbox Modal (Full Resolution) */}
+      <ImageZoomLightbox
+        open={lightboxOpen && Boolean(activeImageUrl)}
+        images={
+          card.images && card.images.length > 0
+            ? card.images.map((img) => ({
+                id: img.id,
+                url: img.url,
+                label: img.label,
+              }))
+            : activeImageUrl
+            ? [{ id: "primary", url: activeImageUrl, label: card.name }]
+            : []
+        }
+        initialIndex={Math.max(
+          0,
+          (card.images ?? []).findIndex((img) => img.url === activeImageUrl)
+        )}
+        title={card.name}
+        subtitle={card.title}
+        cardId={card.id}
+        isAdmin={isAdmin}
+        onClose={() => setLightboxOpen(false)}
+      />
     </div>
   );
 }

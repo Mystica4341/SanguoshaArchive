@@ -40,6 +40,11 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 ## Changelog
 
+### v0.9.0
+- **Signed Direct Upload & Client-Side WebP Optimization:** Card and avatar uploads now request short-lived signed parameters (`/api/upload/sign`) and upload in parallel directly from the browser to Cloudinary CDN (skipping the server hop). Images are lightly optimized client-side to crisp **WebP 92%** (max 1600px edge, ~5–8x smaller) with an opt-in **"Keep 100% original"** checkbox when uncompressed archival files are needed.
+- **Responsive Multi-Size Image Proxy, WebP Delivery & Smart Caching:** Upgraded `/api/card-image/[cardId]/[imageId]` with width buckets (`w=480` for archive grids/thumbnails, `w=1000` for card details, full resolution for zoom/downloads), Cloudinary on-the-fly resize (`f_auto,q_auto:best`), cached pre-resized watermark layers, sharp WebP delivery for web viewing (with high-quality JPEG for downloads), and `private, max-age=3600` browser caching for Admin originals.
+- **Interactive Zoom Lightbox (1x–4x):** Added a full-resolution zoom & pan viewer across Card Detail, Compare, and quick-zoom buttons directly on Archive Grid cards, supporting mouse wheel zoom, touch pinch-to-zoom, click/double-click zoom, drag-to-pan, gallery arrows, keyboard shortcuts (`←`, `→`, `+`, `-`, `0`, `ESC`), and direct download buttons.
+
 ### v0.8.0
 - **Zero-Orphan Deferred Cloudinary Upload:** Card images and profile avatars are now staged locally in the browser (`blob:` preview + instant local OCR) and only uploaded to Cloudinary when the user actually clicks **Save** — cancelling, closing the tab, or removing an image before saving leaves zero orphaned files on Cloudinary. Failed saves automatically roll back any freshly uploaded Cloudinary assets.
 - **Automatic Old Image Cleanup:** Removing an existing card image during Wiki edits or replacing/removing a profile avatar automatically deletes the replaced asset from Cloudinary.

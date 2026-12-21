@@ -43,6 +43,11 @@ import {
   extractCardFromImage,
   type AutoExtractedCard,
 } from "@/lib/card-auto-ocr";
+import {
+  fetchCloudinarySignParams,
+  uploadImageFast,
+  withCardImageWidth,
+} from "@/lib/image-client";
 
 interface CardFormProps {
   mode: "create" | "edit";
@@ -204,6 +209,7 @@ export function CardForm({
   const [manualImgUrl, setManualImgUrl] = useState("");
   const [manualImgLabel, setManualImgLabel] = useState("Bản Việt hóa");
   const pendingFilesRef = useRef<Map<string, File>>(new Map());
+  const [keepOriginalUpload, setKeepOriginalUpload] = useState(false);
   const [autoFillOnUpload, setAutoFillOnUpload] = useState<boolean>(
     mode === "create"
   );
@@ -728,40 +734,54 @@ export function CardForm({
     const newlyUploadedPublicIds: string[] = [];
 
     try {
-      // 1. Upload only staged local files to Cloudinary right at save time
-      const finalImages: CardImage[] = [];
+      // 1. Upload only staged local files directly to Cloudinary in parallel right at save time
       const pendingList = images.filter((img) =>
         pendingFilesRef.current.has(img.id)
       );
-      let uploadedIdx = 0;
+
+      let completedCount = 0;
+      const uploadedByImgId = new Map<string, { url: string; public_id: string }>();
 
       if (pendingList.length > 0) {
         setUploadingImg(true);
+        setUploadProgressText(
+          keepOriginalUpload
+            ? `Đang tải ${pendingList.length} ảnh gốc trực tiếp lên Cloudinary...`
+            : `Đang tối ưu WebP & tải ${pendingList.length} ảnh lên Cloudinary...`
+        );
+
+        const signedParams = await fetchCloudinarySignParams();
+
+        await Promise.all(
+          pendingList.map(async (img) => {
+            const localFile = pendingFilesRef.current.get(img.id);
+            if (!localFile) return;
+            const uploaded = await uploadImageFast(localFile, {
+              signedParams,
+              maxEdge: 1600,
+              quality: 0.92,
+              keepOriginal: keepOriginalUpload,
+            });
+            newlyUploadedPublicIds.push(uploaded.public_id);
+            uploadedByImgId.set(img.id, uploaded);
+            completedCount++;
+            setUploadProgressText(
+              pendingList.length > 1
+                ? `Đã tải xong ${completedCount}/${pendingList.length} ảnh...`
+                : "Đang hoàn tất lưu lá bài..."
+            );
+          })
+        );
       }
 
+      const finalImages: CardImage[] = [];
       for (const img of images) {
-        const localFile = pendingFilesRef.current.get(img.id);
-        if (localFile) {
-          uploadedIdx++;
-          setUploadProgressText(
-            pendingList.length > 1
-              ? `Đang tải ${uploadedIdx}/${pendingList.length} ảnh lên Cloudinary...`
-              : "Đang tải ảnh lên Cloudinary..."
-          );
-          const fd = new FormData();
-          fd.append("file", localFile);
-          const upRes = await fetch("/api/upload", { method: "POST", body: fd });
-          const upData = await upRes.json();
-          if (!upRes.ok) {
-            throw new Error(upData.error || "Upload ảnh lên Cloudinary thất bại.");
-          }
-          if (upData.public_id) {
-            newlyUploadedPublicIds.push(upData.public_id);
-          }
+        const up = uploadedByImgId.get(img.id);
+        if (up) {
           finalImages.push({
             ...img,
-            url: upData.url,
-            public_id: upData.public_id ?? null,
+            url: up.url,
+            public_id: up.public_id ?? null,
           });
         } else if (!img.url.startsWith("blob:")) {
           finalImages.push(img);
@@ -988,6 +1008,18 @@ export function CardForm({
                 <Sparkles className="h-3 w-3" />
                 Tự điền khi thả ảnh
               </label>
+
+              <label
+                className="inline-flex items-center gap-1.5 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer select-none"
+                title="Mặc định tối ưu WebP 92% (tối đa 1600px) giúp upload nhanh hơn 5-8x mà vẫn sắc nét. Tick ô này để giữ nguyên file gốc 100%."
+              >
+                <input
+                  type="checkbox"
+                  checked={keepOriginalUpload}
+                  onChange={(e) => setKeepOriginalUpload(e.target.checked)}
+                />
+                Giữ ảnh gốc 100%
+              </label>
             </div>
           </div>
 
@@ -1156,8 +1188,10 @@ export function CardForm({
                     </span>
                   )}
                   <img
-                    src={img.url}
+                    src={withCardImageWidth(img.url, 480)}
                     alt={img.label}
+                    loading="lazy"
+                    decoding="async"
                     className="aspect-[3/4] w-full object-cover bg-black/20"
                   />
                   <div className="p-2 bg-[var(--bg-canvas)] space-y-1.5">

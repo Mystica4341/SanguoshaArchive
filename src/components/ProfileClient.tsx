@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { Profile } from "@/types/database";
 import { UserAvatar } from "./UserAvatar";
+import { uploadImageFast } from "@/lib/image-client";
 
 interface ProfileClientProps {
   initialProfile: Profile;
@@ -67,15 +68,14 @@ export function ProfileClient({ initialProfile, email }: ProfileClientProps) {
     try {
       let finalAvatarUrl = avatarUrl.trim() || null;
 
-      // Deferred Upload: upload avatar only when clicking Save!
+      // Deferred Direct Upload: optimize to WebP 512px & upload directly to Cloudinary on Save!
       if (pendingFile) {
-        const fd = new FormData();
-        fd.append("file", pendingFile);
-        const upRes = await fetch("/api/upload", { method: "POST", body: fd });
-        const upData = await upRes.json();
-        if (!upRes.ok) throw new Error(upData.error || "Upload avatar thất bại.");
-        finalAvatarUrl = upData.url;
-        uploadedPid = upData.public_id ?? null;
+        const uploaded = await uploadImageFast(pendingFile, {
+          maxEdge: 512,
+          quality: 0.9,
+        });
+        finalAvatarUrl = uploaded.url;
+        uploadedPid = uploaded.public_id ?? null;
       }
 
       const res = await fetch("/api/profile", {
