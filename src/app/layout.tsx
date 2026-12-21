@@ -3,6 +3,7 @@ import { Be_Vietnam_Pro, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Navbar } from "@/components/Navbar";
+import { Footer } from "@/components/Footer";
 import { getCurrentUserWithProfile } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { formatDateVi, isProfileBanned } from "@/lib/utils";
@@ -20,9 +21,9 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "Tam Quốc Sát Archive — Kho Lưu Trữ & OCR Thẻ Bài",
+  title: "Tam Quốc Sát Archive — Kho Lưu Trữ & Wiki Thẻ Bài",
   description:
-    "Thư viện lưu trữ, phân loại thế lực & pack, so sánh biến thể tướng, wiki cộng đồng và OCR miễn phí không quota cho thẻ bài Tam Quốc Sát.",
+    "Thư viện lưu trữ, phân loại thế lực & pack, so sánh biến thể tướng, wiki cộng đồng và công cụ OCR cho thẻ bài Tam Quốc Sát.",
 };
 
 export default async function RootLayout({
@@ -66,16 +67,7 @@ export default async function RootLayout({
               {children}
             </main>
 
-            <footer className="border-t gold-border py-5 text-center text-xs text-[var(--text-secondary)]">
-              <div className="mx-auto max-w-7xl px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-                <span>
-                  Tam Quốc Sát Archive — Lưu trữ Chính thức &amp; DIY • Browser OCR không quota
-                </span>
-                <span>
-                  Hỗ trợ 5 thế lực mặc định (Ngụy • Thục • Ngô • Quần • Tấn) &amp; Quốc Chiến
-                </span>
-              </div>
-            </footer>
+            <Footer />
           </div>
         </ThemeProvider>
       </body>
