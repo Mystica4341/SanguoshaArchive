@@ -238,7 +238,7 @@ export function AdminPacksFactionsTab({
             </label>
             <button
               type="submit"
-              className="col-span-1 inline-flex items-center justify-center rounded-lg bg-[var(--accent-gold)] text-neutral-950 font-semibold text-xs cursor-pointer"
+              className="col-span-1 inline-flex items-center justify-center rounded-lg bg-[var(--accent-gold)] text-[var(--accent-on-primary)] font-semibold text-xs cursor-pointer"
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -263,7 +263,7 @@ export function AdminPacksFactionsTab({
                   <span
                     className={`ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                       p.is_diy
-                        ? "bg-amber-500/20 text-amber-400"
+                        ? "bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary)]"
                         : "bg-emerald-500/15 text-emerald-400"
                     }`}
                   >
@@ -326,7 +326,7 @@ export function AdminPacksFactionsTab({
             />
             <button
               type="submit"
-              className="col-span-2 inline-flex items-center justify-center rounded-lg bg-[var(--accent-gold)] text-neutral-950 font-semibold text-xs cursor-pointer"
+              className="col-span-2 inline-flex items-center justify-center rounded-lg bg-[var(--accent-gold)] text-[var(--accent-on-primary)] font-semibold text-xs cursor-pointer"
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -446,7 +446,7 @@ export function AdminPacksFactionsTab({
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[var(--accent-gold)] px-4 py-1.5 text-xs font-semibold text-neutral-950 cursor-pointer"
+                  className="rounded-lg bg-[var(--accent-gold)] px-4 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] cursor-pointer"
                 >
                   Lưu Pack
                 </button>
@@ -512,7 +512,7 @@ export function AdminPacksFactionsTab({
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[var(--accent-gold)] px-4 py-1.5 text-xs font-semibold text-neutral-950 cursor-pointer"
+                  className="rounded-lg bg-[var(--accent-gold)] px-4 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] cursor-pointer"
                 >
                   Lưu Thế lực
                 </button>

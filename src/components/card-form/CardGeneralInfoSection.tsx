@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Link2, Search, X } from "lucide-react";
@@ -224,7 +224,7 @@ export function CardGeneralInfoSection({
               onClick={() => setHpMode("standard")}
               className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer transition-colors ${
                 hpMode === "standard"
-                  ? "bg-[var(--accent-gold)] text-neutral-950"
+                  ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
@@ -238,7 +238,7 @@ export function CardGeneralInfoSection({
               }}
               className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer transition-colors ${
                 hpMode === "position"
-                  ? "bg-[var(--accent-gold)] text-neutral-950"
+                  ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
@@ -491,7 +491,7 @@ export function CardGeneralInfoSection({
                       <span
                         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${
                           picked
-                            ? "border-[var(--accent-gold)] bg-[var(--accent-gold)] text-neutral-950"
+                            ? "border-[var(--accent-gold)] bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
                             : "gold-border"
                         }`}
                       >

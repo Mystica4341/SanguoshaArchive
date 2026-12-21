@@ -2,26 +2,56 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Material Light Theme — Purple (#6200EE) + Teal (#018786) */
 :root {
-  --bg-canvas: #f6f2e9;
+  --bg-canvas: #f6f6fa;
   --bg-surface: #ffffff;
-  --bg-elevated: #efe9dc;
-  --text-primary: #1b1815;
-  --text-secondary: #575046;
-  --border-subtle: rgba(154, 111, 31, 0.22);
-  --accent-gold: #a47521;
-  --accent-gold-soft: rgba(164, 117, 33, 0.12);
+  --bg-elevated: #eeeef5;
+  --text-primary: #18181f;
+  --text-secondary: #5c5c6e;
+  --border-subtle: rgba(98, 0, 238, 0.14);
+
+  --accent-primary: #6200ee;
+  --accent-primary-variant: #3700b3;
+  --accent-primary-soft: rgba(98, 0, 238, 0.1);
+  --accent-on-primary: #ffffff;
+
+  --accent-secondary: #018786;
+  --accent-secondary-soft: rgba(1, 135, 134, 0.12);
+  --accent-on-secondary: #ffffff;
+
+  --accent-error: #b00020;
+  --accent-error-soft: rgba(176, 0, 32, 0.1);
+
+  /* Backward-compatible theme accent aliases */
+  --accent-gold: var(--accent-primary);
+  --accent-gold-soft: var(--accent-primary-soft);
 }
 
+/* Material Dark Theme — Pastel Purple (#BB86FC) + Mint Teal (#03DAC6) on #121212 */
 .dark {
-  --bg-canvas: #0b0d13;
-  --bg-surface: #121622;
-  --bg-elevated: #191f30;
-  --text-primary: #efe9dc;
-  --text-secondary: #9ba3b4;
-  --border-subtle: rgba(203, 161, 83, 0.22);
-  --accent-gold: #d4aa58;
-  --accent-gold-soft: rgba(212, 170, 88, 0.12);
+  --bg-canvas: #121212;
+  --bg-surface: #1b1b20;
+  --bg-elevated: #24242b;
+  --text-primary: #f4f4f8;
+  --text-secondary: #a1a1b2;
+  --border-subtle: rgba(187, 134, 252, 0.18);
+
+  --accent-primary: #bb86fc;
+  --accent-primary-variant: #3700b3;
+  --accent-primary-soft: rgba(187, 134, 252, 0.14);
+  --accent-on-primary: #09090b;
+
+  --accent-secondary: #03dac6;
+  --accent-secondary-soft: rgba(3, 218, 198, 0.14);
+  --accent-on-secondary: #09090b;
+
+  --accent-error: #cf6679;
+  --accent-error-soft: rgba(207, 102, 121, 0.14);
+
+  /* Backward-compatible theme accent aliases */
+  --accent-gold: var(--accent-primary);
+  --accent-gold-soft: var(--accent-primary-soft);
 }
 
 body {
@@ -49,6 +79,17 @@ body {
   border-color: var(--border-subtle);
 }
 
+.diy-solid {
+  background-color: var(--accent-secondary);
+  color: var(--accent-on-secondary);
+}
+
+.diy-soft {
+  background-color: var(--accent-secondary-soft);
+  color: var(--accent-secondary);
+  border-color: color-mix(in srgb, var(--accent-secondary) 40%, transparent);
+}
+
 /* Custom subtle scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
@@ -58,9 +99,9 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(180, 145, 76, 0.28);
+  background: rgba(187, 134, 252, 0.25);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(180, 145, 76, 0.45);
+  background: rgba(187, 134, 252, 0.45);
 }

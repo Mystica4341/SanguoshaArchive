@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { Edit3, Plus, Trash2, X } from "lucide-react";
@@ -128,7 +128,7 @@ export function AdminTaxonomyTab({
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-xs font-semibold text-neutral-950 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               Thêm
@@ -313,7 +313,7 @@ export function AdminTaxonomyTab({
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[var(--accent-gold)] px-4 py-1.5 text-xs font-semibold text-neutral-950 cursor-pointer"
+                  className="rounded-lg bg-[var(--accent-gold)] px-4 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] cursor-pointer"
                 >
                   Lưu
                 </button>

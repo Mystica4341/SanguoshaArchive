@@ -87,7 +87,7 @@ export function CardClassificationSection({
               onClick={() => setGameMode("guozhan")}
               className={`rounded-md px-3 py-1.5 font-semibold cursor-pointer ${
                 gameMode === "guozhan"
-                  ? "bg-[var(--accent-gold)] text-neutral-950"
+                  ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
                   : "text-[var(--text-secondary)]"
               }`}
             >
@@ -98,7 +98,7 @@ export function CardClassificationSection({
               onClick={() => setGameMode("standard")}
               className={`rounded-md px-3 py-1.5 font-semibold cursor-pointer ${
                 gameMode === "standard"
-                  ? "bg-[var(--accent-gold)] text-neutral-950"
+                  ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
                   : "text-[var(--text-secondary)]"
               }`}
             >
@@ -117,7 +117,7 @@ export function CardClassificationSection({
               onClick={() => setIsDiy(false)}
               className={`rounded-md px-3 py-1.5 font-semibold cursor-pointer ${
                 !isDiy
-                  ? "bg-[var(--accent-gold)] text-neutral-950"
+                  ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
                   : "text-[var(--text-secondary)]"
               }`}
             >
@@ -128,7 +128,7 @@ export function CardClassificationSection({
               onClick={() => setIsDiy(true)}
               className={`rounded-md px-3 py-1.5 font-semibold cursor-pointer ${
                 isDiy
-                  ? "bg-amber-500 text-neutral-950"
+                  ? "diy-solid"
                   : "text-[var(--text-secondary)]"
               }`}
             >
@@ -242,7 +242,7 @@ export function CardClassificationSection({
             type="button"
             disabled={creatingPack || !newPackName.trim()}
             onClick={handleCreate}
-            className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-xs font-semibold text-neutral-950 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] disabled:opacity-50 cursor-pointer"
           >
             {creatingPack ? "Đang tạo..." : "Lưu Pack mới"}
           </button>

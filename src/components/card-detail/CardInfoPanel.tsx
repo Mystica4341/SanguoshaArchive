@@ -48,7 +48,7 @@ export function CardInfoPanel({
           Pack: {card.pack?.name}
         </span>
         {card.is_diy && (
-          <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/20 px-2.5 py-1 text-xs font-semibold text-amber-400">
+          <span className="inline-flex items-center gap-1 rounded-md diy-soft border px-2.5 py-1 text-xs font-semibold">
             <Sparkles className="h-3.5 w-3.5" />
             DIY
           </span>

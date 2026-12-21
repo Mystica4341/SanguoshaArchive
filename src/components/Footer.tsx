@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import {
   Crown,
   ExternalLink,
@@ -109,7 +109,7 @@ export function Footer() {
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <Link
                 href="/cards/new"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-xs font-semibold text-neutral-950 hover:opacity-90 transition-opacity"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90 transition-opacity"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Đóng góp lá bài

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -104,7 +104,7 @@ export default function LoginPage() {
             }}
             className={`rounded-md py-2 transition-colors cursor-pointer ${
               mode === "login"
-                ? "bg-[var(--accent-gold)] text-neutral-950 font-semibold"
+                ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)] font-semibold"
                 : "text-[var(--text-secondary)]"
             }`}
           >
@@ -118,7 +118,7 @@ export default function LoginPage() {
             }}
             className={`rounded-md py-2 transition-colors cursor-pointer ${
               mode === "register"
-                ? "bg-[var(--accent-gold)] text-neutral-950 font-semibold"
+                ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)] font-semibold"
                 : "text-[var(--text-secondary)]"
             }`}
           >
@@ -198,7 +198,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-[var(--accent-gold)] py-2.5 text-sm font-semibold text-neutral-950 hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer"
+            className="w-full rounded-lg bg-[var(--accent-gold)] py-2.5 text-sm font-semibold text-[var(--accent-on-primary)] hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer"
           >
             {loading
               ? "Đang xử lý..."

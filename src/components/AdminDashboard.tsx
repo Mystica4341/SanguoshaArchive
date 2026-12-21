@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -138,7 +138,7 @@ export function AdminDashboard({
                 onClick={() => setActiveTab(t.id)}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                   active
-                    ? "bg-[var(--accent-gold)] text-neutral-950 shadow-sm"
+                    ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)] shadow-sm"
                     : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
                 }`}
               >

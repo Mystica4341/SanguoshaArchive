@@ -40,6 +40,10 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 ## Changelog
 
+### v0.10.1
+- **Material Dark & Light Theme Overhaul:** Replaced eye-straining bright orange/amber buttons with the calm **Material Dark** palette (`Primary #BB86FC` pastel purple, `Secondary #03DAC6` mint teal, `#121212` / `#1B1B20` neutral dark surfaces, `#CF6679` muted error) and matching **Material Light** palette (`Primary #6200EE` with white text, `Secondary #018786`, `#F6F6FA` canvas), updating all DIY badges, pack popovers, lightbox controls, and primary buttons with automatic contrast (`--accent-on-primary`).
+- **Official Sanguosha Skill Tag Colors:** Calibrated dark-mode-readable skill tag & frequency colors (`005_skill_tag_colors.sql`) matching official Vietnamese Sanguosha card conventions and added `Ẩn Nặc Kỹ`, `Quân Chủ Kỹ`, `Vận Luật Kỹ`, `Súc Lực Kỹ`, `Dã Tâm Kỹ`, and `Hoành Trí` across UI, OCR, and the spell-checker.
+
 ### v0.10.0
 - **Edit Proposal & Approval Workflow (`Đề xuất chỉnh sửa`):** Added a dedicated **Propose Edit** button (`/cards/[slug]/propose`) on every card detail page completely separate from direct Wiki editing (`Sửa Wiki`):
   - **Role-Based Permissions:** Admins can directly edit any card and review all proposals; DIY card creators can directly edit and review proposals on their own DIY cards; all logged-in members submit structured Edit Proposals with auto-computed `Old → New` diffs and reasons.

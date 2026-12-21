@@ -28,7 +28,7 @@ export function ArchiveCardGrid({ cards, onZoomCard }: ArchiveCardGridProps) {
             href={`/cards/${card.slug}`}
             className={`group relative flex flex-col overflow-hidden rounded-xl surface-card transition-all hover:-translate-y-0.5 hover:shadow-xl ${
               card.is_diy
-                ? "ring-1 ring-amber-500/45 hover:border-amber-400"
+                ? "ring-1 ring-[var(--accent-secondary)]/45 hover:border-[var(--accent-secondary)]"
                 : "hover:border-[var(--accent-gold)]/60"
             }`}
           >
@@ -93,7 +93,7 @@ export function ArchiveCardGrid({ cards, onZoomCard }: ArchiveCardGridProps) {
               {/* Top-right: Manual Card Code / Pack Number + Quick Zoom button */}
               <div className="absolute right-2.5 top-2.5 flex flex-col items-end gap-1.5">
                 {(card.card_code || card.pack_number) && (
-                  <span className="rounded-md bg-black/75 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-300 backdrop-blur-sm">
+                  <span className="rounded-md bg-black/75 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#bb86fc] backdrop-blur-sm">
                     {card.card_code || `#${card.pack_number}`}
                   </span>
                 )}
@@ -106,7 +106,7 @@ export function ArchiveCardGrid({ cards, onZoomCard }: ArchiveCardGridProps) {
                       onZoomCard(card);
                     }}
                     title={`Phóng to ảnh ${card.name}`}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/25 bg-black/70 text-white shadow-md backdrop-blur-sm opacity-90 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-amber-500 hover:text-neutral-950 hover:border-amber-400 transition-all cursor-zoom-in"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/25 bg-black/70 text-white shadow-md backdrop-blur-sm opacity-90 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-[var(--accent-gold)] hover:text-[var(--accent-on-primary)] hover:border-[var(--accent-gold)] transition-all cursor-zoom-in"
                   >
                     <ZoomIn className="h-3.5 w-3.5" />
                   </button>
@@ -115,7 +115,7 @@ export function ArchiveCardGrid({ cards, onZoomCard }: ArchiveCardGridProps) {
 
               {/* Bottom-left: PROMINENT DIY TAG ON CARD IMAGE */}
               {card.is_diy && (
-                <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-md border border-amber-300/60 bg-amber-500 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-neutral-950 shadow-lg">
+                <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-md border border-[var(--accent-secondary)]/60 diy-solid px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider shadow-lg">
                   <Sparkles className="h-3 w-3" />
                   DIY
                 </span>

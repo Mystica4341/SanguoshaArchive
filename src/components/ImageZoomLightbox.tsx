@@ -339,12 +339,12 @@ export function ImageZoomLightbox({
       {/* Top Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/70 px-4 py-2.5 text-white z-20">
         <div className="min-w-0 flex items-center gap-2.5">
-          <Maximize2 className="h-4 w-4 text-amber-400 shrink-0" />
+          <Maximize2 className="h-4 w-4 text-[#bb86fc] shrink-0" />
           <div className="min-w-0">
             <div className="truncate text-sm font-bold">
               {title}
               {current.label && (
-                <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-medium text-amber-300">
+                <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-medium text-[#03dac6]">
                   {current.label}
                 </span>
               )}
@@ -391,7 +391,7 @@ export function ImageZoomLightbox({
                 type="button"
                 onClick={resetView}
                 title="Vừa khung hình"
-                className="rounded-md p-1.5 text-amber-300 hover:bg-white/10 cursor-pointer"
+                className="rounded-md p-1.5 text-[#bb86fc] hover:bg-white/10 cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>
@@ -408,7 +408,7 @@ export function ImageZoomLightbox({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-semibold hover:bg-white/15"
                 title="Tải ảnh độ phân giải cao (Có Watermark)"
               >
-                <Download className="h-3.5 w-3.5 text-amber-400" />
+                <Download className="h-3.5 w-3.5 text-[#03dac6]" />
                 <span className="hidden sm:inline">Tải ảnh</span>
               </a>
               {isAdmin && (
@@ -477,7 +477,7 @@ export function ImageZoomLightbox({
 
         {!imgLoaded && !imgError && (
           <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-20">
-            <div className="flex items-center gap-2 rounded-full bg-black/75 px-3.5 py-1.5 text-xs text-amber-300 border border-white/15 backdrop-blur-sm">
+            <div className="flex items-center gap-2 rounded-full bg-black/75 px-3.5 py-1.5 text-xs text-[#bb86fc] border border-white/15 backdrop-blur-sm">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               Đang tải bản sắc nét...
             </div>
@@ -497,7 +497,7 @@ export function ImageZoomLightbox({
                 setImgLoaded(false);
                 setRetryCount((c) => c + 1);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-neutral-950 hover:opacity-90 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#bb86fc] px-3.5 py-1.5 text-xs font-semibold text-neutral-950 hover:opacity-90 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Thử tải lại
@@ -589,7 +589,7 @@ export function ImageZoomLightbox({
                 }}
                 className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                   i === index
-                    ? "bg-amber-400 text-neutral-950"
+                    ? "bg-[#bb86fc] text-neutral-950"
                     : "bg-white/10 text-neutral-300 hover:bg-white/20"
                 }`}
               >

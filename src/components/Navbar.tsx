@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -113,7 +113,7 @@ export function Navbar({ profile, supabaseReady }: NavbarProps) {
         <div className="flex items-center gap-2">
           <Link
             href={newCardHref}
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-xs font-semibold text-neutral-950 hover:opacity-90 transition-opacity whitespace-nowrap"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90 transition-opacity whitespace-nowrap"
           >
             <Plus className="h-4 w-4" />
             Thêm bài
@@ -239,7 +239,7 @@ export function Navbar({ profile, supabaseReady }: NavbarProps) {
             <Link
               href={newCardHref}
               onClick={() => setMobileOpen(false)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3 py-2 text-xs font-semibold text-neutral-950"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3 py-2 text-xs font-semibold text-[var(--accent-on-primary)]"
             >
               <Plus className="h-4 w-4" />
               Thêm lá bài

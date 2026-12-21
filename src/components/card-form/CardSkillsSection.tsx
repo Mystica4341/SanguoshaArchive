@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, Plus, Trash2, Wand2 } from "lucide-react";
@@ -159,7 +159,7 @@ export function CardSkillsSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
-            4. Danh sách Kỹ năng (Có cấu trúc)
+            4. Danh sách Kỹ năng
           </h2>
           <p className="text-[11px] text-[var(--text-secondary)]">
             Tự động dò lỗi chính tả tiếng Việt, dấu ngoặc &amp; đối chiếu mẫu câu chuẩn Tam Quốc Sát khi nhập hoặc quét OCR.
@@ -292,7 +292,7 @@ export function CardSkillsSection({
                             ? "border border-amber-400 bg-neutral-950 text-amber-300 font-bold"
                             : customColor
                             ? "border font-semibold"
-                            : "bg-[var(--accent-gold)] text-neutral-950 font-semibold"
+                            : "bg-[var(--accent-gold)] text-[var(--accent-on-primary)] font-semibold"
                           : isDeriv
                           ? "border border-amber-500/40 bg-neutral-950/60 text-amber-300/80 hover:text-amber-300"
                           : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)]"

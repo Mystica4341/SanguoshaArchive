@@ -117,7 +117,7 @@ export function CardForm({
       )}
 
       {!isLoggedIn && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-300">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--accent-gold)]/40 bg-[var(--accent-gold-soft)] p-4 text-xs text-[var(--accent-gold)]">
           <span>
             Bạn chưa đăng nhập. Hãy đăng nhập tài khoản để{" "}
             {f.isProposalMode
@@ -126,7 +126,7 @@ export function CardForm({
           </span>
           <Link
             href="/login"
-            className="shrink-0 rounded-lg bg-amber-400 px-3 py-1.5 font-semibold text-neutral-950"
+            className="shrink-0 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 font-semibold text-[var(--accent-on-primary)]"
           >
             Đăng nhập
           </Link>
@@ -321,7 +321,7 @@ export function CardForm({
             className={`inline-flex items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-semibold disabled:opacity-50 cursor-pointer ${
               f.isProposalMode
                 ? "bg-sky-500 text-neutral-950 hover:bg-sky-400"
-                : "bg-[var(--accent-gold)] text-neutral-950 hover:opacity-90"
+                : "bg-[var(--accent-gold)] text-[var(--accent-on-primary)] hover:opacity-90"
             }`}
           >
             {f.saving ? (

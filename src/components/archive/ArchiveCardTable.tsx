@@ -39,7 +39,7 @@ export function ArchiveCardTable({ cards }: ArchiveCardTableProps) {
                     {card.pack?.name}
                   </span>
                   {card.is_diy && (
-                    <span className="inline-flex items-center gap-0.5 rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold text-neutral-950">
+                    <span className="inline-flex items-center gap-0.5 rounded diy-solid px-1.5 py-0.5 text-[10px] font-extrabold">
                       DIY
                     </span>
                   )}

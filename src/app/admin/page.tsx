@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
 import { AdminDashboard } from "@/components/AdminDashboard";
 import { getFactions, getPacks, getSkillTaxonomy } from "@/lib/data-service";
@@ -31,7 +31,7 @@ export default async function AdminPage() {
         <div className="pt-2">
           <Link
             href="/"
-            className="inline-flex rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-neutral-950"
+            className="inline-flex rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-[var(--accent-on-primary)]"
           >
             Quay về Kho bài
           </Link>

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -408,7 +408,7 @@ export function OcrStudio({
       <div className="surface-card rounded-2xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3.5 py-2 text-xs font-semibold text-neutral-950 hover:opacity-90 cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90 cursor-pointer">
               <Upload className="h-4 w-4" />
               Tải ảnh lên
               <input
@@ -457,7 +457,7 @@ export function OcrStudio({
                 onClick={() => setLang(l.value)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                   active
-                    ? "bg-[var(--accent-gold)] text-neutral-950 shadow-sm"
+                    ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)] shadow-sm"
                     : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
                 }`}
               >
@@ -824,7 +824,7 @@ export function OcrStudio({
                     <button
                       type="button"
                       onClick={() => onApplyParsed(parsed)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-neutral-950 hover:opacity-90 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90 cursor-pointer"
                     >
                       <Check className="h-4 w-4" />
                       Áp dụng vào Form lá bài
@@ -833,7 +833,7 @@ export function OcrStudio({
                     <button
                       type="button"
                       onClick={handleCreateCardFromOcr}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-neutral-950 hover:opacity-90 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90 cursor-pointer"
                     >
                       <PlusCircle className="h-4 w-4" />
                       Tạo lá bài mới từ kết quả này

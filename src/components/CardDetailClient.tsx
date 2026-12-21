@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -218,7 +218,7 @@ export function CardDetailClient({
           {canDirectEdit && (
             <Link
               href={`/cards/${card.slug}/edit`}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3.5 py-1.5 text-xs font-semibold text-neutral-950 hover:opacity-90"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90"
             >
               <Edit3 className="h-3.5 w-3.5" />
               Sửa Wiki

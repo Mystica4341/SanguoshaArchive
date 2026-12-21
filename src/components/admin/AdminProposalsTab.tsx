@@ -206,7 +206,7 @@ export function AdminProposalsTab({
                           </span>
                         )}
                         {prop.card.is_diy && (
-                          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-400">
+                          <span className="rounded bg-[var(--accent-secondary-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-secondary)]">
                             DIY
                           </span>
                         )}

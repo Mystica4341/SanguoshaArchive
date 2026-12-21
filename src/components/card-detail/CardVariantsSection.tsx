@@ -72,7 +72,7 @@ export function CardVariantsSection({
                       <span
                         className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                           v.is_diy
-                            ? "bg-amber-500/20 text-amber-400"
+                            ? "bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary)]"
                             : "bg-emerald-500/15 text-emerald-400"
                         }`}
                       >

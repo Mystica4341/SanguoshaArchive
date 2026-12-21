@@ -106,7 +106,7 @@ export function CardImagesSection({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
-            1. Ảnh thẻ bài (Cloudinary) &amp; Tự động điền OCR
+            1. Ảnh lá bài
           </h2>
           <p className="text-xs text-[var(--text-secondary)]">
             Kéo thả ảnh thẻ vào đây để lưu tạm — ở chế độ tạo mới, hệ thống sẽ tự động đọc Mã thẻ, Thế lực, Máu (gồm 2 mode Chủ/Phó nếu có -½ Âm Dương Ngư), Xưng hào, Tên tướng, Châu Liên và Kỹ năng!
@@ -120,7 +120,7 @@ export function CardImagesSection({
               onClick={() => setAutoOcrLang("vie")}
               className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
                 autoOcrLang === "vie"
-                  ? "bg-[var(--accent-gold)] text-neutral-950"
+                  ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
                   : "text-[var(--text-secondary)]"
               }`}
             >
@@ -131,7 +131,7 @@ export function CardImagesSection({
               onClick={() => setAutoOcrLang("chi_sim")}
               className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
                 autoOcrLang === "chi_sim"
-                  ? "bg-[var(--accent-gold)] text-neutral-950"
+                  ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
                   : "text-[var(--text-secondary)]"
               }`}
             >
@@ -162,7 +162,7 @@ export function CardImagesSection({
                 onClick={() => setAutoOcrQuality("fast")}
                 className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
                   autoOcrQuality === "fast"
-                    ? "bg-amber-400 text-neutral-950"
+                    ? "diy-solid"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
                 title="Chế độ quét nhanh (~2-3 giây/lá, phù hợp khi nhập số lượng lớn)"
@@ -355,7 +355,7 @@ export function CardImagesSection({
             >
               {img.url.startsWith("blob:") && (
                 <span
-                  className="absolute left-1.5 top-1.5 z-10 rounded bg-amber-500/95 px-1.5 py-0.5 text-[9px] font-bold uppercase text-neutral-950 shadow"
+                  className="absolute left-1.5 top-1.5 z-10 rounded diy-solid px-1.5 py-0.5 text-[9px] font-bold uppercase shadow"
                   title="Ảnh chỉ lưu tạm trên trình duyệt, chỉ đẩy lên Cloudinary khi bạn bấm Lưu"
                 >
                   Chờ lưu
@@ -399,7 +399,7 @@ export function CardImagesSection({
                     onClick={() => onSetPrimaryImage(img.id)}
                     className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer ${
                       img.is_primary
-                        ? "bg-[var(--accent-gold)] text-neutral-950"
+                        ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
                         : "border gold-border text-[var(--text-secondary)]"
                     }`}
                   >

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import {
@@ -155,7 +155,7 @@ export function AdminSettingsTab({
             <Download className="h-4 w-4 text-[var(--accent-gold)]" />
             Xuất toàn bộ (.json)
           </a>
-          <label className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-neutral-950 hover:opacity-90 cursor-pointer">
+          <label className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90 cursor-pointer">
             <Upload className="h-4 w-4" />
             {importing ? "Đang Import..." : "Nhập từ tệp (.json)"}
             <input
@@ -189,7 +189,7 @@ export function AdminSettingsTab({
           />
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3.5 py-2 text-xs font-semibold text-neutral-950 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-on-primary)] cursor-pointer"
           >
             <Save className="h-3.5 w-3.5" />
             Lưu

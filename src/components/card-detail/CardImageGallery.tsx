@@ -26,7 +26,7 @@ export function CardImageGallery({
     <div className="lg:col-span-4 space-y-3">
       <div
         className={`overflow-hidden rounded-2xl surface-card ${
-          card.is_diy ? "ring-1 ring-amber-500/50" : ""
+          card.is_diy ? "ring-1 ring-[var(--accent-secondary)]/50" : ""
         }`}
       >
         <div
@@ -56,7 +56,7 @@ export function CardImageGallery({
                 className="aspect-[3/4] w-full bg-black/20"
               />
               <span className="pointer-events-none absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white opacity-85 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity backdrop-blur-sm">
-                <ZoomIn className="h-3.5 w-3.5 text-amber-400" />
+                <ZoomIn className="h-3.5 w-3.5 text-[#bb86fc]" />
                 Phóng to
               </span>
             </button>
@@ -94,7 +94,7 @@ export function CardImageGallery({
           )}
 
           {card.is_diy && (
-            <span className="pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-md border border-amber-300/60 bg-amber-500 px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider text-neutral-950 shadow-lg">
+            <span className="pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-md border border-[var(--accent-secondary)]/60 diy-solid px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider shadow-lg">
               <Sparkles className="h-3.5 w-3.5" />
               DIY
             </span>

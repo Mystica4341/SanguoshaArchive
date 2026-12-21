@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -275,7 +275,7 @@ export function ArchiveBrowser({
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href={heroMeta.newCardHref}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-neutral-950 hover:opacity-90 transition-opacity"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90 transition-opacity"
             >
               <Plus className="h-4 w-4" />
               {heroMeta.newCardLabel}
@@ -370,7 +370,7 @@ export function ArchiveBrowser({
           </p>
           <Link
             href={heroMeta.newCardHref}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-neutral-950"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-[var(--accent-on-primary)]"
           >
             <Plus className="h-4 w-4" />
             {heroMeta.newCardLabel}

@@ -154,7 +154,7 @@ export function CompareClient({
                       className="h-full w-full"
                     />
                     <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <ZoomIn className="h-4 w-4 text-amber-300" />
+                      <ZoomIn className="h-4 w-4 text-[#bb86fc]" />
                     </span>
                   </button>
                 ) : (
@@ -172,7 +172,7 @@ export function CompareClient({
                     {card.pack?.name}
                   </span>
                   {card.is_diy && (
-                    <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-400">
+                    <span className="inline-flex items-center gap-0.5 rounded bg-[var(--accent-secondary-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-secondary)]">
                       <Sparkles className="h-3 w-3" />
                       DIY
                     </span>

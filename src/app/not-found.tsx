@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { ScrollText } from "lucide-react";
 
 export default function NotFound() {
@@ -14,7 +14,7 @@ export default function NotFound() {
       <div className="flex flex-wrap justify-center gap-2 pt-2">
         <Link
           href="/"
-          className="rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-neutral-950"
+          className="rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-[var(--accent-on-primary)]"
         >
           Về Quốc Chiến
         </Link>
