@@ -57,8 +57,7 @@ export function Navbar({ profile, supabaseReady }: NavbarProps) {
     const supabase = createClient();
     if (supabase) {
       await supabase.auth.signOut();
-      router.refresh();
-      router.push("/");
+      window.location.reload();
     }
   };
 

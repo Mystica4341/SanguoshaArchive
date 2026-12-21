@@ -234,10 +234,8 @@ export default function LoginPage() {
         </div>
 
         <p className="mt-5 text-center text-[11px] text-[var(--text-secondary)]">
-          Tài khoản đầu tiên đăng ký trong hệ thống sẽ tự động được cấp quyền{" "}
-          <strong className="text-[var(--accent-gold)]">Admin</strong>.{" "}
           <Link href="/" className="underline hover:text-[var(--accent-gold)]">
-            Quay về kho bài
+            Quay về Trang Chủ
           </Link>
         </p>
       </div>

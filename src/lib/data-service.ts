@@ -1,4 +1,7 @@
-import { createServerSupabaseClient } from "./supabase/server";
+import {
+  createServerSupabaseClient,
+  getCurrentUserWithProfile,
+} from "./supabase/server";
 import { isSupabaseConfigured } from "./supabase/config";
 import {
   DEMO_CARDS,
@@ -11,10 +14,48 @@ import { getEffectiveGameMode, naturalCompare, normalizeName } from "./utils";
 import type {
   CardChangelog,
   CardComment,
+  CardImage,
   CardWithRelations,
   Faction,
   Pack,
 } from "@/types/database";
+
+/**
+ * Rewrite every card image URL to the server-side proxy endpoint.
+ * - Admins receive `?original=1` (verified server-side per request, never publicly cached)
+ *   so Admins view & save clean original images everywhere.
+ * - Guests & Members receive the public watermarked endpoint (permanently baked via Sharp).
+ */
+function protectCardImages(
+  card: CardWithRelations,
+  isAdmin = false
+): CardWithRelations {
+  const suffix = isAdmin ? "?original=1" : "";
+  const safeImages: CardImage[] = (card.images ?? []).map((img) => ({
+    ...img,
+    url: `/api/card-image/${card.id}/${encodeURIComponent(img.id)}${suffix}`,
+    public_id: null,
+  }));
+  return {
+    ...card,
+    images: safeImages,
+  };
+}
+
+/**
+ * Scrub raw image URLs from changelog snapshots before sending to the client.
+ */
+function sanitizeChangelogs(logs: CardChangelog[]): CardChangelog[] {
+  return logs.map((log) => ({
+    ...log,
+    snapshot_before: log.snapshot_before
+      ? { ...log.snapshot_before, images: [] }
+      : null,
+    snapshot_after: log.snapshot_after
+      ? { ...log.snapshot_after, images: [] }
+      : {},
+  }));
+}
 
 export async function getFactions(): Promise<Faction[]> {
   if (!isSupabaseConfigured()) {
@@ -187,7 +228,9 @@ export async function getCards(
     return a.name.localeCompare(b.name, "vi");
   });
 
-  return cards;
+  const { profile } = await getCurrentUserWithProfile();
+  const isAdmin = profile?.role === "admin";
+  return cards.map((c) => protectCardImages(c, isAdmin));
 }
 
 export async function getCardDetailBySlug(slug: string): Promise<{
@@ -197,6 +240,9 @@ export async function getCardDetailBySlug(slug: string): Promise<{
   changelogs: CardChangelog[];
   comments: CardComment[];
 }> {
+  const { profile } = await getCurrentUserWithProfile();
+  const isAdmin = profile?.role === "admin";
+
   if (!isSupabaseConfigured()) {
     const card = DEMO_CARDS.find((c) => c.slug === slug) ?? null;
     if (!card) {
@@ -220,7 +266,13 @@ export async function getCardDetailBySlug(slug: string): Promise<{
     );
     const changelogs = DEMO_CHANGELOGS.filter((l) => l.card_id === card.id);
     const comments = DEMO_COMMENTS.filter((c) => c.card_id === card.id);
-    return { card, variants, companionCards, changelogs, comments };
+    return {
+      card: protectCardImages(card, isAdmin),
+      variants: variants.map((v) => protectCardImages(v, isAdmin)),
+      companionCards: companionCards.map((c) => protectCardImages(c, isAdmin)),
+      changelogs: sanitizeChangelogs(changelogs),
+      comments,
+    };
   }
 
   const supabase = await createServerSupabaseClient();
@@ -319,10 +371,14 @@ export async function getCardDetailBySlug(slug: string): Promise<{
   }
 
   return {
-    card,
-    variants: (variantsRes.data as unknown as CardWithRelations[]) ?? [],
-    companionCards: Array.from(companionMap.values()),
-    changelogs: (logsRes.data as CardChangelog[]) ?? [],
+    card: protectCardImages(card, isAdmin),
+    variants: ((variantsRes.data as unknown as CardWithRelations[]) ?? []).map(
+      (v) => protectCardImages(v, isAdmin)
+    ),
+    companionCards: Array.from(companionMap.values()).map((c) =>
+      protectCardImages(c, isAdmin)
+    ),
+    changelogs: sanitizeChangelogs((logsRes.data as CardChangelog[]) ?? []),
     comments: (commentsRes.data as unknown as CardComment[]) ?? [],
   };
 }

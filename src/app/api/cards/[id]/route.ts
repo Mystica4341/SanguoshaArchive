@@ -62,6 +62,25 @@ export async function PATCH(
     const existing = existingData as Card;
     const data = parsed.data;
 
+    // Preserve real original Cloudinary url & public_id for any existing image ID
+    // (since browsers only receive the watermarked /api/card-image/... proxy URL).
+    const existingImgMap = new Map<string, CardImage>(
+      (existing.images ?? []).map((img) => [img.id, img])
+    );
+    const resolvedImages: CardImage[] = data.images
+      .map((img) => {
+        const orig = existingImgMap.get(img.id);
+        if (orig && img.url.startsWith("/api/card-image/")) {
+          return {
+            ...img,
+            url: orig.url,
+            public_id: orig.public_id ?? null,
+          };
+        }
+        return img;
+      })
+      .filter((img) => !img.url.startsWith("/api/card-image/"));
+
     const [factionsRes, packsRes] = await Promise.all([
       supabase.from("factions").select("*"),
       supabase.from("packs").select("*"),
@@ -95,7 +114,7 @@ export async function PATCH(
       gender: data.gender,
       companion: data.companion || null,
       skills: data.skills,
-      images: data.images,
+      images: resolvedImages,
       faq_notes: data.faq_notes || null,
       extra_metadata: data.extra_metadata ?? existing.extra_metadata ?? {},
       updated_by: user.id,

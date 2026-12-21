@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  Download,
   Edit3,
   GitCompare,
   Heart,
@@ -14,6 +15,7 @@ import {
   RotateCcw,
   ScanText,
   Send,
+  Shield,
   Sparkles,
   Trash2,
   Users,
@@ -167,7 +169,11 @@ export function CardDetailClient({
       const res = await fetch(`/api/cards/${card.id}`, { method: "DELETE" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Xóa lá bài thất bại.");
-      router.push(card.is_diy ? "/diy" : "/");
+      const backPath =
+        getEffectiveGameMode(card.pack?.game_mode) === "guozhan"
+          ? "/"
+          : "/vuong-trieu";
+      router.push(backPath);
       router.refresh();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Xóa thất bại.");
@@ -181,19 +187,14 @@ export function CardDetailClient({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href={
-            card.is_diy
-              ? "/diy"
-              : getEffectiveGameMode(card.pack?.game_mode) === "guozhan"
+            getEffectiveGameMode(card.pack?.game_mode) === "guozhan"
               ? "/"
               : "/vuong-trieu"
           }
           className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent-gold)]"
         >
           <ArrowLeft className="h-4 w-4" />
-          Quay lại{" "}
-          {card.is_diy
-            ? "Kho bài DIY"
-            : GAME_MODE_LABELS[getEffectiveGameMode(card.pack?.game_mode)]}
+          Quay lại {GAME_MODE_LABELS[getEffectiveGameMode(card.pack?.game_mode)]}
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -340,6 +341,34 @@ export function CardDetailClient({
               )}
             </div>
           </div>
+
+          {/* Download Buttons (Watermarked for everyone; Clean Original for Admin only!) */}
+          {activeImageUrl && (() => {
+            const baseImgUrl = activeImageUrl.split("?")[0];
+            return (
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={`${baseImgUrl}?download=1`}
+                  download
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border gold-border bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-gold-soft)] hover:text-[var(--accent-gold)] transition-colors"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Tải ảnh (Có Watermark)
+                </a>
+                {isAdmin && (
+                  <a
+                    href={`${baseImgUrl}?original=1&download=1`}
+                    download
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-500/40 bg-purple-500/15 px-3 py-2 text-xs font-semibold text-purple-300 hover:bg-purple-500/25 transition-colors"
+                    title="Chỉ Admin mới tải được ảnh gốc không watermark"
+                  >
+                    <Shield className="h-3.5 w-3.5" />
+                    Tải ảnh gốc (Admin)
+                  </a>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Thumbnail switcher */}
           {card.images && card.images.length > 1 && (

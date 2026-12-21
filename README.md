@@ -40,6 +40,11 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 ## Changelog
 
+### v0.6.0
+- **Unremovable Server-Side Watermark Protection:** Added a Sharp-powered server-side image proxy (`/api/card-image/[cardId]/[imageId]`) that permanently bakes `public/watermark.png` into the center of every card image for viewing, right-click *Save Image As*, and public downloads. Raw Cloudinary URLs are completely hidden from non-admin browsers, APIs, changelog snapshots, and JSON exports.
+- **Admin Original Download:** Admins receive a dedicated **Download Original (Admin)** button (`?original=1&download=1`) verified server-side against Supabase session roles to download clean unwatermarked originals.
+- **Dedicated Searchable DIY Pack Popover:** Separated Official Pack chips from DIY Packs via a dedicated searchable `✦ Pack DIY` popover with card counts, inline edit, and `+ Add DIY Pack` while keeping `[All | Official | ✦ DIY]` filtering.
+
 ### v0.5.0
 - **Smart Zone Auto-Fill OCR on Image Upload:** Moved the Cloudinary drag-and-drop uploader to the top of the card creation form. Dropping or pasting a Sanguosha card image automatically runs 0-quota browser OCR across card zones to auto-fill Game Mode (`G.` → Guozhan vs Standard), Faction / Dual-Faction (`G.WEI&WU 002`, `G.WU&QUN 001`, `G.SHU 017`, `SHU 001`), Pack Number, Card Code, General Title & Name (outline-verified white calligraphy filter), Companion banner (`Châu Liên`), Yin-Yang / Magatama HP count, and dynamically split structured Skills.
 - **Derivative Skills (`Diễn Sinh Kỹ / 衍生技`) & Skill Frequency Selector:** Added auto-detection and dedicated black-and-gold styling for Derivative Skills (black pill with yellow text on cards) plus a compact per-skill **Trigger Frequency** dropdown (*Giai đoạn ra bài 1 lần, Mỗi lượt 1 lần, Mỗi vòng chơi 1 lần, Mỗi người chơi 1 lần, Mỗi giai đoạn 1 lần, Mỗi ván đấu 1 lần...*) with OCR auto-detection.

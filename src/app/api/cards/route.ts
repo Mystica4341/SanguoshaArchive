@@ -23,7 +23,15 @@ const skillSchema = z.object({
 
 const imageSchema = z.object({
   id: z.string().min(1),
-  url: z.string().url("URL ảnh không hợp lệ"),
+  url: z
+    .string()
+    .refine(
+      (u) =>
+        u.startsWith("http://") ||
+        u.startsWith("https://") ||
+        u.startsWith("/api/card-image/"),
+      "URL ảnh không hợp lệ"
+    ),
   public_id: z.string().nullable().optional(),
   label: z.string().default("Ảnh chính"),
   is_primary: z.boolean().default(false),
