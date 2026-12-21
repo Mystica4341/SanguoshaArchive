@@ -42,6 +42,7 @@ import type { ParsedOcrResult } from "@/lib/ocr-parser";
 interface CardDetailClientProps {
   card: CardWithRelations;
   variants: CardWithRelations[];
+  companionCards: CardWithRelations[];
   changelogs: CardChangelog[];
   initialComments: CardComment[];
   profile: Profile | null;
@@ -50,6 +51,7 @@ interface CardDetailClientProps {
 export function CardDetailClient({
   card,
   variants,
+  companionCards,
   changelogs,
   initialComments,
   profile,
@@ -424,11 +426,17 @@ export function CardDetailClient({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t gold-border text-xs">
               <div className="rounded-xl surface-elevated p-3">
                 <span className="text-[var(--text-secondary)] block">
-                  Thể lực (Máu)
+                  {card.extra_metadata?.hp_mode === "position"
+                    ? "Thể lực (Chủ / Phó)"
+                    : "Thể lực (Máu)"}
                 </span>
                 <span className="mt-1 inline-flex items-center gap-1 text-base font-bold text-rose-400">
-                  <Heart className="h-4 w-4 fill-rose-500 text-rose-500" />
-                  {formatHp(card.hp, card.hp_max)}
+                  <Heart className="h-4 w-4 fill-rose-500 text-rose-500 shrink-0" />
+                  {formatHp(
+                    card.hp,
+                    card.hp_max,
+                    card.extra_metadata?.hp_mode ?? "standard"
+                  )}
                 </span>
               </div>
               <div className="rounded-xl surface-elevated p-3">
@@ -443,9 +451,68 @@ export function CardDetailClient({
                 <span className="text-[var(--text-secondary)] block">
                   Châu Liên (Quốc Chiến)
                 </span>
-                <span className="mt-1 block text-sm font-semibold">
-                  {card.companion || "—"}
-                </span>
+                {(() => {
+                  const linkedNamesLower = new Set(
+                    companionCards.map((c) => c.name.trim().toLowerCase())
+                  );
+                  const fallbackList = (
+                    card.extra_metadata?.companion_fallback_names?.length
+                      ? card.extra_metadata.companion_fallback_names
+                      : companionCards.length === 0 && card.companion
+                      ? card.companion
+                          .split(",")
+                          .map((s) => s.trim())
+                          .filter(Boolean)
+                      : []
+                  ).filter((n) => !linkedNamesLower.has(n.toLowerCase()));
+
+                  if (companionCards.length === 0 && fallbackList.length === 0) {
+                    return (
+                      <span className="mt-1 block text-sm font-semibold">—</span>
+                    );
+                  }
+
+                  return (
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {companionCards.map((comp) => {
+                        const cImg = getPrimaryImage(comp.images);
+                        return (
+                          <Link
+                            key={comp.id}
+                            href={`/cards/${comp.slug}`}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-gold)]/40 bg-[var(--accent-gold-soft)] pl-1 pr-2 py-0.5 text-xs font-semibold hover:border-[var(--accent-gold)] hover:text-[var(--accent-gold)] transition-colors"
+                            title={`${comp.name} — ${comp.pack?.name} (${comp.faction?.name})`}
+                          >
+                            {cImg ? (
+                              <img
+                                src={cImg.url}
+                                alt={comp.name}
+                                className="h-5 w-4 rounded object-cover"
+                              />
+                            ) : (
+                              <span
+                                className="ml-1 h-2 w-2 rounded-full"
+                                style={{ backgroundColor: comp.faction?.color_hex }}
+                              />
+                            )}
+                            <span>{comp.name}</span>
+                            <span className="text-[10px] font-normal text-[var(--text-secondary)]">
+                              ({comp.pack?.name})
+                            </span>
+                          </Link>
+                        );
+                      })}
+                      {fallbackList.map((fname) => (
+                        <span
+                          key={fname}
+                          className="inline-flex items-center rounded-lg border border-dashed gold-border px-2 py-0.5 text-xs font-medium"
+                        >
+                          {fname}
+                        </span>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
@@ -578,8 +645,14 @@ export function CardDetailClient({
                             </span>
                           </div>
                           <p className="truncate text-xs text-[var(--text-secondary)]">
-                            {v.faction.name} • {formatHp(v.hp, v.hp_max)} máu •{" "}
-                            {v.card_code || `#${v.pack_number || "—"}`}
+                            {v.faction.name} •{" "}
+                            {formatHp(
+                              v.hp,
+                              v.hp_max,
+                              v.extra_metadata?.hp_mode ?? "standard",
+                              true
+                            )}{" "}
+                            máu • {v.card_code || `#${v.pack_number || "—"}`}
                           </p>
                         </div>
                       </Link>

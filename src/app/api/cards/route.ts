@@ -49,6 +49,14 @@ export const cardPayloadSchema = z.object({
   skills: z.array(skillSchema).default([]),
   images: z.array(imageSchema).default([]),
   faq_notes: z.string().nullable().optional(),
+  extra_metadata: z
+    .object({
+      hp_mode: z.enum(["standard", "position"]).optional(),
+      companion_ids: z.array(z.string()).optional(),
+      companion_fallback_names: z.array(z.string()).optional(),
+    })
+    .passthrough()
+    .optional(),
   summary: z.string().trim().nullable().optional(),
 });
 
@@ -148,6 +156,7 @@ export async function POST(request: Request) {
       skills: data.skills,
       images: data.images,
       faq_notes: data.faq_notes || null,
+      extra_metadata: data.extra_metadata ?? {},
       created_by: user.id,
       updated_by: user.id,
     };

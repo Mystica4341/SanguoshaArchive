@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   AlertCircle,
   ArrowLeft,
+  Check,
   ImagePlus,
+  Link2,
   Loader2,
   Plus,
   Save,
   ScanText,
+  Search,
   Star,
   Trash2,
   X,
@@ -21,9 +24,15 @@ import type {
   CardSkill,
   CardWithRelations,
   Faction,
+  HpMode,
   Pack,
 } from "@/types/database";
-import { getEffectiveGameMode, SKILL_TAG_OPTIONS } from "@/lib/utils";
+import {
+  getEffectiveGameMode,
+  getPrimaryImage,
+  normalizeName,
+  SKILL_TAG_OPTIONS,
+} from "@/lib/utils";
 import { OCR_TRANSFER_STORAGE_KEY, OcrStudio } from "./OcrStudio";
 import type { ParsedOcrResult } from "@/lib/ocr-parser";
 
@@ -32,6 +41,7 @@ interface CardFormProps {
   initialCard?: CardWithRelations;
   factions: Faction[];
   initialPacks: Pack[];
+  availableCards?: CardWithRelations[];
   defaultIsDiy?: boolean;
   defaultGameMode?: "guozhan" | "standard";
   isLoggedIn: boolean;
@@ -42,6 +52,7 @@ export function CardForm({
   initialCard,
   factions,
   initialPacks,
+  availableCards = [],
   defaultIsDiy = false,
   defaultGameMode = "guozhan",
   isLoggedIn,
@@ -80,9 +91,16 @@ export function CardForm({
   );
   const [cardCode, setCardCode] = useState(initialCard?.card_code ?? "");
   const [packNumber, setPackNumber] = useState(initialCard?.pack_number ?? "");
+  const [hpMode, setHpMode] = useState<HpMode>(
+    initialCard?.extra_metadata?.hp_mode === "position"
+      ? "position"
+      : "standard"
+  );
   const [hp, setHp] = useState(
     initialCard?.hp !== null && initialCard?.hp !== undefined
       ? String(initialCard.hp)
+      : defaultGameMode === "guozhan"
+      ? "2"
       : "4"
   );
   const [hpMax, setHpMax] = useState(
@@ -93,7 +111,34 @@ export function CardForm({
   const [gender, setGender] = useState<CardGender>(
     initialCard?.gender ?? "male"
   );
-  const [companion, setCompanion] = useState(initialCard?.companion ?? "");
+
+  // Multi-select Companion Picker state
+  const [companionIds, setCompanionIds] = useState<string[]>(
+    initialCard?.extra_metadata?.companion_ids ?? []
+  );
+  const [companionFallbackNames, setCompanionFallbackNames] = useState<string[]>(
+    () => {
+      if (initialCard?.extra_metadata?.companion_fallback_names?.length) {
+        return initialCard.extra_metadata.companion_fallback_names;
+      }
+      // Preserve legacy plain-text companion names if no companion_ids were set yet
+      if (
+        initialCard?.companion &&
+        (!initialCard.extra_metadata?.companion_ids ||
+          initialCard.extra_metadata.companion_ids.length === 0)
+      ) {
+        return initialCard.companion
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+      }
+      return [];
+    }
+  );
+  const [companionSearch, setCompanionSearch] = useState("");
+  const [companionDropdownOpen, setCompanionDropdownOpen] = useState(false);
+  const [fallbackInput, setFallbackInput] = useState("");
+  const companionPickerRef = useRef<HTMLDivElement>(null);
   const [faqNotes, setFaqNotes] = useState(initialCard?.faq_notes ?? "");
   const [skills, setSkills] = useState<CardSkill[]>(
     initialCard?.skills?.length
@@ -364,6 +409,87 @@ export function CardForm({
     setSkills((prev) => prev.filter((_, i) => i !== idx));
   };
 
+  // Close companion dropdown on outside click
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (
+        companionPickerRef.current &&
+        !companionPickerRef.current.contains(e.target as Node)
+      ) {
+        setCompanionDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, []);
+
+  // Candidate cards for Companion picker (prioritize same faction & Guozhan)
+  const companionCandidates = useMemo(() => {
+    const q = normalizeName(companionSearch);
+    const list = availableCards.filter((c) => {
+      if (initialCard && c.id === initialCard.id) return false;
+      if (!q) return true;
+      const hay = normalizeName(
+        `${c.name} ${c.title ?? ""} ${c.pack?.name ?? ""} ${c.faction?.name ?? ""} ${c.card_code ?? ""}`
+      );
+      return (
+        hay.includes(q) ||
+        (c.name_zh ?? "").toLowerCase().includes(companionSearch.trim().toLowerCase())
+      );
+    });
+
+    list.sort((a, b) => {
+      const aSameFac =
+        a.faction_id === factionId || a.secondary_faction_id === factionId ? 0 : 1;
+      const bSameFac =
+        b.faction_id === factionId || b.secondary_faction_id === factionId ? 0 : 1;
+      if (aSameFac !== bSameFac) return aSameFac - bSameFac;
+
+      const aGz = getEffectiveGameMode(a.pack?.game_mode) === "guozhan" ? 0 : 1;
+      const bGz = getEffectiveGameMode(b.pack?.game_mode) === "guozhan" ? 0 : 1;
+      if (aGz !== bGz) return aGz - bGz;
+
+      return a.name.localeCompare(b.name, "vi");
+    });
+    return list;
+  }, [availableCards, initialCard, companionSearch, factionId]);
+
+  const selectedCompanionCards = useMemo(() => {
+    const map = new Map(availableCards.map((c) => [c.id, c]));
+    return companionIds
+      .map((id) => map.get(id))
+      .filter((c): c is CardWithRelations => Boolean(c));
+  }, [availableCards, companionIds]);
+
+  const toggleCompanionId = (id: string) => {
+    setCompanionIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const addFallbackCompanion = () => {
+    const val = fallbackInput.trim();
+    if (!val) return;
+    if (!companionFallbackNames.includes(val)) {
+      setCompanionFallbackNames((prev) => [...prev, val]);
+    }
+    setFallbackInput("");
+  };
+
+  const applyPositionHpDelta = (target: "main" | "deputy", delta: number) => {
+    const baseMain = parseFloat(hp) || 2;
+    const baseDeputy = parseFloat(hpMax) || baseMain;
+    setHpMode("position");
+    if (target === "deputy") {
+      const next = Math.max(0.5, Math.round((baseMain + delta) * 2) / 2);
+      setHpMax(String(next));
+    } else {
+      const next = Math.max(0.5, Math.round((baseDeputy + delta) * 2) / 2);
+      setHp(String(next));
+      if (!hpMax.trim()) setHpMax(String(baseDeputy));
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -386,6 +512,12 @@ export function CardForm({
     const parsedHp = hp.trim() ? parseFloat(hp) : null;
     const parsedHpMax = hpMax.trim() ? parseFloat(hpMax) : parsedHp;
 
+    const companionDisplayList = [
+      ...selectedCompanionCards.map((c) => c.name),
+      ...companionFallbackNames,
+    ];
+    const uniqueCompanionNames = Array.from(new Set(companionDisplayList));
+
     const payload = {
       card_type: "general",
       is_diy: isDiy,
@@ -401,10 +533,19 @@ export function CardForm({
       hp: parsedHp && !Number.isNaN(parsedHp) ? parsedHp : null,
       hp_max: parsedHpMax && !Number.isNaN(parsedHpMax) ? parsedHpMax : null,
       gender,
-      companion: companion.trim() || null,
+      companion:
+        uniqueCompanionNames.length > 0
+          ? uniqueCompanionNames.join(", ")
+          : null,
       skills: validSkills,
       images,
       faq_notes: faqNotes.trim() || null,
+      extra_metadata: {
+        ...(initialCard?.extra_metadata ?? {}),
+        hp_mode: hpMode,
+        companion_ids: companionIds,
+        companion_fallback_names: companionFallbackNames,
+      },
       summary: summary.trim() || null,
     };
 
@@ -798,61 +939,323 @@ export function CardForm({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Máu (hỗ trợ 1.5, 2.5...)
-              </label>
-              <input
-                type="number"
-                step="0.5"
-                min="0.5"
-                max="20"
-                value={hp}
-                onChange={(e) => setHp(e.target.value)}
-                className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm"
-              />
+          {/* HP (2 Modes: Standard/Max OR Position Main/Deputy) + Gender */}
+          <div className="rounded-xl border gold-border bg-[var(--bg-canvas)]/70 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--accent-gold)]">
+                Thể lực (Máu) — Chọn kiểu máu
+              </span>
+              <div className="inline-flex rounded-lg border gold-border bg-[var(--bg-surface)] p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setHpMode("standard")}
+                  className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer transition-colors ${
+                    hpMode === "standard"
+                      ? "bg-[var(--accent-gold)] text-neutral-950"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  Máu chuẩn / Giới hạn
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHpMode("position");
+                    if (!hpMax.trim() && hp.trim()) setHpMax(hp);
+                  }}
+                  className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer transition-colors ${
+                    hpMode === "position"
+                      ? "bg-[var(--accent-gold)] text-neutral-950"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  Theo vị trí (Chủ / Phó)
+                </button>
+              </div>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Giới hạn máu (nếu khác)
-              </label>
-              <input
-                type="number"
-                step="0.5"
-                min="0.5"
-                max="20"
-                value={hpMax}
-                onChange={(e) => setHpMax(e.target.value)}
-                placeholder="Bỏ trống = bằng máu"
-                className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm"
-              />
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                  {hpMode === "position"
+                    ? "Máu Chủ tướng (hỗ trợ 1.5, 2.5...)"
+                    : "Máu (hỗ trợ 1.5, 2.5...)"}
+                </label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0.5"
+                  max="20"
+                  value={hp}
+                  onChange={(e) => setHp(e.target.value)}
+                  className="w-full rounded-lg border gold-border bg-[var(--bg-surface)] px-3 py-2 text-sm focus:border-[var(--accent-gold)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                  {hpMode === "position"
+                    ? "Máu Phó tướng (tăng/giảm theo vị trí)"
+                    : "Giới hạn máu (nếu khác)"}
+                </label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0.5"
+                  max="20"
+                  value={hpMax}
+                  onChange={(e) => setHpMax(e.target.value)}
+                  placeholder={
+                    hpMode === "position"
+                      ? "vd: 1.5 hoặc 2.5"
+                      : "Bỏ trống = bằng máu"
+                  }
+                  className="w-full rounded-lg border gold-border bg-[var(--bg-surface)] px-3 py-2 text-sm focus:border-[var(--accent-gold)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                  Giới tính
+                </label>
+                <select
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value as CardGender)}
+                  className="w-full rounded-lg border gold-border bg-[var(--bg-surface)] px-3 py-2 text-sm focus:border-[var(--accent-gold)] focus:outline-none"
+                >
+                  <option value="male">Nam</option>
+                  <option value="female">Nữ</option>
+                  <option value="unknown">Không rõ</option>
+                </select>
+              </div>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Giới tính
-              </label>
-              <select
-                value={gender}
-                onChange={(e) => setGender(e.target.value as CardGender)}
-                className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm"
-              >
-                <option value="male">Nam</option>
-                <option value="female">Nữ</option>
-                <option value="unknown">Không rõ</option>
-              </select>
+
+            {hpMode === "position" && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
+                <span className="text-[var(--text-secondary)] mr-1">
+                  Chỉnh nhanh chênh lệch vị trí:
+                </span>
+                {[
+                  { label: "Phó -0.5", target: "deputy" as const, delta: -0.5 },
+                  { label: "Phó +0.5", target: "deputy" as const, delta: 0.5 },
+                  { label: "Chủ -0.5", target: "main" as const, delta: -0.5 },
+                  { label: "Chủ +0.5", target: "main" as const, delta: 0.5 },
+                ].map((btn) => (
+                  <button
+                    key={btn.label}
+                    type="button"
+                    onClick={() => applyPositionHpDelta(btn.target, btn.delta)}
+                    className="rounded-full border gold-border bg-[var(--bg-surface)] px-2.5 py-0.5 font-medium hover:border-[var(--accent-gold)] hover:text-[var(--accent-gold)] cursor-pointer"
+                  >
+                    {btn.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Multi-select Companion Picker (Châu Liên — 2-way link) */}
+          <div
+            ref={companionPickerRef}
+            className="rounded-xl border gold-border bg-[var(--bg-canvas)]/70 p-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Link2 className="h-3.5 w-3.5 text-[var(--accent-gold)]" />
+                <span className="text-xs font-semibold text-[var(--accent-gold)]">
+                  Châu Liên (Chọn nhiều tướng từ kho — tự động liên kết 2 chiều)
+                </span>
+              </div>
+              <span className="text-[11px] text-[var(--text-secondary)]">
+                Đã chọn: {selectedCompanionCards.length + companionFallbackNames.length}
+              </span>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Châu Liên (Quốc Chiến)
-              </label>
+
+            {/* Selected Companions Chips */}
+            {(selectedCompanionCards.length > 0 ||
+              companionFallbackNames.length > 0) && (
+              <div className="flex flex-wrap gap-2">
+                {selectedCompanionCards.map((c) => {
+                  const thumb = getPrimaryImage(c.images);
+                  return (
+                    <span
+                      key={c.id}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-gold)]/40 bg-[var(--accent-gold-soft)] pl-1.5 pr-2 py-1 text-xs font-semibold"
+                    >
+                      {thumb ? (
+                        <img
+                          src={thumb.url}
+                          alt={c.name}
+                          className="h-5 w-4 rounded object-cover"
+                        />
+                      ) : (
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: c.faction?.color_hex }}
+                        />
+                      )}
+                      <span>{c.name}</span>
+                      <span className="text-[10px] font-normal text-[var(--text-secondary)]">
+                        ({c.pack?.name})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => toggleCompanionId(c.id)}
+                        className="ml-0.5 text-[var(--text-secondary)] hover:text-red-400 cursor-pointer"
+                        title="Bỏ chọn"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </span>
+                  );
+                })}
+
+                {companionFallbackNames.map((fname) => (
+                  <span
+                    key={fname}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-dashed gold-border bg-[var(--bg-surface)] px-2.5 py-1 text-xs"
+                    title="Tên dự phòng (chưa liên kết lá bài cụ thể)"
+                  >
+                    <span>{fname}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCompanionFallbackNames((prev) =>
+                          prev.filter((n) => n !== fname)
+                        )
+                      }
+                      className="text-[var(--text-secondary)] hover:text-red-400 cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* Searchable Dropdown Picker */}
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--text-secondary)]" />
               <input
                 type="text"
-                value={companion}
-                onChange={(e) => setCompanion(e.target.value)}
-                placeholder="vd: Chu Du, Đại Kiều"
-                className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm"
+                value={companionSearch}
+                onFocus={() => setCompanionDropdownOpen(true)}
+                onChange={(e) => {
+                  setCompanionSearch(e.target.value);
+                  setCompanionDropdownOpen(true);
+                }}
+                placeholder="Tìm và chọn tướng đã có trong kho (ưu tiên cùng Thế lực & Quốc Chiến)..."
+                className="w-full rounded-lg border gold-border bg-[var(--bg-surface)] py-2 pl-9 pr-3 text-xs focus:border-[var(--accent-gold)] focus:outline-none"
               />
+
+              {companionDropdownOpen && (
+                <div className="absolute left-0 right-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-xl border gold-border bg-[var(--bg-surface)] shadow-2xl divide-y divide-[var(--border-subtle)]">
+                  {companionCandidates.length === 0 ? (
+                    <div className="p-3 text-center text-xs text-[var(--text-secondary)]">
+                      Không tìm thấy tướng khớp &ldquo;{companionSearch}&rdquo;. Bạn có thể thêm tên dự phòng ở ô bên dưới.
+                    </div>
+                  ) : (
+                    companionCandidates.slice(0, 40).map((c) => {
+                      const picked = companionIds.includes(c.id);
+                      const thumb = getPrimaryImage(c.images);
+                      const sameFac =
+                        c.faction_id === factionId ||
+                        c.secondary_faction_id === factionId;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => toggleCompanionId(c.id)}
+                          className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
+                            picked
+                              ? "bg-[var(--accent-gold-soft)]"
+                              : "hover:bg-[var(--bg-elevated)]"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="h-8 w-6 shrink-0 overflow-hidden rounded border gold-border bg-[var(--bg-canvas)] flex items-center justify-center">
+                              {thumb ? (
+                                <img
+                                  src={thumb.url}
+                                  alt={c.name}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <span
+                                  className="font-serif-title text-[11px] font-bold"
+                                  style={{ color: c.faction?.color_hex }}
+                                >
+                                  {c.faction?.name_zh || c.name[0]}
+                                </span>
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-semibold truncate">
+                                  {c.name}
+                                </span>
+                                {c.title && (
+                                  <span className="text-[11px] text-[var(--text-secondary)] truncate">
+                                    • {c.title}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1.5 text-[10px] text-[var(--text-secondary)]">
+                                <span
+                                  className="inline-block h-2 w-2 rounded-full"
+                                  style={{ backgroundColor: c.faction?.color_hex }}
+                                />
+                                <span>{c.faction?.name}</span>
+                                <span>• {c.pack?.name}</span>
+                                {sameFac && (
+                                  <span className="rounded bg-emerald-500/15 px-1 text-emerald-400">
+                                    Cùng thế lực
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <span
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${
+                              picked
+                                ? "border-[var(--accent-gold)] bg-[var(--accent-gold)] text-neutral-950"
+                                : "gold-border"
+                            }`}
+                          >
+                            {picked && <Check className="h-3.5 w-3.5" />}
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Optional Fallback Text Input if partner general isn't in DB yet */}
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={fallbackInput}
+                onChange={(e) => setFallbackInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addFallbackCompanion();
+                  }
+                }}
+                placeholder="Tướng Châu Liên chưa có trong kho? Gõ tên dự phòng rồi bấm Thêm..."
+                className="flex-1 rounded-lg border gold-border bg-[var(--bg-surface)] px-3 py-1.5 text-xs focus:border-[var(--accent-gold)] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={addFallbackCompanion}
+                disabled={!fallbackInput.trim()}
+                className="rounded-lg border gold-border px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-elevated)] disabled:opacity-40 cursor-pointer"
+              >
+                + Tên dự phòng
+              </button>
             </div>
           </div>
         </section>

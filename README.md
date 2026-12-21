@@ -37,3 +37,23 @@ A web archive, community wiki, and client-side OCR workspace for indexing, brows
 ## Getting Started
 
 See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
+
+## Changelog
+
+### v0.4.0
+- **Dual HP Modes (Position-Based HP):** Added a 2-mode HP selector in the card editor supporting both **Standard / Max HP** (`4`, `3/4`) and **Guozhan Position HP (Main / Deputy)** (`Chủ 2 / Phó 1.5` on detail & compare views, `2 | 1.5` on grid/table cards) with quick `±0.5` offset buttons.
+- **Multi-Select Companion Picker (2-Way Auto-Link):** Replaced the plain-text Companion field with a searchable multi-select card picker (prioritizing same-faction & Guozhan generals) plus fallback names for unindexed generals. Linked companions automatically appear bidirectionally on both generals' detail pages as clickable chips.
+- **Drag-and-Drop Cloudinary Upload:** Upgraded the card image uploader to a drag-and-drop / multi-file / clipboard-paste (`Ctrl+V`) dropzone with quick preset labels.
+
+### v0.3.0
+- **Mode-First Navigation (`Guozhan` / `Standard` / `DIY`):** Set **Guozhan** (`/`) as default home alongside **Standard / Dynasty** (`/vuong-trieu`) and **DIY** (`/diy`), with Official/DIY sub-filters and prominent `DIY` tags directly on DIY card images.
+- **User Pack Creation & Editing:** Added inline `+ Add Pack` and pack-owner editing directly on archive pages (Admin retains deletion control).
+- **Navbar Refresh & User Profiles (`/profile`):** Added soft-refresh button on the navbar, real OAuth/custom avatars with initials fallback across navbar & comments, and a profile page with Cloudinary avatar uploads.
+
+### v0.2.0
+- **Chinese OCR Enhancements & CN → VN Translation:** Upgraded Browser OCR Studio with prominent language pills, CJK spacing cleanup, `PSM.SINGLE_BLOCK` crop mode, 1-click *Sanguosha Skill Box* Canvas preset, and free Chinese-to-Vietnamese translation.
+- **Supabase Table Grants:** Added explicit `GRANT` statements in `001_initial_schema.sql` for compatibility with newer Supabase PostgreSQL projects.
+
+### v0.1.0
+- Initial release of **Sanguosha Archive**: Next.js + Supabase + Cloudinary + Unlimited Browser OCR (`tesseract.js`), 5 default factions, structured skills, general variant linking & side-by-side comparison, open-wiki auto-diff changelogs with Admin rollback, in-app notifications + Discord webhook, comments, and JSON Import/Export.
+

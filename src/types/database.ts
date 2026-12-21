@@ -39,6 +39,14 @@ export interface Pack {
 
 export type CardType = "general" | "basic" | "scroll" | "equipment" | "command";
 export type CardGender = "male" | "female" | "unknown";
+export type HpMode = "standard" | "position";
+
+export interface CardExtraMetadata {
+  hp_mode?: HpMode;
+  companion_ids?: string[];
+  companion_fallback_names?: string[];
+  [key: string]: unknown;
+}
 
 export interface CardSkill {
   id: string;
@@ -79,7 +87,7 @@ export interface Card {
   skills: CardSkill[];
   images: CardImage[];
   faq_notes: string | null;
-  extra_metadata?: Record<string, unknown>;
+  extra_metadata?: CardExtraMetadata;
   created_by?: string | null;
   updated_by?: string | null;
   created_at: string;

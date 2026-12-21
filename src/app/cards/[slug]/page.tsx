@@ -11,7 +11,7 @@ export default async function CardDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [{ card, variants, changelogs, comments }, { profile }] =
+  const [{ card, variants, companionCards, changelogs, comments }, { profile }] =
     await Promise.all([
       getCardDetailBySlug(slug),
       getCurrentUserWithProfile(),
@@ -25,6 +25,7 @@ export default async function CardDetailPage({
     <CardDetailClient
       card={card}
       variants={variants}
+      companionCards={companionCards}
       changelogs={changelogs}
       initialComments={comments}
       profile={profile}

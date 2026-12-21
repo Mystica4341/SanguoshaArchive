@@ -104,6 +104,7 @@ export async function POST(
       skills: snapshot.skills ?? [],
       images: snapshot.images ?? [],
       faq_notes: snapshot.faq_notes ?? null,
+      extra_metadata: snapshot.extra_metadata ?? currentCard.extra_metadata ?? {},
       updated_by: user.id,
       updated_at: new Date().toISOString(),
     };

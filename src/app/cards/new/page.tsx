@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { CardForm } from "@/components/CardForm";
-import { getFactions, getPacks } from "@/lib/data-service";
+import { getCards, getFactions, getPacks } from "@/lib/data-service";
 import { getCurrentUserWithProfile } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -15,9 +15,10 @@ export default async function NewCardPage({
   searchParams: Promise<{ diy?: string; mode?: string }>;
 }) {
   const sp = await searchParams;
-  const [factions, packs, { user }] = await Promise.all([
+  const [factions, packs, availableCards, { user }] = await Promise.all([
     getFactions(),
     getPacks(),
+    getCards(),
     getCurrentUserWithProfile(),
   ]);
 
@@ -30,6 +31,7 @@ export default async function NewCardPage({
         mode="create"
         factions={factions}
         initialPacks={packs}
+        availableCards={availableCards}
         defaultIsDiy={sp.diy === "1"}
         defaultGameMode={defaultGameMode}
         isLoggedIn={Boolean(user)}

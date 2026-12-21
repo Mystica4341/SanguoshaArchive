@@ -193,25 +193,45 @@ export async function getCards(
 export async function getCardDetailBySlug(slug: string): Promise<{
   card: CardWithRelations | null;
   variants: CardWithRelations[];
+  companionCards: CardWithRelations[];
   changelogs: CardChangelog[];
   comments: CardComment[];
 }> {
   if (!isSupabaseConfigured()) {
     const card = DEMO_CARDS.find((c) => c.slug === slug) ?? null;
     if (!card) {
-      return { card: null, variants: [], changelogs: [], comments: [] };
+      return {
+        card: null,
+        variants: [],
+        companionCards: [],
+        changelogs: [],
+        comments: [],
+      };
     }
     const variants = DEMO_CARDS.filter(
       (c) => c.name_normalized === card.name_normalized && c.id !== card.id
     );
+    const directIds = new Set(card.extra_metadata?.companion_ids ?? []);
+    const companionCards = DEMO_CARDS.filter(
+      (c) =>
+        c.id !== card.id &&
+        (directIds.has(c.id) ||
+          (c.extra_metadata?.companion_ids ?? []).includes(card.id))
+    );
     const changelogs = DEMO_CHANGELOGS.filter((l) => l.card_id === card.id);
     const comments = DEMO_COMMENTS.filter((c) => c.card_id === card.id);
-    return { card, variants, changelogs, comments };
+    return { card, variants, companionCards, changelogs, comments };
   }
 
   const supabase = await createServerSupabaseClient();
   if (!supabase) {
-    return { card: null, variants: [], changelogs: [], comments: [] };
+    return {
+      card: null,
+      variants: [],
+      companionCards: [],
+      changelogs: [],
+      comments: [],
+    };
   }
 
   const { data: cardData, error } = await supabase
@@ -230,45 +250,78 @@ export async function getCardDetailBySlug(slug: string): Promise<{
     .maybeSingle();
 
   if (error || !cardData) {
-    return { card: null, variants: [], changelogs: [], comments: [] };
+    return {
+      card: null,
+      variants: [],
+      companionCards: [],
+      changelogs: [],
+      comments: [],
+    };
   }
 
   const card = cardData as unknown as CardWithRelations;
+  const directCompanionIds = (card.extra_metadata?.companion_ids ?? []).filter(
+    (cid) => typeof cid === "string" && cid !== card.id
+  );
 
-  const [variantsRes, logsRes, commentsRes] = await Promise.all([
-    supabase
-      .from("cards")
-      .select(
+  const companionSelect = `
+    *,
+    faction:factions!cards_faction_id_fkey(*),
+    secondary_faction:factions!cards_secondary_faction_id_fkey(*),
+    pack:packs!cards_pack_id_fkey(*)
+  `;
+
+  const [variantsRes, directCompRes, reverseCompRes, logsRes, commentsRes] =
+    await Promise.all([
+      supabase
+        .from("cards")
+        .select(companionSelect)
+        .eq("name_normalized", card.name_normalized)
+        .neq("id", card.id),
+      directCompanionIds.length > 0
+        ? supabase
+            .from("cards")
+            .select(companionSelect)
+            .in("id", directCompanionIds)
+        : Promise.resolve({ data: [] }),
+      supabase
+        .from("cards")
+        .select(companionSelect)
+        .contains("extra_metadata", { companion_ids: [card.id] })
+        .neq("id", card.id),
+      supabase
+        .from("card_changelogs")
+        .select("*")
+        .eq("card_id", card.id)
+        .order("created_at", { ascending: false })
+        .limit(50),
+      supabase
+        .from("card_comments")
+        .select(
+          `
+          *,
+          author:profiles!card_comments_user_id_fkey(id, display_name, avatar_url, role)
         `
-        *,
-        faction:factions!cards_faction_id_fkey(*),
-        secondary_faction:factions!cards_secondary_faction_id_fkey(*),
-        pack:packs!cards_pack_id_fkey(*)
-      `
-      )
-      .eq("name_normalized", card.name_normalized)
-      .neq("id", card.id),
-    supabase
-      .from("card_changelogs")
-      .select("*")
-      .eq("card_id", card.id)
-      .order("created_at", { ascending: false })
-      .limit(50),
-    supabase
-      .from("card_comments")
-      .select(
-        `
-        *,
-        author:profiles!card_comments_user_id_fkey(id, display_name, avatar_url, role)
-      `
-      )
-      .eq("card_id", card.id)
-      .order("created_at", { ascending: false }),
-  ]);
+        )
+        .eq("card_id", card.id)
+        .order("created_at", { ascending: false }),
+    ]);
+
+  // Deduplicate direct + bidirectional reverse companions
+  const companionMap = new Map<string, CardWithRelations>();
+  for (const c of [
+    ...((directCompRes.data as unknown as CardWithRelations[]) ?? []),
+    ...((reverseCompRes.data as unknown as CardWithRelations[]) ?? []),
+  ]) {
+    if (c && c.id !== card.id) {
+      companionMap.set(c.id, c);
+    }
+  }
 
   return {
     card,
     variants: (variantsRes.data as unknown as CardWithRelations[]) ?? [],
+    companionCards: Array.from(companionMap.values()),
     changelogs: (logsRes.data as CardChangelog[]) ?? [],
     comments: (commentsRes.data as unknown as CardComment[]) ?? [],
   };

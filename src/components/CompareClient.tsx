@@ -87,7 +87,12 @@ export function CompareClient({
     }
 
     const img = getPrimaryImage(card.images);
-    const hpDiff = other && other.hp !== card.hp;
+    const hpDiff =
+      other &&
+      (other.hp !== card.hp ||
+        other.hp_max !== card.hp_max ||
+        (other.extra_metadata?.hp_mode ?? "standard") !==
+          (card.extra_metadata?.hp_mode ?? "standard"));
     const factionDiff = other && other.faction_id !== card.faction_id;
 
     return (
@@ -182,8 +187,12 @@ export function CompareClient({
                 Thể lực (Máu)
               </span>
               <span className="inline-flex items-center gap-1 text-sm font-bold text-rose-400">
-                <Heart className="h-3.5 w-3.5 fill-rose-500 text-rose-500" />
-                {formatHp(card.hp, card.hp_max)}
+                <Heart className="h-3.5 w-3.5 fill-rose-500 text-rose-500 shrink-0" />
+                {formatHp(
+                  card.hp,
+                  card.hp_max,
+                  card.extra_metadata?.hp_mode ?? "standard"
+                )}
               </span>
             </div>
 

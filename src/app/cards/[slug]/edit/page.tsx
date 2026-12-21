@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { CardForm } from "@/components/CardForm";
 import {
   getCardDetailBySlug,
+  getCards,
   getFactions,
   getPacks,
 } from "@/lib/data-service";
@@ -16,12 +17,14 @@ export default async function EditCardPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [{ card }, factions, packs, { user }] = await Promise.all([
-    getCardDetailBySlug(slug),
-    getFactions(),
-    getPacks(),
-    getCurrentUserWithProfile(),
-  ]);
+  const [{ card }, factions, packs, availableCards, { user }] =
+    await Promise.all([
+      getCardDetailBySlug(slug),
+      getFactions(),
+      getPacks(),
+      getCards(),
+      getCurrentUserWithProfile(),
+    ]);
 
   if (!card) {
     notFound();
@@ -34,6 +37,7 @@ export default async function EditCardPage({
         initialCard={card}
         factions={factions}
         initialPacks={packs}
+        availableCards={availableCards}
         isLoggedIn={Boolean(user)}
       />
     </Suspense>

@@ -1,6 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import type { CardImage } from "@/types/database";
+import type { CardImage, HpMode } from "@/types/database";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -47,9 +47,25 @@ export function naturalCompare(a?: string | null, b?: string | null): number {
   });
 }
 
-export function formatHp(hp?: number | null, hpMax?: number | null): string {
+export function formatHp(
+  hp?: number | null,
+  hpMax?: number | null,
+  hpMode: HpMode = "standard",
+  compact = false
+): string {
   if (hp === null || hp === undefined) return "—";
   const fmt = (n: number) => (Number.isInteger(n) ? `${n}` : `${n}`);
+
+  if (hpMode === "position") {
+    const deputy = hpMax !== null && hpMax !== undefined ? hpMax : hp;
+    if (deputy !== hp) {
+      return compact
+        ? `${fmt(hp)} | ${fmt(deputy)}`
+        : `Chủ ${fmt(hp)} / Phó ${fmt(deputy)}`;
+    }
+    return compact ? fmt(hp) : `Chủ / Phó ${fmt(hp)}`;
+  }
+
   if (hpMax !== null && hpMax !== undefined && hpMax !== hp) {
     return `${fmt(hp)}/${fmt(hpMax)}`;
   }

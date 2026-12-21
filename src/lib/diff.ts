@@ -129,8 +129,8 @@ export function computeCardDiff(
   compareScalar(
     "hp",
     "Thể lực (Máu)",
-    formatHp(before.hp, before.hp_max),
-    formatHp(after.hp, after.hp_max)
+    formatHp(before.hp, before.hp_max, before.extra_metadata?.hp_mode ?? "standard"),
+    formatHp(after.hp, after.hp_max, after.extra_metadata?.hp_mode ?? "standard")
   );
   compareScalar(
     "gender",
@@ -195,5 +195,6 @@ export function extractCardSnapshot(card: Partial<Card>): Partial<Card> {
     skills: card.skills ?? [],
     images: card.images ?? [],
     faq_notes: card.faq_notes ?? null,
+    extra_metadata: card.extra_metadata ?? {},
   };
 }

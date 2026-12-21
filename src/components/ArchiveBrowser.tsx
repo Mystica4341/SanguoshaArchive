@@ -800,7 +800,12 @@ export function ArchiveBrowser({
                   {card.hp !== null && (
                     <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-0.5 text-xs font-bold text-rose-400 backdrop-blur-sm">
                       <Heart className="h-3 w-3 fill-rose-500 text-rose-500" />
-                      {formatHp(card.hp, card.hp_max)}
+                      {formatHp(
+                        card.hp,
+                        card.hp_max,
+                        card.extra_metadata?.hp_mode ?? "standard",
+                        true
+                      )}
                     </span>
                   )}
                 </div>
@@ -927,7 +932,12 @@ export function ArchiveBrowser({
                     )}
                   </td>
                   <td className="px-4 py-3 text-center font-semibold text-rose-400 whitespace-nowrap">
-                    {formatHp(card.hp, card.hp_max)}
+                    {formatHp(
+                      card.hp,
+                      card.hp_max,
+                      card.extra_metadata?.hp_mode ?? "standard",
+                      true
+                    )}
                   </td>
                   <td className="px-4 py-3 max-w-md">
                     <div className="flex flex-wrap gap-1">
