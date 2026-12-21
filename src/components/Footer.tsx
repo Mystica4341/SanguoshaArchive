@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import {
   Crown,
   ExternalLink,
@@ -14,7 +14,7 @@ const GITHUB_URL = "https://github.com/Mystica4341/SanguoshaArchive";
 
 const EXPLORE_LINKS = [
   { href: "/", label: "Quốc Chiến", icon: Swords },
-  { href: "/vuong-trieu", label: "Vương Triều", icon: Crown },
+  { href: "/standard", label: "Vương Triều", icon: Crown },
   { href: "/diy", label: "Kho bài DIY", icon: Sparkles },
   { href: "/compare", label: "So sánh Biến thể", icon: GitCompare },
   { href: "/ocr", label: "Công cụ Quét OCR", icon: ScanText },

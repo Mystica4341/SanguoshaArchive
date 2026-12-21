@@ -159,6 +159,68 @@ export const SKILL_TAG_DEFAULT_COLORS: Record<string, string | null> = {
   DIY: "#d97706",
 };
 
+/**
+ * Default Vietnamese Sanguosha rule explanations shown in Tag/Frequency hover tooltips
+ * (overridden live whenever Admin edits descriptions in /admin).
+ */
+export const SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS: Record<string, string> = {
+  "Chủ Động":
+    "Kỹ năng người chơi có thể chủ động lựa chọn phát động khi thỏa điều kiện.",
+  "Bị Động":
+    "Kỹ năng kích hoạt theo sự kiện xảy ra trong ván đấu mà không cần chủ động bấm trong giai đoạn ra bài.",
+  "Tỏa Định Kỹ":
+    "Kỹ năng bắt buộc phát động mỗi khi thỏa mãn điều kiện, người chơi không thể từ chối và hiệu quả luôn có hiệu lực.",
+  "Hạn Định Kỹ":
+    "Kỹ năng đặc biệt chỉ được phát động tối đa 1 lần trong suốt cả ván đấu.",
+  "Giác Tỉnh Kỹ":
+    "Tỏa Định Kỹ đặc biệt chỉ kích hoạt 1 lần duy nhất trong ván đấu khi thỏa điều kiện, thường giúp nhận thêm kỹ năng mới hoặc đổi giới hạn sinh lực.",
+  "Ẩn Nặc Kỹ":
+    "Kỹ năng liên quan đến trạng thái ẩn bài tướng hoặc hiệu ứng kích hoạt khi lần đầu lộ diện bài tướng.",
+  "Chủ Công Kỹ":
+    "Kỹ năng chỉ có hiệu lực khi người chơi đóng vai trò Chủ Công (chế độ Vương Triều / Thân Phận).",
+  "Quân Chủ Kỹ":
+    "Kỹ năng đặc thù của Quân Chủ (Quốc Chiến), thay thế tướng thường cùng thế lực và hỗ trợ toàn bộ đồng đội cùng thế lực.",
+  "Chuyển Hoán Kỹ":
+    "Kỹ năng có 2 trạng thái Âm / Dương; mỗi khi phát động xong sẽ tự động chuyển sang trạng thái còn lại.",
+  "Sứ Mệnh Kỹ":
+    "Kỹ năng đặt ra mục tiêu hoàn thành (Thành Công) hoặc thất bại (Thất Bại) trong ván đấu để nhận thưởng hoặc chịu hiệu ứng tương ứng.",
+  "Trận Pháp Kỹ":
+    "Kỹ năng Quốc Chiến chỉ có hiệu lực khi số người chơi còn sống từ 4 trở lên, tương tác theo Đội Hình hoặc Vây Công.",
+  "Vận Luật Kỹ":
+    "Kỹ năng chuyển đổi qua lại giữa hai nhịp điệu Bình / Trắc theo quy luật riêng để tạo hiệu ứng khác nhau.",
+  "Súc Lực Kỹ":
+    "Kỹ năng tích lũy điểm/dấu hiệu qua các hành động rồi giải phóng để kích hoạt hiệu quả mạnh hơn.",
+  "Dã Tâm Kỹ":
+    "Kỹ năng đặc thù dành cho thế lực Dã Tâm Gia trong Quốc Chiến.",
+  "Chủ Tướng Kỹ":
+    "Kỹ năng Quốc Chiến chỉ có hiệu lực khi lá tướng này được đặt ở vị trí Chủ Tướng.",
+  "Phó Tướng Kỹ":
+    "Kỹ năng Quốc Chiến chỉ có hiệu lực khi lá tướng này được đặt ở vị trí Phó Tướng.",
+  "Hoành Trí":
+    "Hiệu ứng đặc biệt cho phép rút bài hoặc xử lý bài theo cơ chế Hoành Trí trên lá tướng.",
+  "Diễn Sinh Kỹ":
+    "Kỹ năng thêm (衍生技 — nền đen chữ vàng), được sinh ra hoặc cấp thêm thông qua hiệu ứng của kỹ năng khác.",
+  "Quốc Chiến":
+    "Kỹ năng hoặc phiên bản hiệu ứng thiết kế riêng cho thể thức Quốc Chiến (2 tướng).",
+  DIY: "Kỹ năng do cộng đồng tự sáng tạo (Custom / DIY).",
+  "Giai đoạn ra bài 1 lần":
+    "Chỉ được phát động tối đa 1 lần trong mỗi giai đoạn ra bài của lượt đó.",
+  "Mỗi lượt 1 lần":
+    "Chỉ được phát động tối đa 1 lần trong suốt 1 lượt của một người chơi.",
+  "Mỗi lượt 1 hạng mục 1 lần":
+    "Trong mỗi lượt, từng hạng mục lựa chọn của kỹ năng chỉ được chọn phát động tối đa 1 lần.",
+  "Mỗi vòng chơi 1 lần":
+    "Chỉ được phát động tối đa 1 lần trong cả 1 vòng chơi (từ lượt đầu vòng đến hết lượt cuối vòng).",
+  "Mỗi người chơi 1 lần":
+    "Mỗi người chơi chỉ có thể là đối tượng hoặc hưởng hiệu ứng tối đa 1 lần trong khung thời gian quy định.",
+  "Mỗi giai đoạn 1 lần":
+    "Chỉ được phát động tối đa 1 lần trong mỗi giai đoạn (Chuẩn bị, Phán xét, Rút bài, Ra bài, Bỏ bài, Kết thúc).",
+  "Mỗi ván đấu 1 lần":
+    "Chỉ được phát động duy nhất 1 lần trong toàn bộ ván đấu.",
+  "Mỗi lượt tối đa 2 lần":
+    "Được phép phát động tối đa 2 lần trong cùng 1 lượt.",
+};
+
 export const SKILL_FREQUENCY_OPTIONS = [
   "Giai đoạn ra bài 1 lần",
   "Mỗi lượt 1 lần",

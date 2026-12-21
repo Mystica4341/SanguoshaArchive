@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -29,7 +29,7 @@ import { ArchiveCardTable } from "./archive/ArchiveCardTable";
 import { PackEditorModal } from "./archive/PackEditorModal";
 
 interface ArchiveBrowserProps {
-  mode: "guozhan" | "vuong-trieu" | "diy";
+  mode: "guozhan" | "standard" | "diy";
   initialCards: CardWithRelations[];
   factions: Faction[];
   initialPacks: Pack[];
@@ -228,7 +228,7 @@ export function ArchiveBrowser({
       newCardHref: "/cards/new?mode=guozhan",
       newCardLabel: "Thêm tướng Quốc Chiến",
     },
-    "vuong-trieu": {
+    "standard": {
       badge: "Chế độ Vương Triều • Chính thức & DIY",
       icon: Crown,
       title: "Kho Tướng Vương Triều",
@@ -248,7 +248,7 @@ export function ArchiveBrowser({
 
   const HeroIcon = heroMeta.icon;
   const modalDefaultMode: "guozhan" | "standard" =
-    mode === "vuong-trieu"
+    mode === "standard"
       ? "standard"
       : mode === "diy" && diyModeFilter === "standard"
       ? "standard"

@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import { ScrollText } from "lucide-react";
 
 export default function NotFound() {
@@ -19,7 +19,7 @@ export default function NotFound() {
           Về Quốc Chiến
         </Link>
         <Link
-          href="/vuong-trieu"
+          href="/standard"
           className="rounded-lg border gold-border px-4 py-2 text-xs font-medium hover:bg-[var(--bg-elevated)]"
         >
           Về Vương Triều

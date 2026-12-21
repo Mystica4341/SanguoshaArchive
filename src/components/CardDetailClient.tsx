@@ -95,14 +95,14 @@ export function CardDetailClient({
   const homePath =
     getEffectiveGameMode(card.pack?.game_mode) === "guozhan"
       ? "/"
-      : "/vuong-trieu";
+      : "/standard";
 
   const lightboxOpenRef = useRef(lightboxOpen);
   lightboxOpenRef.current = lightboxOpen;
 
   // Browser Back button handler:
   // - If Zoom Lightbox is open -> close Lightbox first and keep guard active.
-  // - Otherwise -> jump straight to the card's primary mode home (/ or /vuong-trieu)
+  // - Otherwise -> jump straight to the card's primary mode home (/ or /standard)
   //   instead of getting trapped bouncing back into /edit, /propose, /new, or variants.
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -207,7 +207,7 @@ export function CardDetailClient({
       const backPath =
         getEffectiveGameMode(card.pack?.game_mode) === "guozhan"
           ? "/"
-          : "/vuong-trieu";
+          : "/standard";
       router.replace(backPath);
       router.refresh();
     } catch (err) {
@@ -224,7 +224,7 @@ export function CardDetailClient({
           href={
             getEffectiveGameMode(card.pack?.game_mode) === "guozhan"
               ? "/"
-              : "/vuong-trieu"
+              : "/standard"
           }
           className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent-gold)]"
         >

@@ -18,6 +18,7 @@ import {
   SKILL_FREQUENCY_OPTIONS,
   SKILL_TAG_DEFAULT_COLORS,
   SKILL_TAG_OPTIONS,
+  SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS,
 } from "@/lib/utils";
 import { OCR_TRANSFER_STORAGE_KEY } from "../OcrStudio";
 import type { ParsedOcrResult } from "@/lib/ocr-parser";
@@ -66,6 +67,7 @@ export function useCardForm({
       kind: "tag" as const,
       name,
       color_hex: SKILL_TAG_DEFAULT_COLORS[name] ?? null,
+      description: SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS[name] ?? null,
       sort_order: idx,
     }));
   }, [skillTaxonomy]);
@@ -78,6 +80,7 @@ export function useCardForm({
       kind: "frequency" as const,
       name,
       color_hex: "#10b981",
+      description: SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS[name] ?? null,
       sort_order: idx,
     }));
   }, [skillTaxonomy]);

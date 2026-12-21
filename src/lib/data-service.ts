@@ -17,6 +17,7 @@ import {
   SKILL_FREQUENCY_OPTIONS,
   SKILL_TAG_DEFAULT_COLORS,
   SKILL_TAG_OPTIONS,
+  SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS,
 } from "./utils";
 import { MAX_CARD_CHANGELOGS } from "./changelog-retention";
 import type {
@@ -73,6 +74,7 @@ export function getDefaultSkillTaxonomy(): SkillTaxonomyItem[] {
     kind: "tag",
     name,
     color_hex: SKILL_TAG_DEFAULT_COLORS[name] ?? null,
+    description: SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS[name] ?? null,
     sort_order: idx + 1,
   }));
   const freqs: SkillTaxonomyItem[] = SKILL_FREQUENCY_OPTIONS.map(
@@ -81,6 +83,7 @@ export function getDefaultSkillTaxonomy(): SkillTaxonomyItem[] {
       kind: "frequency",
       name,
       color_hex: "#10b981",
+      description: SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS[name] ?? null,
       sort_order: idx + 1,
     })
   );

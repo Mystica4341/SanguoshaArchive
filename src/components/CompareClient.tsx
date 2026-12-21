@@ -15,10 +15,12 @@ import {
   formatHp,
   getPrimaryImage,
   SKILL_TAG_DEFAULT_COLORS,
+  SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS,
 } from "@/lib/utils";
 import { FactionBadge } from "./FactionBadge";
 import { ImageZoomLightbox } from "./ImageZoomLightbox";
 import { ProgressiveCardImage } from "./ProgressiveCardImage";
+import { SkillTagBadge } from "./SkillTagBadge";
 
 interface CompareClientProps {
   cards: CardWithRelations[];
@@ -35,12 +37,19 @@ export function CompareClient({
   initialRightSlug,
   isAdmin = false,
 }: CompareClientProps) {
-  const tagColorMap = useMemo(
+  const tagItemMap = useMemo(
+    () =>
+      new Map(
+        skillTaxonomy.filter((t) => t.kind === "tag").map((t) => [t.name, t])
+      ),
+    [skillTaxonomy]
+  );
+  const freqItemMap = useMemo(
     () =>
       new Map(
         skillTaxonomy
-          .filter((t) => t.kind === "tag" && t.color_hex)
-          .map((t) => [t.name, t.color_hex as string])
+          .filter((t) => t.kind === "frequency")
+          .map((t) => [t.name, t])
       ),
     [skillTaxonomy]
   );
@@ -286,38 +295,44 @@ export function CompareClient({
                       >
                         【{sk.name}】
                       </span>
-                      {sk.frequency && (
-                        <span className="rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">
-                          {sk.frequency}
-                        </span>
-                      )}
+                      {sk.frequency &&
+                        (() => {
+                          const fItem = freqItemMap.get(sk.frequency);
+                          const fDesc =
+                            fItem && fItem.description !== undefined
+                              ? fItem.description
+                              : SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS[
+                                  sk.frequency
+                                ] ?? null;
+                          return (
+                            <SkillTagBadge
+                              name={sk.frequency}
+                              kind="frequency"
+                              colorHex={fItem?.color_hex ?? "#10b981"}
+                              description={fDesc}
+                              size="xs"
+                            />
+                          );
+                        })()}
                       {sk.tags?.map((t) => {
-                        const isDeriv = t === "Diễn Sinh Kỹ";
-                        const tColor = !isDeriv
-                          ? tagColorMap.get(t) ??
-                            SKILL_TAG_DEFAULT_COLORS[t] ??
-                            null
-                          : null;
+                        const tItem = tagItemMap.get(t);
+                        const tColor =
+                          tItem?.color_hex ??
+                          SKILL_TAG_DEFAULT_COLORS[t] ??
+                          null;
+                        const tDesc =
+                          tItem && tItem.description !== undefined
+                            ? tItem.description
+                            : SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS[t] ?? null;
                         return (
-                          <span
+                          <SkillTagBadge
                             key={t}
-                            style={
-                              tColor
-                                ? {
-                                    backgroundColor: `${tColor}22`,
-                                    borderColor: `${tColor}66`,
-                                    color: tColor,
-                                  }
-                                : undefined
-                            }
-                            className={
-                              isDeriv
-                                ? "rounded border border-amber-400/60 bg-neutral-950 px-1.5 py-0.5 text-[10px] font-bold text-amber-300"
-                                : "rounded border border-transparent bg-[var(--accent-gold-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-gold)]"
-                            }
-                          >
-                            {t}
-                          </span>
+                            name={t}
+                            kind="tag"
+                            colorHex={tColor}
+                            description={tDesc}
+                            size="xs"
+                          />
                         );
                       })}
                     </div>

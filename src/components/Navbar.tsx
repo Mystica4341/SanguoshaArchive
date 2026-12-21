@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -33,7 +33,7 @@ interface NavbarProps {
 
 const NAV_ITEMS = [
   { href: "/", label: "Quốc Chiến", icon: Swords, matchExact: true },
-  { href: "/vuong-trieu", label: "Vương Triều", icon: Crown, matchExact: false },
+  { href: "/standard", label: "Vương Triều", icon: Crown, matchExact: false },
   { href: "/diy", label: "DIY", icon: Sparkles, matchExact: false },
   { href: "/ocr", label: "OCR", icon: ScanText, matchExact: false },
   { href: "/compare", label: "So sánh", icon: GitCompare, matchExact: false },
@@ -63,7 +63,7 @@ export function Navbar({ profile, supabaseReady }: NavbarProps) {
 
   const newCardHref = pathname.startsWith("/diy")
     ? "/cards/new?diy=1"
-    : pathname.startsWith("/vuong-trieu")
+    : pathname.startsWith("/standard")
     ? "/cards/new?mode=standard"
     : "/cards/new?mode=guozhan";
 

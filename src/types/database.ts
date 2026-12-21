@@ -20,6 +20,7 @@ export interface SkillTaxonomyItem {
   kind: SkillTaxonomyKind;
   name: string;
   color_hex: string | null;
+  description?: string | null;
   sort_order: number;
   created_at?: string;
 }

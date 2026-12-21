@@ -26,7 +26,7 @@ import {
 } from "@/lib/utils";
 
 interface ArchiveFilterBarProps {
-  mode: "guozhan" | "vuong-trieu" | "diy";
+  mode: "guozhan" | "standard" | "diy";
   initialCards: CardWithRelations[];
   scopedCards: CardWithRelations[];
   factions: Faction[];
@@ -197,9 +197,9 @@ export function ArchiveFilterBar({
           </Link>
           <span className="text-[var(--text-secondary)]">/</span>
           <Link
-            href="/vuong-trieu"
+            href="/standard"
             className={`rounded-md px-2.5 py-1 font-medium ${
-              mode === "vuong-trieu"
+              mode === "standard"
                 ? "bg-[var(--accent-gold-soft)] text-[var(--accent-gold)]"
                 : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             }`}

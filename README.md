@@ -5,7 +5,7 @@ A web archive, community wiki, and client-side OCR workspace for indexing, brows
 ## Key Features
 
 - **Mode-First Classification (`Guozhan` / `Standard` / `DIY`):**
-  - Top-level navigation split into **Guozhan** (`/` — default home), **Standard / Dynasty** (`/vuong-trieu`), and **DIY** (`/diy`).
+  - Top-level navigation split into **Guozhan** (`/` — default home), **Standard / Dynasty** (`/standard`), and **DIY** (`/diy`).
   - Inside Guozhan and Standard, filter cleanly between **All / Official / DIY**, then by the **5 default factions** (_Wei, Shu, Wu, Qun, Jin_, including Guozhan dual-faction support), and finally by **Pack** (_Standard, Limit Break, Formation/Trận, Momentum/Thế, Authority/Quyền, Change/Biến, Stratagem/Tung Hoành, Jin, DIY packs..._).
   - **Explicit DIY Badges:** Every DIY card displays a prominent `DIY` badge directly on its card image frame for instant visual distinction.
   - **Manual Card Indexing:** Card codes and pack numbers are manually entered by contributors and naturally sorted within each pack.
@@ -40,11 +40,15 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 ## Changelog
 
+### v0.10.3
+- **Skill Tag & Frequency Rule Tooltips (`SkillTagBadge` + Admin Editor):** Added viewport-aware Material Dark/Light hover & mobile-tap tooltips explaining Sanguosha rule concepts for every Skill Tag (`Tỏa Định Kỹ`, `Hạn Định Kỹ`, `Trận Pháp Kỹ`, `Chuyển Hoán Kỹ`, `Diễn Sinh Kỹ`...) and Trigger Frequency across Card Detail, Compare, and Card Editor views — with full Admin create/edit support in `/admin` (`007_skill_taxonomy_descriptions.sql`).
+- **Card Frame & Route Polish:** Renamed `/vuong-trieu` to `/standard`, removed top accent bars/padding on cards with artwork for clean edge-to-edge presentation, and moved compact faction badges (`size="xs"`) to the top-right corner so HP orbs stay unobstructed.
+
 ### v0.10.2
 
 - **Visual Word-Level & Per-Skill Change Log Diff (`RichDiffViewer`):** Replaced raw full-block red/green boxes with token-level LCS highlighting that automatically isolates modified skills (hiding unchanged skills with a toggle to reveal), highlights only the exact removed/added words (strikethrough rose vs bold emerald), and provides a 1-click **`[Gộp | 2 cột]`** layout switcher across Change Logs, Card Proposals, and Admin Proposals.
 - **Auto-Pruned 3-Version Change Log Retention (`006_changelog_retention_limit.sql`):** Automatically keeps only the 3 most recent Change Log versions per card via both API cleanup (`pruneCardChangelogs`) and a `SECURITY DEFINER` PostgreSQL `AFTER INSERT` trigger (plus one-time cleanup of excess legacy logs).
-- **Clean Browser Back Navigation on Card Detail:** Pressing the browser Back button on any card detail page first closes the Zoom Lightbox if open, and otherwise jumps directly to the card's primary mode archive (`/` for Guozhan, `/vuong-trieu` for Standard) — plus `router.replace` after saving/canceling edits or proposals so transient `/edit`, `/propose`, and `/new` routes never trap the back stack.
+- **Clean Browser Back Navigation on Card Detail:** Pressing the browser Back button on any card detail page first closes the Zoom Lightbox if open, and otherwise jumps directly to the card's primary mode archive (`/` for Guozhan, `/standard` for Standard) — plus `router.replace` after saving/canceling edits or proposals so transient `/edit`, `/propose`, and `/new` routes never trap the back stack.
 
 ### v0.10.1
 
@@ -122,7 +126,7 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 ### v0.3.0
 
-- **Mode-First Navigation (`Guozhan` / `Standard` / `DIY`):** Set **Guozhan** (`/`) as default home alongside **Standard / Dynasty** (`/vuong-trieu`) and **DIY** (`/diy`), with Official/DIY sub-filters and prominent `DIY` tags directly on DIY card images.
+- **Mode-First Navigation (`Guozhan` / `Standard` / `DIY`):** Set **Guozhan** (`/`) as default home alongside **Standard / Dynasty** (`/standard`) and **DIY** (`/diy`), with Official/DIY sub-filters and prominent `DIY` tags directly on DIY card images.
 - **User Pack Creation & Editing:** Added inline `+ Add Pack` and pack-owner editing directly on archive pages (Admin retains deletion control).
 - **Navbar Refresh & User Profiles (`/profile`):** Added soft-refresh button on the navbar, real OAuth/custom avatars with initials fallback across navbar & comments, and a profile page with Cloudinary avatar uploads.
 

@@ -30,11 +30,13 @@ export async function POST(request: Request) {
     kind?: "tag" | "frequency";
     name?: string;
     color_hex?: string | null;
+    description?: string | null;
     sort_order?: number;
   };
 
   const name = (body.name ?? "").trim();
   const kind = body.kind === "frequency" ? "frequency" : "tag";
+  const description = (body.description ?? "").trim().slice(0, 600) || null;
   if (!name || name.length > 80) {
     return NextResponse.json(
       { error: "Tên nhãn/tần suất phải từ 1 đến 80 ký tự." },
@@ -48,6 +50,7 @@ export async function POST(request: Request) {
       kind,
       name,
       color_hex: body.color_hex?.trim() || null,
+      description,
       sort_order: typeof body.sort_order === "number" ? body.sort_order : 50,
     })
     .select("*")

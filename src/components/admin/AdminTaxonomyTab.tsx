@@ -1,8 +1,10 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import { Edit3, Plus, Trash2, X } from "lucide-react";
 import type { SkillTaxonomyItem, SkillTaxonomyKind } from "@/types/database";
+import { SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS } from "@/lib/utils";
+import { SkillTagBadge } from "../SkillTagBadge";
 
 interface AdminTaxonomyTabProps {
   taxonomy: SkillTaxonomyItem[];
@@ -16,15 +18,25 @@ export function AdminTaxonomyTab({
   onFlash,
 }: AdminTaxonomyTabProps) {
   const [newTagName, setNewTagName] = useState("");
-  const [newTagColor, setNewTagColor] = useState("#d4aa58");
+  const [newTagColor, setNewTagColor] = useState("#bb86fc");
+  const [newTagDesc, setNewTagDesc] = useState("");
+
   const [newFreqName, setNewFreqName] = useState("");
   const [newFreqColor, setNewFreqColor] = useState("#10b981");
+  const [newFreqDesc, setNewFreqDesc] = useState("");
+
   const [editingTax, setEditingTax] = useState<SkillTaxonomyItem | null>(null);
   const [editTaxName, setEditTaxName] = useState("");
   const [editTaxColor, setEditTaxColor] = useState("#10b981");
+  const [editTaxDesc, setEditTaxDesc] = useState("");
 
   const tagItems = taxonomy.filter((t) => t.kind === "tag");
   const freqItems = taxonomy.filter((t) => t.kind === "frequency");
+
+  const getEffectiveDesc = (item: SkillTaxonomyItem) =>
+    item.description !== undefined
+      ? item.description
+      : SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS[item.name] ?? null;
 
   const handleAddTaxonomy = async (
     e: React.FormEvent,
@@ -33,6 +45,7 @@ export function AdminTaxonomyTab({
     e.preventDefault();
     const name = (kind === "tag" ? newTagName : newFreqName).trim();
     const color = kind === "tag" ? newTagColor : newFreqColor;
+    const description = (kind === "tag" ? newTagDesc : newFreqDesc).trim();
     if (!name) return;
 
     const res = await fetch("/api/skill-taxonomy", {
@@ -42,6 +55,7 @@ export function AdminTaxonomyTab({
         kind,
         name,
         color_hex: color || null,
+        description: description || null,
         sort_order: (kind === "tag" ? tagItems.length : freqItems.length) + 1,
       }),
     });
@@ -50,10 +64,24 @@ export function AdminTaxonomyTab({
       onFlash("err", data.error || "Thêm mục thất bại.");
     } else {
       setTaxonomy((prev) => [...prev, data.item]);
-      if (kind === "tag") setNewTagName("");
-      else setNewFreqName("");
+      if (kind === "tag") {
+        setNewTagName("");
+        setNewTagDesc("");
+      } else {
+        setNewFreqName("");
+        setNewFreqDesc("");
+      }
       onFlash("ok", `Đã thêm "${data.item.name}"!`);
     }
+  };
+
+  const openEditModal = (item: SkillTaxonomyItem) => {
+    setEditingTax(item);
+    setEditTaxName(item.name);
+    setEditTaxColor(
+      item.color_hex || (item.kind === "frequency" ? "#10b981" : "#bb86fc")
+    );
+    setEditTaxDesc(getEffectiveDesc(item) ?? "");
   };
 
   const handleSaveTaxonomyEdit = async (e: React.FormEvent) => {
@@ -65,6 +93,7 @@ export function AdminTaxonomyTab({
       body: JSON.stringify({
         name: editTaxName.trim(),
         color_hex: editTaxColor || null,
+        description: editTaxDesc.trim() || null,
       }),
     });
     const data = await res.json();
@@ -103,88 +132,91 @@ export function AdminTaxonomyTab({
               Nhãn loại Kỹ năng ({tagItems.length})
             </h2>
             <p className="text-xs text-[var(--text-secondary)]">
-              Hiển thị dưới dạng nút chọn trong Form và tự động đồng bộ màu badge + OCR.
+              Đồng bộ màu badge, OCR và <strong>Tooltip giải thích khái niệm</strong> khi người dùng di chuột / chạm vào tag.
             </p>
           </div>
 
           <form
             onSubmit={(e) => handleAddTaxonomy(e, "tag")}
-            className="flex gap-2"
+            className="space-y-2"
           >
+            <div className="flex gap-2">
+              <input
+                type="text"
+                required
+                value={newTagName}
+                onChange={(e) => setNewTagName(e.target.value)}
+                placeholder="Tên tag (vd: Độc Tôn Kỹ, Thức Tỉnh Kỹ...)"
+                className="flex-1 rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-xs"
+              />
+              <input
+                type="color"
+                value={newTagColor}
+                onChange={(e) => setNewTagColor(e.target.value)}
+                className="h-8 w-10 rounded cursor-pointer bg-transparent"
+                title="Chọn màu nhãn"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Thêm
+              </button>
+            </div>
             <input
               type="text"
-              required
-              value={newTagName}
-              onChange={(e) => setNewTagName(e.target.value)}
-              placeholder="vd: Độc Tôn Kỹ, Thức Tỉnh Kỹ..."
-              className="flex-1 rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-xs"
+              value={newTagDesc}
+              onChange={(e) => setNewTagDesc(e.target.value)}
+              placeholder="Giải thích khái niệm hiện trong Tooltip khi hover (tùy chọn)..."
+              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-xs"
             />
-            <input
-              type="color"
-              value={newTagColor}
-              onChange={(e) => setNewTagColor(e.target.value)}
-              className="h-8 w-10 rounded cursor-pointer bg-transparent"
-              title="Chọn màu nhãn"
-            />
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Thêm
-            </button>
           </form>
 
-          <div className="max-h-96 overflow-y-auto divide-y divide-[var(--border-subtle)] rounded-xl border gold-border">
-            {tagItems.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-              >
-                <span
-                  className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-semibold"
-                  style={
-                    item.name === "Diễn Sinh Kỹ"
-                      ? {
-                          backgroundColor: "#0a0a0a",
-                          borderColor: "#f59e0b",
-                          color: "#fcd34d",
-                        }
-                      : item.color_hex
-                      ? {
-                          backgroundColor: `${item.color_hex}22`,
-                          borderColor: `${item.color_hex}66`,
-                          color: item.color_hex,
-                        }
-                      : undefined
-                  }
+          <div className="max-h-[460px] overflow-y-auto divide-y divide-[var(--border-subtle)] rounded-xl border gold-border">
+            {tagItems.map((item) => {
+              const desc = getEffectiveDesc(item);
+              return (
+                <div
+                  key={item.id}
+                  className="flex items-start justify-between gap-2 px-3 py-2.5 text-xs"
                 >
-                  {item.name}
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingTax(item);
-                      setEditTaxName(item.name);
-                      setEditTaxColor(item.color_hex || "#d4aa58");
-                    }}
-                    className="p-1 text-[var(--text-secondary)] hover:text-[var(--accent-gold)] cursor-pointer"
-                    title="Sửa"
-                  >
-                    <Edit3 className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteTaxonomy(item)}
-                    className="p-1 text-[var(--text-secondary)] hover:text-red-400 cursor-pointer"
-                    title="Xóa"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="min-w-0 space-y-1">
+                    <SkillTagBadge
+                      name={item.name}
+                      kind="tag"
+                      colorHex={item.color_hex}
+                      description={desc}
+                    />
+                    <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2">
+                      {desc || (
+                        <span className="italic opacity-60">
+                          Chưa có giải thích tooltip
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(item)}
+                      className="p-1 text-[var(--text-secondary)] hover:text-[var(--accent-gold)] cursor-pointer"
+                      title="Sửa tên, màu & giải thích tooltip"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteTaxonomy(item)}
+                      className="p-1 text-[var(--text-secondary)] hover:text-red-400 cursor-pointer"
+                      title="Xóa"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 
@@ -195,85 +227,98 @@ export function AdminTaxonomyTab({
               Tần suất / Giới hạn phát động ({freqItems.length})
             </h2>
             <p className="text-xs text-[var(--text-secondary)]">
-              Hiển thị trong ô Select riêng của từng kỹ năng và tự động khớp khi quét OCR.
+              Hiển thị trong ô Select riêng của kỹ năng, khớp OCR và hiện <strong>Tooltip giải thích</strong> khi hover/chạm.
             </p>
           </div>
 
           <form
             onSubmit={(e) => handleAddTaxonomy(e, "frequency")}
-            className="flex gap-2"
+            className="space-y-2"
           >
+            <div className="flex gap-2">
+              <input
+                type="text"
+                required
+                value={newFreqName}
+                onChange={(e) => setNewFreqName(e.target.value)}
+                placeholder="vd: Mỗi lượt 1 hạng mục 1 lần..."
+                className="flex-1 rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-xs"
+              />
+              <input
+                type="color"
+                value={newFreqColor}
+                onChange={(e) => setNewFreqColor(e.target.value)}
+                className="h-8 w-10 rounded cursor-pointer bg-transparent"
+                title="Chọn màu badge tần suất"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-neutral-950 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Thêm
+              </button>
+            </div>
             <input
               type="text"
-              required
-              value={newFreqName}
-              onChange={(e) => setNewFreqName(e.target.value)}
-              placeholder="vd: Mỗi lượt 1 hạng mục 1 lần..."
-              className="flex-1 rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-xs"
+              value={newFreqDesc}
+              onChange={(e) => setNewFreqDesc(e.target.value)}
+              placeholder="Giải thích tần suất hiện trong Tooltip khi hover (tùy chọn)..."
+              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-xs"
             />
-            <input
-              type="color"
-              value={newFreqColor}
-              onChange={(e) => setNewFreqColor(e.target.value)}
-              className="h-8 w-10 rounded cursor-pointer bg-transparent"
-              title="Chọn màu badge tần suất"
-            />
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-neutral-950 cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Thêm
-            </button>
           </form>
 
-          <div className="max-h-96 overflow-y-auto divide-y divide-[var(--border-subtle)] rounded-xl border gold-border">
-            {freqItems.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-              >
-                <span
-                  className="inline-flex items-center rounded-full border px-2.5 py-0.5 font-semibold"
-                  style={{
-                    backgroundColor: `${item.color_hex || "#10b981"}22`,
-                    borderColor: `${item.color_hex || "#10b981"}66`,
-                    color: item.color_hex || "#10b981",
-                  }}
+          <div className="max-h-[460px] overflow-y-auto divide-y divide-[var(--border-subtle)] rounded-xl border gold-border">
+            {freqItems.map((item) => {
+              const desc = getEffectiveDesc(item);
+              return (
+                <div
+                  key={item.id}
+                  className="flex items-start justify-between gap-2 px-3 py-2.5 text-xs"
                 >
-                  {item.name}
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingTax(item);
-                      setEditTaxName(item.name);
-                      setEditTaxColor(item.color_hex || "#10b981");
-                    }}
-                    className="p-1 text-[var(--text-secondary)] hover:text-[var(--accent-gold)] cursor-pointer"
-                    title="Sửa"
-                  >
-                    <Edit3 className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteTaxonomy(item)}
-                    className="p-1 text-[var(--text-secondary)] hover:text-red-400 cursor-pointer"
-                    title="Xóa"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="min-w-0 space-y-1">
+                    <SkillTagBadge
+                      name={item.name}
+                      kind="frequency"
+                      colorHex={item.color_hex || "#10b981"}
+                      description={desc}
+                    />
+                    <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2">
+                      {desc || (
+                        <span className="italic opacity-60">
+                          Chưa có giải thích tooltip
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(item)}
+                      className="p-1 text-[var(--text-secondary)] hover:text-[var(--accent-gold)] cursor-pointer"
+                      title="Sửa tên, màu & giải thích tooltip"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteTaxonomy(item)}
+                      className="p-1 text-[var(--text-secondary)] hover:text-red-400 cursor-pointer"
+                      title="Xóa"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       </div>
 
       {editingTax && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="surface-card w-full max-w-sm rounded-2xl p-5 space-y-4 shadow-2xl">
+          <div className="surface-card w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
                 Sửa {editingTax.kind === "tag" ? "Nhãn kỹ năng" : "Tần suất"}
@@ -287,13 +332,19 @@ export function AdminTaxonomyTab({
               </button>
             </div>
             <form onSubmit={handleSaveTaxonomyEdit} className="space-y-3">
-              <input
-                type="text"
-                required
-                value={editTaxName}
-                onChange={(e) => setEditTaxName(e.target.value)}
-                className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs"
-              />
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                  Tên hiển thị
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editTaxName}
+                  onChange={(e) => setEditTaxName(e.target.value)}
+                  className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                />
+              </div>
+
               <div className="flex items-center gap-2 text-xs">
                 <span className="text-[var(--text-secondary)]">Màu badge:</span>
                 <input
@@ -302,7 +353,28 @@ export function AdminTaxonomyTab({
                   onChange={(e) => setEditTaxColor(e.target.value)}
                   className="h-8 w-12 rounded cursor-pointer bg-transparent"
                 />
+                <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                  {editTaxColor}
+                </span>
               </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                  Giải thích khái niệm (hiện trong Tooltip khi hover/chạm)
+                </label>
+                <textarea
+                  rows={4}
+                  maxLength={600}
+                  value={editTaxDesc}
+                  onChange={(e) => setEditTaxDesc(e.target.value)}
+                  placeholder="Nhập định nghĩa hoặc luật của loại kỹ năng này (để trống nếu không cần hiện tooltip)..."
+                  className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] p-2.5 text-xs leading-relaxed focus:border-[var(--accent-gold)] focus:outline-none"
+                />
+                <span className="block text-right text-[10px] text-[var(--text-secondary)]">
+                  {editTaxDesc.length}/600 ký tự
+                </span>
+              </div>
+
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
@@ -315,7 +387,7 @@ export function AdminTaxonomyTab({
                   type="submit"
                   className="rounded-lg bg-[var(--accent-gold)] px-4 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] cursor-pointer"
                 >
-                  Lưu
+                  Lưu thay đổi
                 </button>
               </div>
             </form>

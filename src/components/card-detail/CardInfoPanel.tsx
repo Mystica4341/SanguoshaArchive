@@ -9,9 +9,11 @@ import {
   GENDER_LABELS,
   getPrimaryImage,
   SKILL_TAG_DEFAULT_COLORS,
+  SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS,
 } from "@/lib/utils";
 import { FactionBadge } from "../FactionBadge";
 import { UserAvatar } from "../UserAvatar";
+import { SkillTagBadge } from "../SkillTagBadge";
 
 interface CardInfoPanelProps {
   card: CardWithRelations;
@@ -24,15 +26,11 @@ export function CardInfoPanel({
   companionCards,
   skillTaxonomy,
 }: CardInfoPanelProps) {
-  const tagColorMap = new Map(
-    skillTaxonomy
-      .filter((t) => t.kind === "tag" && t.color_hex)
-      .map((t) => [t.name, t.color_hex as string])
+  const tagItemMap = new Map(
+    skillTaxonomy.filter((t) => t.kind === "tag").map((t) => [t.name, t])
   );
-  const freqColorMap = new Map(
-    skillTaxonomy
-      .filter((t) => t.kind === "frequency" && t.color_hex)
-      .map((t) => [t.name, t.color_hex as string])
+  const freqItemMap = new Map(
+    skillTaxonomy.filter((t) => t.kind === "frequency").map((t) => [t.name, t])
   );
 
   return (
@@ -212,51 +210,37 @@ export function CardInfoPanel({
                   )}
                   {sk.frequency &&
                     (() => {
-                      const fColor = freqColorMap.get(sk.frequency);
+                      const fItem = freqItemMap.get(sk.frequency);
+                      const fDesc =
+                        fItem && fItem.description !== undefined
+                          ? fItem.description
+                          : SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS[sk.frequency] ??
+                            null;
                       return (
-                        <span
-                          style={
-                            fColor
-                              ? {
-                                  backgroundColor: `${fColor}22`,
-                                  borderColor: `${fColor}66`,
-                                  color: fColor,
-                                }
-                              : undefined
-                          }
-                          className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-400"
-                        >
-                          {sk.frequency}
-                        </span>
+                        <SkillTagBadge
+                          name={sk.frequency}
+                          kind="frequency"
+                          colorHex={fItem?.color_hex ?? "#10b981"}
+                          description={fDesc}
+                        />
                       );
                     })()}
                   {sk.tags?.map((tag) => {
-                    const isDeriv = tag === "Diễn Sinh Kỹ";
-                    const tColor = !isDeriv
-                      ? tagColorMap.get(tag) ??
-                        SKILL_TAG_DEFAULT_COLORS[tag] ??
-                        null
-                      : null;
+                    const tItem = tagItemMap.get(tag);
+                    const tColor =
+                      tItem?.color_hex ?? SKILL_TAG_DEFAULT_COLORS[tag] ?? null;
+                    const tDesc =
+                      tItem && tItem.description !== undefined
+                        ? tItem.description
+                        : SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS[tag] ?? null;
                     return (
-                      <span
+                      <SkillTagBadge
                         key={tag}
-                        style={
-                          tColor
-                            ? {
-                                backgroundColor: `${tColor}22`,
-                                borderColor: `${tColor}66`,
-                                color: tColor,
-                              }
-                            : undefined
-                        }
-                        className={
-                          isDeriv
-                            ? "rounded-full border border-amber-400/60 bg-neutral-950 px-2 py-0.5 text-[11px] font-bold text-amber-300"
-                            : "rounded-full bg-[var(--accent-gold-soft)] border border-[var(--accent-gold)]/30 px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-gold)]"
-                        }
-                      >
-                        {tag}
-                      </span>
+                        name={tag}
+                        kind="tag"
+                        colorHex={tColor}
+                        description={tDesc}
+                      />
                     );
                   })}
                 </div>

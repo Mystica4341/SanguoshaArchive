@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, Plus, Trash2, Wand2 } from "lucide-react";
 import type { CardSkill, SkillTaxonomyItem } from "@/types/database";
+import { SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS } from "@/lib/utils";
+import { SkillTagTooltip } from "../SkillTagBadge";
 import {
   applyAllSpellFixes,
   applySingleSpellFix,
@@ -265,41 +267,48 @@ export function CardSkillsSection({
                   const isDeriv = tag === "Diễn Sinh Kỹ";
                   const customColor =
                     !isDeriv && tagItem.color_hex ? tagItem.color_hex : null;
+                  const tooltipDesc =
+                    tagItem.description !== undefined
+                      ? tagItem.description
+                      : SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS[tag] ?? null;
                   return (
-                    <button
+                    <SkillTagTooltip
                       key={tagItem.id}
-                      type="button"
-                      onClick={() => toggleSkillTag(idx, tag)}
-                      title={
-                        isDeriv
-                          ? "Diễn Sinh Kỹ (衍生技 — Kỹ năng thêm nền đen chữ vàng)"
-                          : undefined
-                      }
-                      style={
-                        selected && customColor
-                          ? {
-                              backgroundColor: customColor,
-                              borderColor: customColor,
-                              color: "#ffffff",
-                            }
-                          : !selected && customColor
-                          ? { borderColor: `${customColor}66` }
-                          : undefined
-                      }
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
-                        selected
-                          ? isDeriv
-                            ? "border border-amber-400 bg-neutral-950 text-amber-300 font-bold"
-                            : customColor
-                            ? "border font-semibold"
-                            : "bg-[var(--accent-gold)] text-[var(--accent-on-primary)] font-semibold"
-                          : isDeriv
-                          ? "border border-amber-500/40 bg-neutral-950/60 text-amber-300/80 hover:text-amber-300"
-                          : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                      }`}
+                      title={tag}
+                      description={tooltipDesc}
+                      kind="tag"
+                      accentColor={customColor}
+                      allowTapToggle={false}
                     >
-                      {tag}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleSkillTag(idx, tag)}
+                        style={
+                          selected && customColor
+                            ? {
+                                backgroundColor: customColor,
+                                borderColor: customColor,
+                                color: "#ffffff",
+                              }
+                            : !selected && customColor
+                            ? { borderColor: `${customColor}66` }
+                            : undefined
+                        }
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                          selected
+                            ? isDeriv
+                              ? "border border-amber-400 bg-neutral-950 text-amber-300 font-bold"
+                              : customColor
+                              ? "border font-semibold"
+                              : "bg-[var(--accent-gold)] text-[var(--accent-on-primary)] font-semibold"
+                            : isDeriv
+                            ? "border border-amber-500/40 bg-neutral-950/60 text-amber-300/80 hover:text-amber-300"
+                            : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {tag}
+                      </button>
+                    </SkillTagTooltip>
                   );
                 })}
               </div>

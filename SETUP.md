@@ -25,6 +25,7 @@ Open `http://localhost:3000`. Without `.env.local` configured, the app automatic
    - `supabase/migrations/004_edit_proposals.sql` — adds the `card_edit_proposals` table, proposer credits on `card_changelogs`, proposal notification types, and updated RLS rules.
    - `supabase/migrations/005_skill_tag_colors.sql` — updates skill tag & frequency colors to match official Sanguosha VN card conventions and adds additional official tags.
    - `supabase/migrations/006_changelog_retention_limit.sql` — adds an automatic trigger keeping only the 3 most recent changelog versions per card.
+   - `supabase/migrations/007_skill_taxonomy_descriptions.sql` — adds tooltip rule explanations (`description`) for Skill Tags & Trigger Frequencies editable in `/admin`.
    - `supabase/seed.sql` — seeds the 5 default factions (*Wei, Shu, Wu, Qun, Jin*), Official & DIY packs, and sample cards.
 3. Copy your credentials from Supabase Dashboard:
    - **Project URL (`NEXT_PUBLIC_SUPABASE_URL`):** Go to **Settings → Data API** (or click **Connect → App Frameworks → Next.js**) and copy the base Project URL (`https://<project-ref>.supabase.co` — **without** `/rest/v1/`).

@@ -24,6 +24,7 @@ export async function PATCH(
   const body = (await request.json()) as {
     name?: string;
     color_hex?: string | null;
+    description?: string | null;
     sort_order?: number;
   };
 
@@ -32,13 +33,20 @@ export async function PATCH(
     return NextResponse.json({ error: "Tên không được để trống." }, { status: 400 });
   }
 
+  const updateData: Record<string, unknown> = {
+    name,
+    color_hex: body.color_hex?.trim() || null,
+  };
+  if (body.description !== undefined) {
+    updateData.description = (body.description ?? "").trim().slice(0, 600) || null;
+  }
+  if (typeof body.sort_order === "number") {
+    updateData.sort_order = body.sort_order;
+  }
+
   const { data, error } = await supabase
     .from("skill_taxonomy")
-    .update({
-      name,
-      color_hex: body.color_hex?.trim() || null,
-      ...(typeof body.sort_order === "number" ? { sort_order: body.sort_order } : {}),
-    })
+    .update(updateData)
     .eq("id", id)
     .select("*")
     .single();

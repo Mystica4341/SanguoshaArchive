@@ -8,7 +8,7 @@ export const metadata = {
   title: "Vương Triều — Tam Quốc Sát Archive",
 };
 
-export default async function VuongTrieuPage() {
+export default async function StandardPage() {
   const [factions, packs, cards, { profile }] = await Promise.all([
     getFactions(),
     getPacks({ gameMode: "standard" }),
@@ -18,7 +18,7 @@ export default async function VuongTrieuPage() {
 
   return (
     <ArchiveBrowser
-      mode="vuong-trieu"
+      mode="standard"
       initialCards={cards}
       factions={factions}
       initialPacks={packs}
