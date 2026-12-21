@@ -46,11 +46,39 @@ export function Navbar({ profile, supabaseReady }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  const handleSoftRefresh = () => {
+  const handleClearCacheAndRefresh = async () => {
+    if (refreshing) return;
     setRefreshing(true);
+
+    try {
+      // 1. Clear browser Cache Storage API entries (never touches cookies / Supabase Auth)
+      if (typeof window !== "undefined" && "caches" in window) {
+        const cacheKeys = await window.caches.keys();
+        await Promise.all(cacheKeys.map((key) => window.caches.delete(key)));
+      }
+
+      // 2. Clear sessionStorage (preserve any Supabase auth keys)
+      if (typeof window !== "undefined") {
+        for (const key of Object.keys(window.sessionStorage)) {
+          if (!/^sb-|supabase/i.test(key)) {
+            window.sessionStorage.removeItem(key);
+          }
+        }
+
+        // 3. Clear app localStorage (preserve Supabase auth tokens & theme preference)
+        for (const key of Object.keys(window.localStorage)) {
+          if (key === "sgs-theme" || /^sb-|supabase/i.test(key)) continue;
+          window.localStorage.removeItem(key);
+        }
+      }
+    } catch {
+      // Ignore storage access errors in restricted browsing modes
+    }
+
+    // 4. Invalidate Next.js router cache & perform full reload (keeps Supabase auth cookies & OCR IndexedDB)
     router.refresh();
     window.dispatchEvent(new Event("sgs:refresh"));
-    setTimeout(() => setRefreshing(false), 650);
+    window.location.reload();
   };
 
   const handleLogout = async () => {
@@ -119,13 +147,14 @@ export function Navbar({ profile, supabaseReady }: NavbarProps) {
             Thêm bài
           </Link>
 
-          {/* Soft Refresh Button */}
+          {/* Clear FE Cache & Reload Button (Preserves Login) */}
           <button
             type="button"
-            onClick={handleSoftRefresh}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border gold-border hover:bg-[var(--accent-gold-soft)] transition-colors cursor-pointer"
-            title="Làm mới dữ liệu trang hiện tại"
-            aria-label="Làm mới dữ liệu"
+            onClick={handleClearCacheAndRefresh}
+            disabled={refreshing}
+            className="flex h-9 w-9 items-center justify-center rounded-lg border gold-border hover:bg-[var(--accent-gold-soft)] transition-colors cursor-pointer disabled:opacity-60"
+            title="Xóa cache trình duyệt & tải lại dữ liệu mới (giữ nguyên đăng nhập)"
+            aria-label="Xóa cache và làm mới dữ liệu"
           >
             <RefreshCw
               className={`h-4 w-4 text-[var(--accent-gold)] transition-transform ${
