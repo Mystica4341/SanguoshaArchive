@@ -40,6 +40,11 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 ## Changelog
 
+### v0.8.0
+- **Zero-Orphan Deferred Cloudinary Upload:** Card images and profile avatars are now staged locally in the browser (`blob:` preview + instant local OCR) and only uploaded to Cloudinary when the user actually clicks **Save** — cancelling, closing the tab, or removing an image before saving leaves zero orphaned files on Cloudinary. Failed saves automatically roll back any freshly uploaded Cloudinary assets.
+- **Automatic Old Image Cleanup:** Removing an existing card image during Wiki edits or replacing/removing a profile avatar automatically deletes the replaced asset from Cloudinary.
+- **Admin Cloudinary Orphan Cleaner (`/admin`):** Added a 1-click scanner & cleaner in **Settings & Backup** that compares all assets in the project's Cloudinary folder against active `cards` and `profiles` rows to safely purge legacy orphaned images.
+
 ### v0.7.0
 - **Tabbed Admin Panel (`/admin`):** Reorganized administration into 4 clean tabs — **Users & Ban**, **Skill Tags & Frequencies**, **Packs & Factions**, and **Settings & Backup**.
 - **Account Ban System:** Admins can permanently or temporarily ban accounts (by days + custom reason) and unban anytime. Banned users see a global ban notice banner and are blocked from all write operations (cards, packs, uploads, comments, profile edits) at both API and PostgreSQL RLS layers.

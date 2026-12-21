@@ -14,6 +14,36 @@ function initCloudinary() {
   return true;
 }
 
+export function getCloudinaryFolder(): string {
+  return (process.env.CLOUDINARY_UPLOAD_FOLDER || "sanguosha-archive/cards").replace(
+    /^\/+|\/+$/g,
+    ""
+  );
+}
+
+/**
+ * Extract Cloudinary `public_id` from a `res.cloudinary.com` delivery URL
+ * if it belongs to our configured cloud & folder.
+ */
+export function extractCloudinaryPublicIdFromUrl(
+  url?: string | null
+): string | null {
+  if (!url) return null;
+  const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+  if (!cloudName || !url.includes(`res.cloudinary.com/${cloudName}/`)) {
+    return null;
+  }
+  const match = url.match(/\/upload\/(?:v\d+\/)?(.+?)(?:\.[a-zA-Z0-9]+)?(?:\?.*)?$/);
+  if (!match?.[1]) return null;
+  // Strip any transformation segments before the folder path if present
+  const folder = getCloudinaryFolder();
+  const folderIdx = match[1].indexOf(folder);
+  if (folderIdx >= 0) {
+    return match[1].slice(folderIdx);
+  }
+  return match[1];
+}
+
 export interface SignedUploadParams {
   signature: string;
   timestamp: number;
@@ -26,8 +56,7 @@ export function createCloudinarySignedParams(): SignedUploadParams | null {
   if (!initCloudinary()) return null;
 
   const timestamp = Math.round(Date.now() / 1000);
-  const folder =
-    process.env.CLOUDINARY_UPLOAD_FOLDER || "sanguosha-archive/cards";
+  const folder = getCloudinaryFolder();
 
   const signature = cloudinary.utils.api_sign_request(
     { timestamp, folder },
@@ -51,8 +80,7 @@ export async function uploadBufferToCloudinary(
     throw new Error("Cloudinary chưa được cấu hình trong biến môi trường.");
   }
 
-  const folder =
-    process.env.CLOUDINARY_UPLOAD_FOLDER || "sanguosha-archive/cards";
+  const folder = getCloudinaryFolder();
 
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
@@ -80,12 +108,63 @@ export async function uploadBufferToCloudinary(
 }
 
 export async function deleteCloudinaryImages(publicIds: string[]): Promise<void> {
-  if (!publicIds.length || !initCloudinary()) return;
+  const uniqueIds = Array.from(new Set(publicIds.filter(Boolean)));
+  if (!uniqueIds.length || !initCloudinary()) return;
   try {
     await Promise.allSettled(
-      publicIds.map((pid) => cloudinary.uploader.destroy(pid))
+      uniqueIds.map((pid) => cloudinary.uploader.destroy(pid))
     );
   } catch {
     // Non-blocking cleanup
   }
+}
+
+export interface CloudinaryResourceSummary {
+  public_id: string;
+  secure_url: string;
+  bytes: number;
+  created_at: string;
+  format: string;
+}
+
+export async function listCloudinaryFolderResources(): Promise<
+  CloudinaryResourceSummary[]
+> {
+  if (!initCloudinary()) {
+    throw new Error("Cloudinary chưa được cấu hình.");
+  }
+
+  const prefix = `${getCloudinaryFolder()}/`;
+  const all: CloudinaryResourceSummary[] = [];
+  let nextCursor: string | undefined = undefined;
+
+  for (let page = 0; page < 10; page++) {
+    const res = (await cloudinary.api.resources({
+      type: "upload",
+      resource_type: "image",
+      prefix,
+      max_results: 500,
+      ...(nextCursor ? { next_cursor: nextCursor } : {}),
+    })) as {
+      resources?: CloudinaryResourceSummary[];
+      next_cursor?: string;
+    };
+
+    if (res.resources) {
+      all.push(
+        ...res.resources.map((r) => ({
+          public_id: r.public_id,
+          secure_url: r.secure_url,
+          bytes: r.bytes ?? 0,
+          created_at: r.created_at ?? "",
+          format: r.format ?? "",
+        }))
+      );
+    }
+
+    if (!res.next_cursor) break;
+    nextCursor = res.next_cursor;
+  }
+
+  return all;
 }

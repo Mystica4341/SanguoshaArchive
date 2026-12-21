@@ -25,29 +25,36 @@ export function ProfileClient({ initialProfile, email }: ProfileClientProps) {
   const router = useRouter();
   const [displayName, setDisplayName] = useState(initialProfile.display_name);
   const [avatarUrl, setAvatarUrl] = useState(initialProfile.avatar_url ?? "");
-  const [uploading, setUploading] = useState(false);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const handleUploadAvatar = async (file?: File | null) => {
+  const handleSelectAvatar = (file?: File | null) => {
     if (!file) return;
-    setUploading(true);
-    setError(null);
-    setSuccess(null);
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: fd });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Upload avatar thất bại.");
-      setAvatarUrl(data.url);
-      setSuccess("Đã tải ảnh lên Cloudinary! Nhấn 'Lưu hồ sơ' để áp dụng.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload avatar thất bại.");
-    } finally {
-      setUploading(false);
+    if (!file.type.startsWith("image/")) {
+      setError("Chỉ chấp nhận tệp hình ảnh.");
+      return;
     }
+    if (file.size > 10 * 1024 * 1024) {
+      setError("Kích thước ảnh tối đa là 10MB.");
+      return;
+    }
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPendingFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+    setError(null);
+    setSuccess(
+      "Đã chọn ảnh xem trước (chưa upload lên Cloudinary). Nhấn 'Lưu hồ sơ' để áp dụng!"
+    );
+  };
+
+  const handleRemoveAvatar = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPendingFile(null);
+    setPreviewUrl(null);
+    setAvatarUrl("");
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -55,25 +62,55 @@ export function ProfileClient({ initialProfile, email }: ProfileClientProps) {
     setSaving(true);
     setError(null);
     setSuccess(null);
+
+    let uploadedPid: string | null = null;
     try {
+      let finalAvatarUrl = avatarUrl.trim() || null;
+
+      // Deferred Upload: upload avatar only when clicking Save!
+      if (pendingFile) {
+        const fd = new FormData();
+        fd.append("file", pendingFile);
+        const upRes = await fetch("/api/upload", { method: "POST", body: fd });
+        const upData = await upRes.json();
+        if (!upRes.ok) throw new Error(upData.error || "Upload avatar thất bại.");
+        finalAvatarUrl = upData.url;
+        uploadedPid = upData.public_id ?? null;
+      }
+
       const res = await fetch("/api/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           display_name: displayName.trim(),
-          avatar_url: avatarUrl.trim() || null,
+          avatar_url: finalAvatarUrl,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Lưu hồ sơ thất bại.");
+
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      setPendingFile(null);
+      setPreviewUrl(null);
+      setAvatarUrl(finalAvatarUrl ?? "");
       setSuccess("Đã cập nhật hồ sơ thành công!");
       router.refresh();
     } catch (err) {
+      // Clean up newly uploaded avatar if profile save failed
+      if (uploadedPid) {
+        await fetch("/api/upload", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ public_id: uploadedPid }),
+        }).catch(() => {});
+      }
       setError(err instanceof Error ? err.message : "Lưu hồ sơ thất bại.");
     } finally {
       setSaving(false);
     }
   };
+
+  const displayedAvatar = previewUrl || avatarUrl || null;
 
   return (
     <div className="mx-auto max-w-xl space-y-6">
@@ -93,9 +130,9 @@ export function ProfileClient({ initialProfile, email }: ProfileClientProps) {
       </div>
 
       <form onSubmit={handleSave} className="surface-card rounded-2xl p-6 space-y-5">
-        {/* Avatar Preview & Upload */}
+        {/* Avatar Preview & Deferred Upload */}
         <div className="flex flex-col sm:flex-row items-center gap-5 pb-5 border-b gold-border">
-          <UserAvatar name={displayName} avatarUrl={avatarUrl || null} size="lg" />
+          <UserAvatar name={displayName} avatarUrl={displayedAvatar} size="lg" />
           <div className="flex-1 space-y-2 text-center sm:text-left">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
               <span className="font-serif-title text-lg font-bold">
@@ -111,30 +148,34 @@ export function ProfileClient({ initialProfile, email }: ProfileClientProps) {
                   Member
                 </span>
               )}
+              {pendingFile && (
+                <span className="rounded bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                  Ảnh mới chờ lưu
+                </span>
+              )}
             </div>
             {email && (
               <p className="text-xs text-[var(--text-secondary)]">{email}</p>
             )}
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
               <label className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-xs font-semibold text-neutral-950 hover:opacity-90 cursor-pointer">
-                {uploading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <ImagePlus className="h-3.5 w-3.5" />
-                )}
-                {uploading ? "Đang tải lên..." : "Đổi Avatar (Cloudinary)"}
+                <ImagePlus className="h-3.5 w-3.5" />
+                Chọn ảnh Avatar mới
                 <input
                   type="file"
                   accept="image/*"
-                  disabled={uploading}
+                  disabled={saving}
                   className="hidden"
-                  onChange={(e) => handleUploadAvatar(e.target.files?.[0])}
+                  onChange={(e) => {
+                    handleSelectAvatar(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
                 />
               </label>
-              {avatarUrl && (
+              {displayedAvatar && (
                 <button
                   type="button"
-                  onClick={() => setAvatarUrl("")}
+                  onClick={handleRemoveAvatar}
                   className="inline-flex items-center gap-1 rounded-lg border gold-border px-2.5 py-1.5 text-xs text-red-400 hover:bg-red-500/10 cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -175,12 +216,17 @@ export function ProfileClient({ initialProfile, email }: ProfileClientProps) {
 
         <div>
           <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-            URL ảnh đại diện (tùy chọn — hoặc dùng nút Upload Cloudinary ở trên)
+            URL ảnh đại diện (tùy chọn — hoặc chọn tệp ở trên)
           </label>
           <input
             type="url"
             value={avatarUrl}
-            onChange={(e) => setAvatarUrl(e.target.value)}
+            onChange={(e) => {
+              if (previewUrl) URL.revokeObjectURL(previewUrl);
+              setPendingFile(null);
+              setPreviewUrl(null);
+              setAvatarUrl(e.target.value);
+            }}
             placeholder="https://..."
             className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs focus:border-[var(--accent-gold)] focus:outline-none"
           />
@@ -197,7 +243,7 @@ export function ProfileClient({ initialProfile, email }: ProfileClientProps) {
             ) : (
               <Save className="h-4 w-4" />
             )}
-            Lưu hồ sơ
+            {saving ? "Đang tải & lưu..." : "Lưu hồ sơ"}
           </button>
         </div>
       </form>

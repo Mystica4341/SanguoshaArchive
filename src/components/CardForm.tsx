@@ -197,12 +197,13 @@ export function CardForm({
   const [newPackPrefix, setNewPackPrefix] = useState("");
   const [creatingPack, setCreatingPack] = useState(false);
 
-  // Image upload, URL input & Smart Auto-Fill OCR state
+  // Image upload, URL input & Smart Auto-Fill OCR state (Deferred Upload: zero Cloudinary orphans!)
   const [uploadingImg, setUploadingImg] = useState(false);
   const [uploadProgressText, setUploadProgressText] = useState("");
   const [isDraggingImg, setIsDraggingImg] = useState(false);
   const [manualImgUrl, setManualImgUrl] = useState("");
   const [manualImgLabel, setManualImgLabel] = useState("Bản Việt hóa");
+  const pendingFilesRef = useRef<Map<string, File>>(new Map());
   const [autoFillOnUpload, setAutoFillOnUpload] = useState<boolean>(
     mode === "create"
   );
@@ -427,6 +428,7 @@ export function CardForm({
     }
   };
 
+  // Stage files locally in browser RAM (zero Cloudinary upload until user clicks Save!)
   const handleCloudinaryUploadFiles = async (fileList?: FileList | File[] | null) => {
     if (!fileList || fileList.length === 0) return;
     const validFiles = Array.from(fileList).filter((f) =>
@@ -437,58 +439,45 @@ export function CardForm({
       return;
     }
 
-    // Trigger Smart Auto-Fill OCR in parallel on the first dropped image when enabled!
-    const ocrPromise = autoFillOnUpload
-      ? runAutoFillFromSource(validFiles[0])
-      : Promise.resolve();
+    for (const f of validFiles) {
+      if (f.size > 10 * 1024 * 1024) {
+        setError(`Ảnh "${f.name}" vượt quá giới hạn 10MB.`);
+        return;
+      }
+    }
 
-    setUploadingImg(true);
     setError(null);
     const labelBase = manualImgLabel.trim() || "Ảnh lá bài";
-    const uploadedBatch: CardImage[] = [];
+    const stagedBatch: CardImage[] = validFiles.map((file, i) => {
+      const id = `img-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 5)}`;
+      const blobUrl = URL.createObjectURL(file);
+      pendingFilesRef.current.set(id, file);
+      return {
+        id,
+        url: blobUrl,
+        public_id: null,
+        label: validFiles.length > 1 ? `${labelBase} #${i + 1}` : labelBase,
+        is_primary: images.length === 0 && i === 0,
+      };
+    });
 
-    try {
-      for (let i = 0; i < validFiles.length; i++) {
-        setUploadProgressText(
-          validFiles.length > 1
-            ? `Đang tải ${i + 1}/${validFiles.length} ảnh lên Cloudinary...`
-            : "Đang tải ảnh lên Cloudinary..."
-        );
-        const fd = new FormData();
-        fd.append("file", validFiles[i]);
-        const res = await fetch("/api/upload", { method: "POST", body: fd });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Upload ảnh thất bại.");
+    if (stagedBatch.length > 0) {
+      setImages((prev) => {
+        const hasPrimary = prev.some((img) => img.is_primary);
+        return [
+          ...prev,
+          ...stagedBatch.map((img, idx) => ({
+            ...img,
+            is_primary: !hasPrimary && idx === 0,
+          })),
+        ];
+      });
+      setOcrSourceImg(stagedBatch[0].url);
+    }
 
-        uploadedBatch.push({
-          id: `img-${Date.now()}-${i}`,
-          url: data.url,
-          public_id: data.public_id,
-          label:
-            validFiles.length > 1 ? `${labelBase} #${i + 1}` : labelBase,
-          is_primary: images.length === 0 && i === 0,
-        });
-      }
-
-      if (uploadedBatch.length > 0) {
-        setImages((prev) => {
-          const hasPrimary = prev.some((img) => img.is_primary);
-          return [
-            ...prev,
-            ...uploadedBatch.map((img, idx) => ({
-              ...img,
-              is_primary: !hasPrimary && idx === 0,
-            })),
-          ];
-        });
-        setOcrSourceImg(uploadedBatch[0].url);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload ảnh thất bại.");
-    } finally {
-      setUploadingImg(false);
-      setUploadProgressText("");
-      await ocrPromise;
+    // Trigger Smart Auto-Fill OCR immediately on local File (fast, zero upload needed!)
+    if (autoFillOnUpload) {
+      await runAutoFillFromSource(validFiles[0]);
     }
   };
 
@@ -538,6 +527,11 @@ export function CardForm({
   };
 
   const removeImage = (id: string) => {
+    const target = images.find((img) => img.id === id);
+    if (target?.url.startsWith("blob:")) {
+      URL.revokeObjectURL(target.url);
+    }
+    pendingFilesRef.current.delete(id);
     setImages((prev) => {
       const next = prev.filter((img) => img.id !== id);
       if (next.length > 0 && !next.some((i) => i.is_primary)) {
@@ -730,39 +724,85 @@ export function CardForm({
     ];
     const uniqueCompanionNames = Array.from(new Set(companionDisplayList));
 
-    const payload = {
-      card_type: "general",
-      is_diy: isDiy,
-      name: name.trim(),
-      name_zh: nameZh.trim() || null,
-      title: title.trim() || null,
-      title_zh: titleZh.trim() || null,
-      faction_id: factionId,
-      secondary_faction_id: secondaryFactionId || null,
-      pack_id: packId,
-      card_code: cardCode.trim() || null,
-      pack_number: packNumber.trim() || null,
-      hp: parsedHp && !Number.isNaN(parsedHp) ? parsedHp : null,
-      hp_max: parsedHpMax && !Number.isNaN(parsedHpMax) ? parsedHpMax : null,
-      gender,
-      companion:
-        uniqueCompanionNames.length > 0
-          ? uniqueCompanionNames.join(", ")
-          : null,
-      skills: validSkills,
-      images,
-      faq_notes: faqNotes.trim() || null,
-      extra_metadata: {
-        ...(initialCard?.extra_metadata ?? {}),
-        hp_mode: hpMode,
-        companion_ids: companionIds,
-        companion_fallback_names: companionFallbackNames,
-      },
-      summary: summary.trim() || null,
-    };
-
     setSaving(true);
+    const newlyUploadedPublicIds: string[] = [];
+
     try {
+      // 1. Upload only staged local files to Cloudinary right at save time
+      const finalImages: CardImage[] = [];
+      const pendingList = images.filter((img) =>
+        pendingFilesRef.current.has(img.id)
+      );
+      let uploadedIdx = 0;
+
+      if (pendingList.length > 0) {
+        setUploadingImg(true);
+      }
+
+      for (const img of images) {
+        const localFile = pendingFilesRef.current.get(img.id);
+        if (localFile) {
+          uploadedIdx++;
+          setUploadProgressText(
+            pendingList.length > 1
+              ? `Đang tải ${uploadedIdx}/${pendingList.length} ảnh lên Cloudinary...`
+              : "Đang tải ảnh lên Cloudinary..."
+          );
+          const fd = new FormData();
+          fd.append("file", localFile);
+          const upRes = await fetch("/api/upload", { method: "POST", body: fd });
+          const upData = await upRes.json();
+          if (!upRes.ok) {
+            throw new Error(upData.error || "Upload ảnh lên Cloudinary thất bại.");
+          }
+          if (upData.public_id) {
+            newlyUploadedPublicIds.push(upData.public_id);
+          }
+          finalImages.push({
+            ...img,
+            url: upData.url,
+            public_id: upData.public_id ?? null,
+          });
+        } else if (!img.url.startsWith("blob:")) {
+          finalImages.push(img);
+        }
+      }
+
+      setUploadingImg(false);
+      setUploadProgressText("");
+
+      // 2. Save card to database
+      const payload = {
+        card_type: "general",
+        is_diy: isDiy,
+        name: name.trim(),
+        name_zh: nameZh.trim() || null,
+        title: title.trim() || null,
+        title_zh: titleZh.trim() || null,
+        faction_id: factionId,
+        secondary_faction_id: secondaryFactionId || null,
+        pack_id: packId,
+        card_code: cardCode.trim() || null,
+        pack_number: packNumber.trim() || null,
+        hp: parsedHp && !Number.isNaN(parsedHp) ? parsedHp : null,
+        hp_max: parsedHpMax && !Number.isNaN(parsedHpMax) ? parsedHpMax : null,
+        gender,
+        companion:
+          uniqueCompanionNames.length > 0
+            ? uniqueCompanionNames.join(", ")
+            : null,
+        skills: validSkills,
+        images: finalImages,
+        faq_notes: faqNotes.trim() || null,
+        extra_metadata: {
+          ...(initialCard?.extra_metadata ?? {}),
+          hp_mode: hpMode,
+          companion_ids: companionIds,
+          companion_fallback_names: companionFallbackNames,
+        },
+        summary: summary.trim() || null,
+      };
+
       const url =
         mode === "create"
           ? "/api/cards"
@@ -777,11 +817,31 @@ export function CardForm({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Lưu lá bài thất bại.");
 
+      // Revoke local object URLs on success
+      for (const img of images) {
+        if (img.url.startsWith("blob:")) URL.revokeObjectURL(img.url);
+      }
+      pendingFilesRef.current.clear();
+
       router.push(`/cards/${data.card.slug}`);
       router.refresh();
     } catch (err) {
+      // Rollback any Cloudinary uploads made during this failed save attempt!
+      if (newlyUploadedPublicIds.length > 0) {
+        await Promise.allSettled(
+          newlyUploadedPublicIds.map((pid) =>
+            fetch("/api/upload", {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ public_id: pid }),
+            })
+          )
+        );
+      }
       setError(err instanceof Error ? err.message : "Lưu lá bài thất bại.");
     } finally {
+      setUploadingImg(false);
+      setUploadProgressText("");
       setSaving(false);
     }
   };
@@ -1087,6 +1147,14 @@ export function CardForm({
                       : "gold-border"
                   }`}
                 >
+                  {img.url.startsWith("blob:") && (
+                    <span
+                      className="absolute left-1.5 top-1.5 z-10 rounded bg-amber-500/95 px-1.5 py-0.5 text-[9px] font-bold uppercase text-neutral-950 shadow"
+                      title="Ảnh chỉ lưu tạm trên trình duyệt, chỉ đẩy lên Cloudinary khi bạn bấm Lưu"
+                    >
+                      Chờ lưu
+                    </span>
+                  )}
                   <img
                     src={img.url}
                     alt={img.label}
@@ -1110,7 +1178,11 @@ export function CardForm({
                     <button
                       type="button"
                       disabled={autoScanning}
-                      onClick={() => runAutoFillFromSource(img.url)}
+                      onClick={() =>
+                        runAutoFillFromSource(
+                          pendingFilesRef.current.get(img.id) ?? img.url
+                        )
+                      }
                       className="w-full inline-flex items-center justify-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-1 text-[10px] font-semibold text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-50 cursor-pointer"
                       title="Chạy OCR tự động từ ảnh này để điền lại các ô trong form"
                     >

@@ -5,6 +5,10 @@ import {
 } from "@/lib/supabase/server";
 import { requireActiveUser } from "@/lib/auth-guard";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import {
+  deleteCloudinaryImages,
+  extractCloudinaryPublicIdFromUrl,
+} from "@/lib/cloudinary";
 
 export async function GET() {
   const { profile } = await getCurrentUserWithProfile();
@@ -24,7 +28,7 @@ export async function PATCH(request: Request) {
 
   const guard = await requireActiveUser();
   if (!guard.ok) return guard.response;
-  const { user } = guard;
+  const { user, profile: currentProfile } = guard;
 
   const supabase = await createServerSupabaseClient();
   if (!supabase) {
@@ -69,6 +73,17 @@ export async function PATCH(request: Request) {
         { error: error?.message || "Cập nhật hồ sơ thất bại." },
         { status: 500 }
       );
+    }
+
+    // Automatically clean up old Cloudinary avatar if replaced or removed
+    if (
+      currentProfile.avatar_url &&
+      currentProfile.avatar_url !== avatarUrl
+    ) {
+      const oldPid = extractCloudinaryPublicIdFromUrl(currentProfile.avatar_url);
+      if (oldPid) {
+        await deleteCloudinaryImages([oldPid]);
+      }
     }
 
     return NextResponse.json({ profile: data });

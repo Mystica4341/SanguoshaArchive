@@ -147,6 +147,21 @@ export async function PATCH(
     const updatedCard = updated as Card;
     const changedLabels = diffs.map((d) => d.label).join(", ");
 
+    // Automatically delete removed old Cloudinary images so no orphans remain
+    const keptPublicIds = new Set(
+      resolvedImages
+        .map((img) => img.public_id)
+        .filter((pid): pid is string => Boolean(pid))
+    );
+    const removedPublicIds = (existing.images ?? [])
+      .map((img) => img.public_id)
+      .filter((pid): pid is string => Boolean(pid))
+      .filter((pid) => !keptPublicIds.has(pid));
+
+    if (removedPublicIds.length > 0) {
+      await deleteCloudinaryImages(removedPublicIds);
+    }
+
     // Insert changelog entry
     const { data: logRow } = await supabase
       .from("card_changelogs")
