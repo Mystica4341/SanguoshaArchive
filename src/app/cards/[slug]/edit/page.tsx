@@ -1,0 +1,41 @@
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { CardForm } from "@/components/CardForm";
+import {
+  getCardDetailBySlug,
+  getFactions,
+  getPacks,
+} from "@/lib/data-service";
+import { getCurrentUserWithProfile } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+export default async function EditCardPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const [{ card }, factions, packs, { user }] = await Promise.all([
+    getCardDetailBySlug(slug),
+    getFactions(),
+    getPacks(),
+    getCurrentUserWithProfile(),
+  ]);
+
+  if (!card) {
+    notFound();
+  }
+
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-sm">Đang tải...</div>}>
+      <CardForm
+        mode="edit"
+        initialCard={card}
+        factions={factions}
+        initialPacks={packs}
+        isLoggedIn={Boolean(user)}
+      />
+    </Suspense>
+  );
+}

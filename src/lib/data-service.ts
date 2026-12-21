@@ -1,0 +1,275 @@
+import { createServerSupabaseClient } from "./supabase/server";
+import { isSupabaseConfigured } from "./supabase/config";
+import {
+  DEMO_CARDS,
+  DEMO_CHANGELOGS,
+  DEMO_COMMENTS,
+  DEMO_FACTIONS,
+  DEMO_PACKS,
+} from "./demo-data";
+import { getEffectiveGameMode, naturalCompare, normalizeName } from "./utils";
+import type {
+  CardChangelog,
+  CardComment,
+  CardWithRelations,
+  Faction,
+  Pack,
+} from "@/types/database";
+
+export async function getFactions(): Promise<Faction[]> {
+  if (!isSupabaseConfigured()) {
+    return DEMO_FACTIONS;
+  }
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return DEMO_FACTIONS;
+
+  const { data, error } = await supabase
+    .from("factions")
+    .select("*")
+    .order("sort_order", { ascending: true })
+    .order("name", { ascending: true });
+
+  if (error || !data) return DEMO_FACTIONS;
+  return data as Faction[];
+}
+
+export async function getPacks(options?: {
+  isDiy?: boolean;
+  gameMode?: "guozhan" | "standard";
+}): Promise<Pack[]> {
+  let packs: Pack[] = [];
+
+  if (!isSupabaseConfigured()) {
+    packs = [...DEMO_PACKS];
+  } else {
+    const supabase = await createServerSupabaseClient();
+    if (!supabase) {
+      packs = [...DEMO_PACKS];
+    } else {
+      let query = supabase
+        .from("packs")
+        .select("*")
+        .order("sort_order", { ascending: true })
+        .order("name", { ascending: true });
+
+      if (typeof options?.isDiy === "boolean") {
+        query = query.eq("is_diy", options.isDiy);
+      }
+
+      const { data, error } = await query;
+      if (error || !data) return [];
+      packs = data as Pack[];
+    }
+  }
+
+  if (typeof options?.isDiy === "boolean" && !isSupabaseConfigured()) {
+    packs = packs.filter((p) => p.is_diy === options.isDiy);
+  }
+  if (options?.gameMode) {
+    packs = packs.filter(
+      (p) =>
+        p.game_mode === "mixed" ||
+        getEffectiveGameMode(p.game_mode) === options.gameMode
+    );
+  }
+  return packs;
+}
+
+export interface CardFilterOptions {
+  isDiy?: boolean;
+  gameMode?: "guozhan" | "standard";
+  factionId?: string;
+  packId?: string;
+  search?: string;
+  sortBy?: "pack_number" | "name" | "updated_at";
+}
+
+export async function getCards(
+  options: CardFilterOptions = {}
+): Promise<CardWithRelations[]> {
+  let cards: CardWithRelations[] = [];
+
+  if (!isSupabaseConfigured()) {
+    cards = [...DEMO_CARDS];
+  } else {
+    const supabase = await createServerSupabaseClient();
+    if (!supabase) {
+      cards = [...DEMO_CARDS];
+    } else {
+      let query = supabase
+        .from("cards")
+        .select(
+          `
+          *,
+          faction:factions!cards_faction_id_fkey(*),
+          secondary_faction:factions!cards_secondary_faction_id_fkey(*),
+          pack:packs!cards_pack_id_fkey(*)
+        `
+        );
+
+      if (typeof options.isDiy === "boolean") {
+        query = query.eq("is_diy", options.isDiy);
+      }
+      if (options.packId) {
+        query = query.eq("pack_id", options.packId);
+      }
+      if (options.factionId) {
+        query = query.or(
+          `faction_id.eq.${options.factionId},secondary_faction_id.eq.${options.factionId}`
+        );
+      }
+
+      const { data, error } = await query;
+      if (error || !data) {
+        cards = [];
+      } else {
+        cards = data as unknown as CardWithRelations[];
+      }
+    }
+  }
+
+  // Client/in-memory filters (for demo mode or full-text search across skills/title/code)
+  if (!isSupabaseConfigured()) {
+    if (typeof options.isDiy === "boolean") {
+      cards = cards.filter((c) => c.is_diy === options.isDiy);
+    }
+    if (options.packId) {
+      cards = cards.filter((c) => c.pack_id === options.packId);
+    }
+    if (options.factionId) {
+      cards = cards.filter(
+        (c) =>
+          c.faction_id === options.factionId ||
+          c.secondary_faction_id === options.factionId
+      );
+    }
+  }
+
+  if (options.gameMode) {
+    cards = cards.filter(
+      (c) =>
+        c.pack?.game_mode === "mixed" ||
+        getEffectiveGameMode(c.pack?.game_mode) === options.gameMode
+    );
+  }
+
+  if (options.search?.trim()) {
+    const q = normalizeName(options.search);
+    const rawLower = options.search.trim().toLowerCase();
+    cards = cards.filter((c) => {
+      const skillText = (c.skills ?? [])
+        .map((s) => `${s.name} ${s.name_zh ?? ""} ${s.description}`)
+        .join(" ");
+      const haystack = normalizeName(
+        `${c.name} ${c.title ?? ""} ${c.card_code ?? ""} ${c.pack_number ?? ""} ${c.companion ?? ""} ${skillText}`
+      );
+      const rawHaystack = `${c.name_zh ?? ""} ${c.title_zh ?? ""} ${c.card_code ?? ""}`.toLowerCase();
+      return haystack.includes(q) || rawHaystack.includes(rawLower);
+    });
+  }
+
+  // Natural sorting
+  const sortBy = options.sortBy ?? "pack_number";
+  cards.sort((a, b) => {
+    if (sortBy === "updated_at") {
+      return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+    }
+    if (sortBy === "name") {
+      return a.name.localeCompare(b.name, "vi");
+    }
+    // Default: sort by Pack order -> natural pack_number -> card_code -> name
+    const packOrderDiff = (a.pack?.sort_order ?? 999) - (b.pack?.sort_order ?? 999);
+    if (packOrderDiff !== 0) return packOrderDiff;
+    const numDiff = naturalCompare(a.pack_number, b.pack_number);
+    if (numDiff !== 0) return numDiff;
+    const codeDiff = naturalCompare(a.card_code, b.card_code);
+    if (codeDiff !== 0) return codeDiff;
+    return a.name.localeCompare(b.name, "vi");
+  });
+
+  return cards;
+}
+
+export async function getCardDetailBySlug(slug: string): Promise<{
+  card: CardWithRelations | null;
+  variants: CardWithRelations[];
+  changelogs: CardChangelog[];
+  comments: CardComment[];
+}> {
+  if (!isSupabaseConfigured()) {
+    const card = DEMO_CARDS.find((c) => c.slug === slug) ?? null;
+    if (!card) {
+      return { card: null, variants: [], changelogs: [], comments: [] };
+    }
+    const variants = DEMO_CARDS.filter(
+      (c) => c.name_normalized === card.name_normalized && c.id !== card.id
+    );
+    const changelogs = DEMO_CHANGELOGS.filter((l) => l.card_id === card.id);
+    const comments = DEMO_COMMENTS.filter((c) => c.card_id === card.id);
+    return { card, variants, changelogs, comments };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) {
+    return { card: null, variants: [], changelogs: [], comments: [] };
+  }
+
+  const { data: cardData, error } = await supabase
+    .from("cards")
+    .select(
+      `
+      *,
+      faction:factions!cards_faction_id_fkey(*),
+      secondary_faction:factions!cards_secondary_faction_id_fkey(*),
+      pack:packs!cards_pack_id_fkey(*),
+      creator:profiles!cards_created_by_fkey(id, display_name, avatar_url, role),
+      updater:profiles!cards_updated_by_fkey(id, display_name, avatar_url, role)
+    `
+    )
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (error || !cardData) {
+    return { card: null, variants: [], changelogs: [], comments: [] };
+  }
+
+  const card = cardData as unknown as CardWithRelations;
+
+  const [variantsRes, logsRes, commentsRes] = await Promise.all([
+    supabase
+      .from("cards")
+      .select(
+        `
+        *,
+        faction:factions!cards_faction_id_fkey(*),
+        secondary_faction:factions!cards_secondary_faction_id_fkey(*),
+        pack:packs!cards_pack_id_fkey(*)
+      `
+      )
+      .eq("name_normalized", card.name_normalized)
+      .neq("id", card.id),
+    supabase
+      .from("card_changelogs")
+      .select("*")
+      .eq("card_id", card.id)
+      .order("created_at", { ascending: false })
+      .limit(50),
+    supabase
+      .from("card_comments")
+      .select(
+        `
+        *,
+        author:profiles!card_comments_user_id_fkey(id, display_name, avatar_url, role)
+      `
+      )
+      .eq("card_id", card.id)
+      .order("created_at", { ascending: false }),
+  ]);
+
+  return {
+    card,
+    variants: (variantsRes.data as unknown as CardWithRelations[]) ?? [],
+    changelogs: (logsRes.data as CardChangelog[]) ?? [],
+    comments: (commentsRes.data as unknown as CardComment[]) ?? [],
+  };
+}

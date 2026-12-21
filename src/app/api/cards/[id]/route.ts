@@ -1,0 +1,223 @@
+import { NextResponse } from "next/server";
+import {
+  createServerSupabaseClient,
+  getCurrentUserWithProfile,
+} from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { cardPayloadSchema } from "../route";
+import { computeCardDiff, extractCardSnapshot } from "@/lib/diff";
+import { normalizeName } from "@/lib/utils";
+import { deleteCloudinaryImages } from "@/lib/cloudinary";
+import { sendDiscordWebhookNotification } from "@/lib/discord";
+import type { Card, CardImage, Faction, Pack } from "@/types/database";
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json(
+      { error: "Chế độ xem trước: Cần cấu hình Supabase để chỉnh sửa lá bài." },
+      { status: 503 }
+    );
+  }
+
+  const { id } = await context.params;
+  const { user, profile } = await getCurrentUserWithProfile();
+  if (!user || !profile) {
+    return NextResponse.json(
+      { error: "Bạn cần đăng nhập để chỉnh sửa lá bài." },
+      { status: 401 }
+    );
+  }
+
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) {
+    return NextResponse.json({ error: "Supabase chưa sẵn sàng." }, { status: 503 });
+  }
+
+  try {
+    const body = await request.json();
+    const parsed = cardPayloadSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Dữ liệu không hợp lệ." },
+        { status: 400 }
+      );
+    }
+
+    const { data: existingData, error: fetchError } = await supabase
+      .from("cards")
+      .select("*")
+      .eq("id", id)
+      .single();
+
+    if (fetchError || !existingData) {
+      return NextResponse.json(
+        { error: "Không tìm thấy lá bài cần sửa." },
+        { status: 404 }
+      );
+    }
+
+    const existing = existingData as Card;
+    const data = parsed.data;
+
+    const [factionsRes, packsRes] = await Promise.all([
+      supabase.from("factions").select("*"),
+      supabase.from("packs").select("*"),
+    ]);
+
+    const factionsMap = new Map<string, Faction>(
+      ((factionsRes.data as Faction[]) ?? []).map((f) => [f.id, f])
+    );
+    const packsMap = new Map<string, Pack>(
+      ((packsRes.data as Pack[]) ?? []).map((p) => [p.id, p])
+    );
+
+    const updatePayload = {
+      card_type: data.card_type,
+      is_diy: data.is_diy,
+      name: data.name,
+      name_normalized: normalizeName(data.name),
+      name_zh: data.name_zh || null,
+      title: data.title || null,
+      title_zh: data.title_zh || null,
+      faction_id: data.faction_id,
+      secondary_faction_id:
+        data.secondary_faction_id && data.secondary_faction_id !== data.faction_id
+          ? data.secondary_faction_id
+          : null,
+      pack_id: data.pack_id,
+      card_code: data.card_code || null,
+      pack_number: data.pack_number || null,
+      hp: data.hp ?? null,
+      hp_max: data.hp_max ?? data.hp ?? null,
+      gender: data.gender,
+      companion: data.companion || null,
+      skills: data.skills,
+      images: data.images,
+      faq_notes: data.faq_notes || null,
+      updated_by: user.id,
+      updated_at: new Date().toISOString(),
+    };
+
+    const diffs = computeCardDiff(existing, updatePayload, {
+      factions: factionsMap,
+      packs: packsMap,
+    });
+
+    if (diffs.length === 0) {
+      return NextResponse.json(
+        { error: "Không phát hiện thay đổi nào so với bản hiện tại." },
+        { status: 400 }
+      );
+    }
+
+    const { data: updated, error: updateError } = await supabase
+      .from("cards")
+      .update(updatePayload)
+      .eq("id", id)
+      .select("*")
+      .single();
+
+    if (updateError || !updated) {
+      return NextResponse.json(
+        { error: updateError?.message || "Cập nhật lá bài thất bại." },
+        { status: 500 }
+      );
+    }
+
+    const updatedCard = updated as Card;
+    const changedLabels = diffs.map((d) => d.label).join(", ");
+
+    // Insert changelog entry
+    const { data: logRow } = await supabase
+      .from("card_changelogs")
+      .insert({
+        card_id: updatedCard.id,
+        action: "update",
+        editor_id: user.id,
+        editor_name: profile.display_name,
+        summary: data.summary || `Đã sửa: ${changedLabels}`,
+        diff: diffs,
+        snapshot_before: extractCardSnapshot(existing),
+        snapshot_after: extractCardSnapshot(updatedCard),
+      })
+      .select("id")
+      .single();
+
+    // Insert in-app notification
+    await supabase.from("notifications").insert({
+      type: "card_edit",
+      title: `Chỉnh sửa Wiki: ${updatedCard.name}${updatedCard.is_diy ? " [DIY]" : ""}`,
+      message: `${profile.display_name} đã sửa ${changedLabels}${data.summary ? ` — "${data.summary}"` : ""}`,
+      card_id: updatedCard.id,
+      card_slug: updatedCard.slug,
+      changelog_id: logRow?.id ?? null,
+      actor_id: user.id,
+      actor_name: profile.display_name,
+    });
+
+    // Optional Discord Webhook
+    await sendDiscordWebhookNotification({
+      action: "update",
+      cardName: updatedCard.name,
+      cardSlug: updatedCard.slug,
+      packName: packsMap.get(updatedCard.pack_id)?.name,
+      isDiy: updatedCard.is_diy,
+      editorName: profile.display_name,
+      summary: data.summary,
+      diffs,
+    });
+
+    return NextResponse.json({ card: updatedCard, diffs });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Lỗi máy chủ.";
+    return NextResponse.json({ error: msg }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ error: "Chưa cấu hình Supabase." }, { status: 503 });
+  }
+
+  const { id } = await context.params;
+  const { profile } = await getCurrentUserWithProfile();
+  if (!profile || profile.role !== "admin") {
+    return NextResponse.json(
+      { error: "Chỉ Admin mới có quyền xóa lá bài." },
+      { status: 403 }
+    );
+  }
+
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) {
+    return NextResponse.json({ error: "Supabase chưa sẵn sàng." }, { status: 503 });
+  }
+
+  const { data: card } = await supabase
+    .from("cards")
+    .select("images")
+    .eq("id", id)
+    .single();
+
+  const { error } = await supabase.from("cards").delete().eq("id", id);
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  // Clean up images from Cloudinary
+  const publicIds = ((card?.images as CardImage[] | null) ?? [])
+    .map((img) => img.public_id)
+    .filter((pid): pid is string => Boolean(pid));
+
+  if (publicIds.length > 0) {
+    await deleteCloudinaryImages(publicIds);
+  }
+
+  return NextResponse.json({ ok: true });
+}

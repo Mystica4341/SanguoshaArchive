@@ -1,0 +1,132 @@
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+import type { CardImage } from "@/types/database";
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+/**
+ * Strip Vietnamese diacritics & normalize whitespace for variant matching.
+ * Example: "Tào Tháo" -> "tao thao"
+ */
+export function normalizeName(input: string): string {
+  return input
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "d")
+    .toLowerCase()
+    .replace(/[^a-z0-9\u4e00-\u9fff]+/g, " ")
+    .trim();
+}
+
+export function slugify(input: string): string {
+  return normalizeName(input)
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+/**
+ * Natural alphanumeric comparator for manually entered pack numbers & card codes.
+ * Ensures "2" comes before "10", "TRẬN-2" before "TRẬN-10".
+ */
+export function naturalCompare(a?: string | null, b?: string | null): number {
+  const strA = (a ?? "").trim();
+  const strB = (b ?? "").trim();
+  if (!strA && !strB) return 0;
+  if (!strA) return 1;
+  if (!strB) return -1;
+
+  return strA.localeCompare(strB, "vi", {
+    numeric: true,
+    sensitivity: "base",
+  });
+}
+
+export function formatHp(hp?: number | null, hpMax?: number | null): string {
+  if (hp === null || hp === undefined) return "—";
+  const fmt = (n: number) => (Number.isInteger(n) ? `${n}` : `${n}`);
+  if (hpMax !== null && hpMax !== undefined && hpMax !== hp) {
+    return `${fmt(hp)}/${fmt(hpMax)}`;
+  }
+  return fmt(hp);
+}
+
+export function formatDateVi(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat("vi-VN", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+export function formatRelativeTimeVi(iso: string): string {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const diffSec = Math.max(0, Math.floor(diffMs / 1000));
+  if (diffSec < 60) return "Vừa xong";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} phút trước`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr} giờ trước`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 30) return `${diffDay} ngày trước`;
+  return formatDateVi(iso);
+}
+
+export function getPrimaryImage(images?: CardImage[] | null): CardImage | null {
+  if (!images || images.length === 0) return null;
+  return images.find((img) => img.is_primary) ?? images[0];
+}
+
+export const SKILL_TAG_OPTIONS = [
+  "Chủ Động",
+  "Bị Động",
+  "Tỏa Định Kỹ",
+  "Hạn Định Kỹ",
+  "Giác Tỉnh Kỹ",
+  "Chủ Công Kỹ",
+  "Chuyển Hoán Kỹ",
+  "Sứ Mệnh Kỹ",
+  "Trận Pháp Kỹ",
+  "Chủ Tướng Kỹ",
+  "Phó Tướng Kỹ",
+  "Quốc Chiến",
+  "DIY",
+] as const;
+
+export const GAME_MODE_LABELS: Record<string, string> = {
+  guozhan: "Quốc Chiến",
+  standard: "Vương Triều",
+  mixed: "Vương Triều & Quốc Chiến",
+  diy: "Vương Triều",
+};
+
+export function getEffectiveGameMode(
+  gameMode?: string | null
+): "guozhan" | "standard" {
+  return gameMode === "guozhan" ? "guozhan" : "standard";
+}
+
+export function getInitials(name?: string | null): string {
+  const cleaned = (name ?? "").trim();
+  if (!cleaned) return "?";
+  const parts = cleaned.split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+export const GENDER_LABELS: Record<string, string> = {
+  male: "Nam",
+  female: "Nữ",
+  unknown: "Không rõ",
+};

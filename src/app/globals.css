@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-canvas: #f6f2e9;
+  --bg-surface: #ffffff;
+  --bg-elevated: #efe9dc;
+  --text-primary: #1b1815;
+  --text-secondary: #575046;
+  --border-subtle: rgba(154, 111, 31, 0.22);
+  --accent-gold: #a47521;
+  --accent-gold-soft: rgba(164, 117, 33, 0.12);
+}
+
+.dark {
+  --bg-canvas: #0b0d13;
+  --bg-surface: #121622;
+  --bg-elevated: #191f30;
+  --text-primary: #efe9dc;
+  --text-secondary: #9ba3b4;
+  --border-subtle: rgba(203, 161, 83, 0.22);
+  --accent-gold: #d4aa58;
+  --accent-gold-soft: rgba(212, 170, 88, 0.12);
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+}
+
+.font-serif-title {
+  font-family: var(--font-serif), Georgia, serif;
+}
+
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.surface-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.gold-border {
+  border-color: var(--border-subtle);
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(180, 145, 76, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(180, 145, 76, 0.45);
+}
