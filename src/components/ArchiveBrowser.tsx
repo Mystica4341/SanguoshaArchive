@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  Check,
+  ChevronDown,
   Crown,
   Download,
   Edit3,
@@ -55,15 +57,31 @@ export function ArchiveBrowser({
   const [packs, setPacks] = useState<Pack[]>(initialPacks);
 
   // Sub-category filter:
-  // - Inside guozhan / vuong-trieu: default to "official" (keep DIY separated under its own tab/toggle)
+  // - Inside guozhan / vuong-trieu: default to "all" (Official + DIY cards; Official Packs in chip bar, DIY Packs in dedicated searchable popover)
   // - Inside diy: filter Quốc Chiến vs Vương Triều
-  const [diyFilter, setDiyFilter] = useState<"official" | "diy">("official");
+  const [diyFilter, setDiyFilter] = useState<"all" | "official" | "diy">("all");
   const [diyModeFilter, setDiyModeFilter] = useState<
     "all" | "guozhan" | "standard"
   >("all");
 
   const [selectedFactionId, setSelectedFactionId] = useState<string>("all");
   const [selectedPackId, setSelectedPackId] = useState<string>("all");
+  const [diyPopoverOpen, setDiyPopoverOpen] = useState(false);
+  const [diyPackSearch, setDiyPackSearch] = useState("");
+  const diyPopoverRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (
+        diyPopoverRef.current &&
+        !diyPopoverRef.current.contains(e.target as Node)
+      ) {
+        setDiyPopoverOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, []);
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<"pack_number" | "name" | "updated_at">(
     "pack_number"
@@ -85,11 +103,22 @@ export function ArchiveBrowser({
 
   const isDiyTab = mode === "diy";
 
-  // Visible packs according to current top filter
-  const visiblePacks = useMemo(() => {
+  // Split visible packs cleanly into Official Packs (horizontal chip bar) & DIY Packs (dedicated searchable popover)
+  const officialPacks = useMemo(() => {
+    if (isDiyTab) return [];
+    const targetMode = mode === "guozhan" ? "guozhan" : "standard";
+    return packs.filter(
+      (p) =>
+        !p.is_diy &&
+        (p.game_mode === "mixed" ||
+          getEffectiveGameMode(p.game_mode) === targetMode)
+    );
+  }, [packs, isDiyTab, mode]);
+
+  const diyPacks = useMemo(() => {
     return packs.filter((p) => {
+      if (!p.is_diy) return false;
       if (isDiyTab) {
-        if (!p.is_diy) return false;
         if (
           diyModeFilter !== "all" &&
           p.game_mode !== "mixed" &&
@@ -99,19 +128,29 @@ export function ArchiveBrowser({
         }
         return true;
       }
-      // Inside guozhan or vuong-trieu tab
       const targetMode = mode === "guozhan" ? "guozhan" : "standard";
-      if (
-        p.game_mode !== "mixed" &&
-        getEffectiveGameMode(p.game_mode) !== targetMode
-      ) {
-        return false;
-      }
-      if (diyFilter === "official" && p.is_diy) return false;
-      if (diyFilter === "diy" && !p.is_diy) return false;
-      return true;
+      return (
+        p.game_mode === "mixed" ||
+        getEffectiveGameMode(p.game_mode) === targetMode
+      );
     });
-  }, [packs, isDiyTab, mode, diyFilter, diyModeFilter]);
+  }, [packs, isDiyTab, mode, diyModeFilter]);
+
+  const filteredDiyPacks = useMemo(() => {
+    const q = normalizeName(diyPackSearch);
+    if (!q) return diyPacks;
+    return diyPacks.filter((p) =>
+      normalizeName(`${p.name} ${p.code_prefix ?? ""} ${p.description ?? ""}`).includes(q)
+    );
+  }, [diyPacks, diyPackSearch]);
+
+  const packCardCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const c of initialCards) {
+      counts[c.pack_id] = (counts[c.pack_id] ?? 0) + 1;
+    }
+    return counts;
+  }, [initialCards]);
 
   // Cards scoped by top-level sub-filter (before faction & pack selection)
   const scopedCards = useMemo(() => {
@@ -212,7 +251,7 @@ export function ArchiveBrowser({
       (profile.role === "admin" || selectedPackObj.created_by === profile.id)
   );
 
-  const openCreatePackModal = () => {
+  const openCreatePackModal = (forceIsDiy?: boolean) => {
     setEditingPack(null);
     setPackFormName("");
     setPackFormPrefix("");
@@ -224,8 +263,13 @@ export function ArchiveBrowser({
         ? "standard"
         : "guozhan"
     );
-    setPackFormIsDiy(isDiyTab || diyFilter === "diy");
+    setPackFormIsDiy(
+      typeof forceIsDiy === "boolean"
+        ? forceIsDiy
+        : isDiyTab || diyFilter === "diy"
+    );
     setPackError(null);
+    setDiyPopoverOpen(false);
     setPackModalOpen(true);
   };
 
@@ -393,6 +437,10 @@ export function ArchiveBrowser({
               {(
                 [
                   {
+                    key: "all",
+                    label: `Tất cả (${initialCards.length})`,
+                  },
+                  {
                     key: "official",
                     label: `Chính thức (${initialCards.filter((c) => !c.is_diy).length})`,
                   },
@@ -526,23 +574,195 @@ export function ArchiveBrowser({
             )}
           </div>
 
-          <div className="md:col-span-3">
-            <select
-              value={selectedPackId}
-              onChange={(e) => setSelectedPackId(e.target.value)}
-              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm focus:border-[var(--accent-gold)] focus:outline-none"
-            >
-              <option value="all">
-                Tất cả Pack ({visiblePacks.length})
-              </option>
-              {visiblePacks.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                  {p.is_diy ? " [DIY]" : ""}
-                  {p.code_prefix ? ` (${p.code_prefix})` : ""}
+          {/* Dedicated Searchable DIY Pack Popover (keeps Official Pack chip row completely clean!) */}
+          <div className="md:col-span-3 relative" ref={diyPopoverRef}>
+            {isDiyTab || diyFilter !== "official" ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setDiyPopoverOpen((v) => !v)}
+                  className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                    selectedPackObj?.is_diy
+                      ? "border-amber-400 bg-amber-500/15 text-amber-300"
+                      : "border-amber-500/35 bg-[var(--bg-canvas)] text-amber-300/90 hover:border-amber-400"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                    <span className="truncate">
+                      {selectedPackObj?.is_diy
+                        ? `DIY: ${selectedPackObj.name}`
+                        : `Pack DIY (${diyPacks.length})`}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-1 shrink-0">
+                    {selectedPackObj?.is_diy && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedPackId("all");
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.stopPropagation();
+                            setSelectedPackId("all");
+                          }
+                        }}
+                        className="rounded p-0.5 hover:bg-black/30"
+                        title="Bỏ lọc Pack DIY"
+                      >
+                        <X className="h-3 w-3" />
+                      </span>
+                    )}
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${
+                        diyPopoverOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </span>
+                </button>
+
+                {diyPopoverOpen && (
+                  <div className="absolute left-0 right-0 sm:w-80 z-30 mt-2 rounded-xl surface-card shadow-2xl border border-amber-500/40 overflow-hidden">
+                    <div className="p-2.5 border-b gold-border bg-[var(--bg-elevated)]/60">
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                        <input
+                          type="text"
+                          value={diyPackSearch}
+                          onChange={(e) => setDiyPackSearch(e.target.value)}
+                          placeholder="Tìm Pack DIY theo tên, mã..."
+                          className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] py-1.5 pl-8 pr-3 text-xs focus:border-amber-400 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="max-h-60 overflow-y-auto divide-y divide-[var(--border-subtle)]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedPackId("all");
+                          setDiyPopoverOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between px-3 py-2 text-xs cursor-pointer transition-colors ${
+                          selectedPackId === "all"
+                            ? "bg-amber-500/15 text-amber-300 font-semibold"
+                            : "hover:bg-[var(--bg-elevated)]"
+                        }`}
+                      >
+                        <span>Tất cả Pack DIY ({diyPacks.length})</span>
+                        {selectedPackId === "all" && (
+                          <Check className="h-3.5 w-3.5 text-amber-400" />
+                        )}
+                      </button>
+
+                      {filteredDiyPacks.length === 0 ? (
+                        <p className="p-4 text-center text-xs text-[var(--text-secondary)]">
+                          Không tìm thấy Pack DIY nào.
+                        </p>
+                      ) : (
+                        filteredDiyPacks.map((p) => {
+                          const active = selectedPackId === p.id;
+                          const canEdit =
+                            profile &&
+                            (profile.role === "admin" ||
+                              p.created_by === profile.id);
+                          return (
+                            <div
+                              key={p.id}
+                              className={`flex items-center justify-between gap-2 px-3 py-2 text-xs transition-colors ${
+                                active
+                                  ? "bg-amber-500/15 text-amber-300"
+                                  : "hover:bg-[var(--bg-elevated)]"
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedPackId(active ? "all" : p.id);
+                                  setDiyPopoverOpen(false);
+                                }}
+                                className="flex flex-1 items-center justify-between gap-2 text-left min-w-0 cursor-pointer"
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <Sparkles className="h-3 w-3 shrink-0 text-amber-400" />
+                                    <span className="font-semibold truncate">
+                                      {p.name}
+                                    </span>
+                                  </div>
+                                  {p.code_prefix && (
+                                    <span className="text-[10px] font-mono text-[var(--text-secondary)]">
+                                      [{p.code_prefix}] •{" "}
+                                      {GAME_MODE_LABELS[getEffectiveGameMode(p.game_mode)]}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="shrink-0 rounded bg-black/25 px-1.5 py-0.5 text-[10px] text-[var(--text-secondary)]">
+                                  {packCardCounts[p.id] ?? 0} lá
+                                </span>
+                              </button>
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDiyPopoverOpen(false);
+                                    openEditPackModal(p);
+                                  }}
+                                  className="shrink-0 rounded p-1 text-[var(--text-secondary)] hover:text-amber-300 cursor-pointer"
+                                  title="Sửa Pack DIY này"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    <div className="p-2 border-t gold-border bg-[var(--bg-elevated)]/60">
+                      {profile ? (
+                        <button
+                          type="button"
+                          onClick={() => openCreatePackModal(true)}
+                          className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-500 py-1.5 text-xs font-semibold text-neutral-950 hover:opacity-90 cursor-pointer"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          Thêm Pack DIY mới
+                        </button>
+                      ) : (
+                        <Link
+                          href="/login"
+                          className="flex w-full items-center justify-center gap-1.5 rounded-lg border gold-border py-1.5 text-xs text-[var(--text-secondary)] hover:text-amber-300"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          Đăng nhập để thêm Pack DIY
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <select
+                value={selectedPackId}
+                onChange={(e) => setSelectedPackId(e.target.value)}
+                className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm focus:border-[var(--accent-gold)] focus:outline-none"
+              >
+                <option value="all">
+                  Tất cả Pack Chính thức ({officialPacks.length})
                 </option>
-              ))}
-            </select>
+                {officialPacks.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                    {p.code_prefix ? ` (${p.code_prefix})` : ""}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           <div className="md:col-span-2">
@@ -589,75 +809,76 @@ export function ArchiveBrowser({
           </div>
         </div>
 
-        {/* Level 3: Pack Chips + Inline "+ Thêm Pack" for any logged-in user! */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)] shrink-0 mr-1">
-            Pack:
-          </span>
-          <button
-            type="button"
-            onClick={() => setSelectedPackId("all")}
-            className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-              selectedPackId === "all"
-                ? "bg-[var(--accent-gold-soft)] text-[var(--accent-gold)] border border-[var(--accent-gold)]/40"
-                : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            }`}
-          >
-            Tất cả
-          </button>
-          {visiblePacks.map((p) => {
-            const active = selectedPackId === p.id;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setSelectedPackId(active ? "all" : p.id)}
-                className={`inline-flex items-center gap-1 shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-                  active
-                    ? "bg-[var(--accent-gold)] text-neutral-950 font-semibold"
-                    : p.is_diy
-                    ? "border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
-                    : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {p.is_diy && <Sparkles className="h-3 w-3" />}
-                {p.name}
-              </button>
-            );
-          })}
+        {/* Level 3: Official Pack Chips ONLY (keeps chip row clean & never cluttered by DIY packs!) */}
+        {!isDiyTab && diyFilter !== "diy" && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)] shrink-0 mr-1">
+              Pack chính thức:
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedPackId("all")}
+              className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                selectedPackId === "all"
+                  ? "bg-[var(--accent-gold-soft)] text-[var(--accent-gold)] border border-[var(--accent-gold)]/40"
+                  : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              Tất cả
+            </button>
+            {officialPacks.map((p) => {
+              const active = selectedPackId === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setSelectedPackId(active ? "all" : p.id)}
+                  className={`inline-flex items-center gap-1 shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                    active
+                      ? "bg-[var(--accent-gold)] text-neutral-950 font-semibold"
+                      : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {p.name}
+                </button>
+              );
+            })}
 
-          {profile ? (
-            <div className="inline-flex items-center gap-1.5 ml-1">
-              <button
-                type="button"
-                onClick={openCreatePackModal}
-                className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--accent-gold)]/60 bg-[var(--accent-gold-soft)]/50 px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-gold)] hover:bg-[var(--accent-gold-soft)] cursor-pointer"
-              >
-                <Plus className="h-3 w-3" />
-                Thêm Pack
-              </button>
-              {canEditSelectedPack && selectedPackObj && (
+            {profile ? (
+              <div className="inline-flex items-center gap-1.5 ml-1">
                 <button
                   type="button"
-                  onClick={() => openEditPackModal(selectedPackObj)}
-                  className="inline-flex items-center gap-1 rounded-full border gold-border px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--accent-gold)] cursor-pointer"
-                  title="Chỉnh sửa Pack do bạn tạo"
+                  onClick={() => openCreatePackModal(false)}
+                  className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--accent-gold)]/60 bg-[var(--accent-gold-soft)]/50 px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-gold)] hover:bg-[var(--accent-gold-soft)] cursor-pointer"
                 >
-                  <Edit3 className="h-3 w-3" />
-                  Sửa Pack này
+                  <Plus className="h-3 w-3" />
+                  Thêm Pack
                 </button>
-              )}
-            </div>
-          ) : (
-            <Link
-              href="/login"
-              className="ml-1 inline-flex items-center gap-1 rounded-full border border-dashed gold-border px-2.5 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--accent-gold)]"
-            >
-              <Plus className="h-3 w-3" />
-              Đăng nhập để thêm Pack
-            </Link>
-          )}
-        </div>
+                {canEditSelectedPack &&
+                  selectedPackObj &&
+                  !selectedPackObj.is_diy && (
+                    <button
+                      type="button"
+                      onClick={() => openEditPackModal(selectedPackObj)}
+                      className="inline-flex items-center gap-1 rounded-full border gold-border px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--accent-gold)] cursor-pointer"
+                      title="Chỉnh sửa Pack do bạn tạo"
+                    >
+                      <Edit3 className="h-3 w-3" />
+                      Sửa Pack này
+                    </button>
+                  )}
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                className="ml-1 inline-flex items-center gap-1 rounded-full border border-dashed gold-border px-2.5 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--accent-gold)]"
+              >
+                <Plus className="h-3 w-3" />
+                Đăng nhập để thêm Pack
+              </Link>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Results Header */}
@@ -671,6 +892,7 @@ export function ArchiveBrowser({
         </span>
         {(selectedFactionId !== "all" ||
           selectedPackId !== "all" ||
+          diyFilter !== "all" ||
           diyModeFilter !== "all" ||
           search) && (
           <button
@@ -678,6 +900,7 @@ export function ArchiveBrowser({
             onClick={() => {
               setSelectedFactionId("all");
               setSelectedPackId("all");
+              setDiyFilter("all");
               setDiyModeFilter("all");
               setSearch("");
             }}
