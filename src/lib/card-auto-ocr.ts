@@ -41,8 +41,13 @@ const SKILL_TAG_DETECTORS: Array<{ re: RegExp; tag: string }> = [
   { re: /tỏa\s*định\s*kỹ|toa\s*dinh\s*ky|锁定技|鎖定技/i, tag: "Tỏa Định Kỹ" },
   { re: /hạn\s*định\s*kỹ|han\s*dinh\s*ky|限定技/i, tag: "Hạn Định Kỹ" },
   { re: /giác\s*tỉnh\s*kỹ|giac\s*tinh\s*ky|觉醒技|覺醒技/i, tag: "Giác Tỉnh Kỹ" },
+  { re: /ẩn\s*nặc\s*kỹ|an\s*nac\s*ky|隐匿技|隱匿技/i, tag: "Ẩn Nặc Kỹ" },
   { re: /chủ\s*công\s*kỹ|chu\s*cong\s*ky|主公技/i, tag: "Chủ Công Kỹ" },
+  { re: /quân\s*chủ\s*kỹ|quan\s*chu\s*ky|君主技/i, tag: "Quân Chủ Kỹ" },
   { re: /trận\s*pháp\s*kỹ|tran\s*phap\s*ky|阵法技|陣法技/i, tag: "Trận Pháp Kỹ" },
+  { re: /vận\s*luật\s*kỹ|van\s*luat\s*ky|韵律技|韻律技/i, tag: "Vận Luật Kỹ" },
+  { re: /súc\s*lực\s*kỹ|suc\s*luc\s*ky|蓄力技/i, tag: "Súc Lực Kỹ" },
+  { re: /dã\s*tâm\s*kỹ|da\s*tam\s*ky|野心技/i, tag: "Dã Tâm Kỹ" },
   { re: /chuyển\s*hoán\s*kỹ|chuyen\s*hoan\s*ky|转换技|轉換技/i, tag: "Chuyển Hoán Kỹ" },
   { re: /sứ\s*mệnh\s*kỹ|su\s*menh\s*ky|使命技/i, tag: "Sứ Mệnh Kỹ" },
 ];

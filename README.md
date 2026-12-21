@@ -29,9 +29,9 @@ A web archive, community wiki, and client-side OCR workspace for indexing, brows
 ## Tech Stack
 
 - **Framework:** Next.js (App Router, TypeScript, Tailwind CSS)
-- **Database & Auth:** Supabase (PostgreSQL, Row Level Security, Email/Password + Google & Discord OAuth)
+- **Database & Auth:** Supabase, Discord Auth
 - **Image Storage:** Cloudinary
-- **OCR Engine:** Tesseract.js (Browser WebAssembly — unlimited, no server required)
+- **OCR Engine:** Tesseract.js
 - **Deployment:** Vercel
 
 ## Getting Started
@@ -39,6 +39,12 @@ A web archive, community wiki, and client-side OCR workspace for indexing, brows
 See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 ## Changelog
+
+### v0.10.0
+- **Edit Proposal & Approval Workflow (`Đề xuất chỉnh sửa`):** Added a dedicated **Propose Edit** button (`/cards/[slug]/propose`) on every card detail page completely separate from direct Wiki editing (`Sửa Wiki`):
+  - **Role-Based Permissions:** Admins can directly edit any card and review all proposals; DIY card creators can directly edit and review proposals on their own DIY cards; all logged-in members submit structured Edit Proposals with auto-computed `Old → New` diffs and reasons.
+  - **Proposer Identity & Credit:** Every proposal displays the proposer's **Avatar/Logo, Display Name, and Role badge** in the card detail **Proposals** tab and the new **Pending Proposals** queue tab in `/admin`. Approved proposals automatically apply to the card, record a Change Log entry crediting the proposer's Avatar & Name, send in-app bell & Discord Webhook notifications, and clean up any orphaned Cloudinary images on rejection/withdrawal.
+- **Modular Component Refactoring:** Split all 4 oversized components (>1,000 lines) into focused, maintainable sub-components under `src/components/card-form/`, `src/components/card-detail/`, `src/components/admin/`, and `src/components/archive/`.
 
 ### v0.9.4
 - **Zero-Lag Skill Spell-Checker Engine (~500x Faster):** Rewrote `src/lib/skill-spellcheck.ts` with pre-compiled lowercased/accent-stripped JSON indexes, reusable flat `Float32Array` DP rows with O(1) OCR character-pair lookup and early-bailout cutoffs, length/word-overlap pre-filtering, memoized Vietnamese syllable validation, and an 80-entry LRU cache (~1.6ms uncached / ~0.03ms cached per skill), paired with a 320ms typing debounce in `CardForm.tsx` (instant updates on 1-click fixes and OCR apply).

@@ -57,6 +57,21 @@ export async function PATCH(
     }
 
     const existing = existingData as Card;
+
+    // Permission check: Only Admin OR creator of a DIY card can directly edit
+    const canDirectEdit =
+      profile.role === "admin" ||
+      (existing.is_diy && existing.created_by === user.id);
+    if (!canDirectEdit) {
+      return NextResponse.json(
+        {
+          error:
+            "Chỉ Admin (hoặc chủ lá bài DIY này) mới được sửa trực tiếp. Vui lòng dùng nút 'Đề xuất chỉnh sửa' để gửi xét duyệt.",
+        },
+        { status: 403 }
+      );
+    }
+
     const data = parsed.data;
 
     // Preserve real original Cloudinary url & public_id for any existing image ID

@@ -2,7 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, CheckCheck, Edit3, MessageSquare, PlusCircle, RotateCcw } from "lucide-react";
+import {
+  Bell,
+  CheckCheck,
+  CheckCircle2,
+  Edit3,
+  GitPullRequest,
+  MessageSquare,
+  PlusCircle,
+  RotateCcw,
+  XCircle,
+} from "lucide-react";
 import type { NotificationItem } from "@/types/database";
 import { formatRelativeTimeVi } from "@/lib/utils";
 
@@ -84,9 +94,27 @@ export function NotificationBell({ isLoggedIn }: { isLoggedIn: boolean }) {
         return <RotateCcw className="h-4 w-4 text-purple-400 shrink-0" />;
       case "comment_new":
         return <MessageSquare className="h-4 w-4 text-sky-400 shrink-0" />;
+      case "proposal_new":
+        return <GitPullRequest className="h-4 w-4 text-sky-400 shrink-0" />;
+      case "proposal_approved":
+        return <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />;
+      case "proposal_rejected":
+        return <XCircle className="h-4 w-4 text-red-400 shrink-0" />;
       default:
         return <Edit3 className="h-4 w-4 text-amber-400 shrink-0" />;
     }
+  };
+
+  const getNotificationHref = (n: NotificationItem) => {
+    if (!n.card_slug) return "/";
+    if (
+      n.type === "proposal_new" ||
+      n.type === "proposal_approved" ||
+      n.type === "proposal_rejected"
+    ) {
+      return `/cards/${n.card_slug}?tab=proposals`;
+    }
+    return `/cards/${n.card_slug}`;
   };
 
   return (
@@ -140,7 +168,7 @@ export function NotificationBell({ isLoggedIn }: { isLoggedIn: boolean }) {
               items.map((n) => (
                 <Link
                   key={n.id}
-                  href={n.card_slug ? `/cards/${n.card_slug}` : "/"}
+                  href={getNotificationHref(n)}
                   onClick={() => {
                     if (!n.is_read) markOneRead(n.id);
                     setOpen(false);

@@ -116,16 +116,48 @@ export const SKILL_TAG_OPTIONS = [
   "Tỏa Định Kỹ",
   "Hạn Định Kỹ",
   "Giác Tỉnh Kỹ",
+  "Ẩn Nặc Kỹ",
   "Chủ Công Kỹ",
+  "Quân Chủ Kỹ",
   "Chuyển Hoán Kỹ",
   "Sứ Mệnh Kỹ",
   "Trận Pháp Kỹ",
+  "Vận Luật Kỹ",
+  "Súc Lực Kỹ",
+  "Dã Tâm Kỹ",
   "Chủ Tướng Kỹ",
   "Phó Tướng Kỹ",
+  "Hoành Trí",
   "Diễn Sinh Kỹ",
   "Quốc Chiến",
   "DIY",
 ] as const;
+
+/**
+ * Dark-mode-readable equivalents matching the official Sanguosha VN card-making color guide.
+ */
+export const SKILL_TAG_DEFAULT_COLORS: Record<string, string | null> = {
+  "Chủ Động": null,
+  "Bị Động": null,
+  "Tỏa Định Kỹ": "#5b8def", // Deep Navy (#0B285D)
+  "Hạn Định Kỹ": "#3b9eff", // Royal Blue (#1554C4)
+  "Giác Tỉnh Kỹ": "#a855f7", // Purple (#632294)
+  "Ẩn Nặc Kỹ": "#c084fc", // Violet (#7030A0)
+  "Chủ Công Kỹ": "#f59e0b", // Warm Gold-Orange (#E69521)
+  "Quân Chủ Kỹ": "#f59e0b", // Warm Gold-Orange (#E69521)
+  "Chuyển Hoán Kỹ": "#84cc16", // Olive Forest Green (#1A4E00)
+  "Sứ Mệnh Kỹ": "#5b8def", // Deep Navy (#0B285D)
+  "Trận Pháp Kỹ": "#a855f7", // Purple (#632294)
+  "Vận Luật Kỹ": "#38bdf8", // Cyan Teal (#4BACC6)
+  "Súc Lực Kỹ": "#22c55e", // Vivid Green (#00B050)
+  "Dã Tâm Kỹ": "#c084fc", // Violet (#7030A0)
+  "Chủ Tướng Kỹ": "#60a5fa", // Steel Ocean Blue (#1F497D)
+  "Phó Tướng Kỹ": "#3b9eff", // Royal Blue (#1554C4)
+  "Hoành Trí": "#6c9bd2", // Steel Blue (#365F91)
+  "Diễn Sinh Kỹ": "#171717", // Jet Black pill + #f1e74f yellow text
+  "Quốc Chiến": null,
+  DIY: "#d97706",
+};
 
 export const SKILL_FREQUENCY_OPTIONS = [
   "Giai đoạn ra bài 1 lần",

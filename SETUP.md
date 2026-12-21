@@ -20,8 +20,10 @@ Open `http://localhost:3000`. Without `.env.local` configured, the app automatic
 1. Create a free project at [supabase.com](https://supabase.com).
 2. Open **SQL Editor** in the Supabase Dashboard and run the migration files in order:
    - `supabase/migrations/001_initial_schema.sql` — creates all tables, Row Level Security (RLS) policies, table `GRANT` privileges, and the trigger that automatically promotes the **first registered user** to `admin`.
+   - `supabase/migrations/002_user_packs_and_modes.sql` — enables community pack creation and game-mode pack filtering.
+   - `supabase/migrations/003_admin_ban_and_skill_taxonomy.sql` — adds account ban system and dynamic skill taxonomy tables.
+   - `supabase/migrations/004_edit_proposals.sql` — adds the `card_edit_proposals` table, proposer credits on `card_changelogs`, proposal notification types, and updated RLS rules.
    - `supabase/seed.sql` — seeds the 5 default factions (*Wei, Shu, Wu, Qun, Jin*), Official & DIY packs, and sample cards.
-   - *(If upgrading an existing database created before migration 002, also run `supabase/migrations/002_user_packs_and_modes.sql`.)*
 3. Copy your credentials from Supabase Dashboard:
    - **Project URL (`NEXT_PUBLIC_SUPABASE_URL`):** Go to **Settings → Data API** (or click **Connect → App Frameworks → Next.js**) and copy the base Project URL (`https://<project-ref>.supabase.co` — **without** `/rest/v1/`).
    - **Publishable / Anon Key (`NEXT_PUBLIC_SUPABASE_ANON_KEY`):** Go to **Settings → API Keys** and copy the **Publishable key** (`sb_publishable_...`) or legacy `anon` key.

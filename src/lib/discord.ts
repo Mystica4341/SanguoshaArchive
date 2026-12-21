@@ -2,12 +2,19 @@ import type { ChangeLogDiffItem } from "@/types/database";
 import { createServerSupabaseClient } from "./supabase/server";
 
 interface DiscordNotifyInput {
-  action: "create" | "update" | "rollback";
+  action:
+    | "create"
+    | "update"
+    | "rollback"
+    | "proposal_new"
+    | "proposal_approved"
+    | "proposal_rejected";
   cardName: string;
   cardSlug: string;
   packName?: string;
   isDiy?: boolean;
   editorName: string;
+  proposerName?: string;
   summary?: string | null;
   diffs?: ChangeLogDiffItem[];
 }
@@ -48,6 +55,9 @@ export async function sendDiscordWebhookNotification(
     create: { title: "Thêm lá bài mới", color: 0x16a34a },
     update: { title: "Cập nhật lá bài (Wiki)", color: 0xd97706 },
     rollback: { title: "Khôi phục phiên bản (Rollback)", color: 0x9333ea },
+    proposal_new: { title: "Đề xuất chỉnh sửa mới (Chờ duyệt)", color: 0x0284c7 },
+    proposal_approved: { title: "Đã duyệt đề xuất chỉnh sửa", color: 0x10b981 },
+    proposal_rejected: { title: "Đã từ chối đề xuất chỉnh sửa", color: 0xef4444 },
   }[input.action];
 
   const diffPreview = (input.diffs ?? [])
@@ -68,6 +78,9 @@ export async function sendDiscordWebhookNotification(
         description:
           [
             input.packName ? `**Pack:** ${input.packName}` : null,
+            input.proposerName
+              ? `**Người đề xuất:** ${input.proposerName}`
+              : null,
             `**Người thực hiện:** ${input.editorName}`,
             input.summary ? `**Ghi chú:** ${input.summary}` : null,
             diffPreview ? `\n**Thay đổi phát hiện:**\n${diffPreview}` : null,

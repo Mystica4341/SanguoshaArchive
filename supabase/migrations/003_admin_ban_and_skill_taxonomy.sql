@@ -94,34 +94,40 @@ create policy "Admins can manage skill taxonomy" on public.skill_taxonomy
 grant select on public.skill_taxonomy to anon, authenticated;
 grant insert, update, delete on public.skill_taxonomy to authenticated;
 
--- Seed default Skill Tags
+-- Seed default Skill Tags (dark-mode-readable hues matching official Sanguosha VN color guide)
 insert into public.skill_taxonomy (kind, name, color_hex, sort_order)
 values
   ('tag', 'Chủ Động', null, 1),
   ('tag', 'Bị Động', null, 2),
-  ('tag', 'Tỏa Định Kỹ', '#2563eb', 3),
-  ('tag', 'Hạn Định Kỹ', '#ea580c', 4),
-  ('tag', 'Giác Tỉnh Kỹ', '#9333ea', 5),
-  ('tag', 'Chủ Công Kỹ', '#ca8a04', 6),
-  ('tag', 'Chuyển Hoán Kỹ', '#0891b2', 7),
-  ('tag', 'Sứ Mệnh Kỹ', '#db2777', 8),
-  ('tag', 'Trận Pháp Kỹ', '#7c3aed', 9),
-  ('tag', 'Chủ Tướng Kỹ', '#1d4ed8', 10),
-  ('tag', 'Phó Tướng Kỹ', '#0d9488', 11),
-  ('tag', 'Diễn Sinh Kỹ', '#171717', 12),
-  ('tag', 'Quốc Chiến', null, 13),
-  ('tag', 'DIY', '#d97706', 14)
+  ('tag', 'Tỏa Định Kỹ', '#5b8def', 3),
+  ('tag', 'Hạn Định Kỹ', '#3b9eff', 4),
+  ('tag', 'Giác Tỉnh Kỹ', '#a855f7', 5),
+  ('tag', 'Ẩn Nặc Kỹ', '#c084fc', 6),
+  ('tag', 'Chủ Công Kỹ', '#f59e0b', 7),
+  ('tag', 'Quân Chủ Kỹ', '#f59e0b', 8),
+  ('tag', 'Chuyển Hoán Kỹ', '#84cc16', 9),
+  ('tag', 'Sứ Mệnh Kỹ', '#5b8def', 10),
+  ('tag', 'Trận Pháp Kỹ', '#a855f7', 11),
+  ('tag', 'Vận Luật Kỹ', '#38bdf8', 12),
+  ('tag', 'Súc Lực Kỹ', '#22c55e', 13),
+  ('tag', 'Dã Tâm Kỹ', '#c084fc', 14),
+  ('tag', 'Chủ Tướng Kỹ', '#60a5fa', 15),
+  ('tag', 'Phó Tướng Kỹ', '#3b9eff', 16),
+  ('tag', 'Hoành Trí', '#6c9bd2', 17),
+  ('tag', 'Diễn Sinh Kỹ', '#171717', 18),
+  ('tag', 'Quốc Chiến', null, 19),
+  ('tag', 'DIY', '#d97706', 20)
 on conflict (kind, name) do nothing;
 
--- Seed default Trigger Frequencies (giới hạn phát động)
+-- Seed default Trigger Frequencies (giới hạn phát động — xanh lá chuẩn #01833B -> #10b981)
 insert into public.skill_taxonomy (kind, name, color_hex, sort_order)
 values
   ('frequency', 'Giai đoạn ra bài 1 lần', '#10b981', 1),
   ('frequency', 'Mỗi lượt 1 lần', '#10b981', 2),
   ('frequency', 'Mỗi lượt 1 hạng mục 1 lần', '#10b981', 3),
-  ('frequency', 'Mỗi vòng chơi 1 lần', '#059669', 4),
-  ('frequency', 'Mỗi người chơi 1 lần', '#14b8a6', 5),
+  ('frequency', 'Mỗi vòng chơi 1 lần', '#10b981', 4),
+  ('frequency', 'Mỗi người chơi 1 lần', '#10b981', 5),
   ('frequency', 'Mỗi giai đoạn 1 lần', '#10b981', 6),
-  ('frequency', 'Mỗi ván đấu 1 lần', '#ea580c', 7),
-  ('frequency', 'Mỗi lượt tối đa 2 lần', '#0ea5e9', 8)
+  ('frequency', 'Mỗi ván đấu 1 lần', '#10b981', 7),
+  ('frequency', 'Mỗi lượt tối đa 2 lần', '#10b981', 8)
 on conflict (kind, name) do nothing;

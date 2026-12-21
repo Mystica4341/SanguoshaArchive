@@ -1,0 +1,302 @@
+"use client";
+
+import Link from "next/link";
+import { Heart, Sparkles } from "lucide-react";
+import type { CardWithRelations, SkillTaxonomyItem } from "@/types/database";
+import {
+  formatDateVi,
+  formatHp,
+  GENDER_LABELS,
+  getPrimaryImage,
+  SKILL_TAG_DEFAULT_COLORS,
+} from "@/lib/utils";
+import { FactionBadge } from "../FactionBadge";
+import { UserAvatar } from "../UserAvatar";
+
+interface CardInfoPanelProps {
+  card: CardWithRelations;
+  companionCards: CardWithRelations[];
+  skillTaxonomy: SkillTaxonomyItem[];
+}
+
+export function CardInfoPanel({
+  card,
+  companionCards,
+  skillTaxonomy,
+}: CardInfoPanelProps) {
+  const tagColorMap = new Map(
+    skillTaxonomy
+      .filter((t) => t.kind === "tag" && t.color_hex)
+      .map((t) => [t.name, t.color_hex as string])
+  );
+  const freqColorMap = new Map(
+    skillTaxonomy
+      .filter((t) => t.kind === "frequency" && t.color_hex)
+      .map((t) => [t.name, t.color_hex as string])
+  );
+
+  return (
+    <section className="surface-card rounded-2xl p-5 sm:p-6 space-y-4">
+      {/* Badges */}
+      <div className="flex flex-wrap items-center gap-2">
+        <FactionBadge
+          faction={card.faction}
+          secondaryFaction={card.secondary_faction}
+          size="md"
+        />
+        <span className="rounded-md bg-[var(--accent-gold-soft)] border border-[var(--accent-gold)]/30 px-2.5 py-1 text-xs font-semibold text-[var(--accent-gold)]">
+          Pack: {card.pack?.name}
+        </span>
+        {card.is_diy && (
+          <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/20 px-2.5 py-1 text-xs font-semibold text-amber-400">
+            <Sparkles className="h-3.5 w-3.5" />
+            DIY
+          </span>
+        )}
+        {card.card_code && (
+          <span className="rounded-md border gold-border px-2.5 py-1 font-mono text-xs">
+            {card.card_code}
+          </span>
+        )}
+        {card.pack_number && (
+          <span className="rounded-md border gold-border px-2.5 py-1 font-mono text-xs text-[var(--text-secondary)]">
+            STT #{card.pack_number}
+          </span>
+        )}
+      </div>
+
+      {/* Name & Title */}
+      <div>
+        <h1 className="font-serif-title text-3xl sm:text-4xl font-bold tracking-tight">
+          {card.name}
+          {card.name_zh && (
+            <span className="ml-2.5 text-xl font-normal text-[var(--text-secondary)]">
+              {card.name_zh}
+            </span>
+          )}
+        </h1>
+        {(card.title || card.title_zh) && (
+          <p className="mt-1 text-base text-[var(--accent-gold)] font-medium">
+            {card.title}
+            {card.title_zh && (
+              <span className="ml-2 text-sm text-[var(--text-secondary)]">
+                ({card.title_zh})
+              </span>
+            )}
+          </p>
+        )}
+      </div>
+
+      {/* Quick Stats Row */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t gold-border text-xs">
+        <div className="rounded-xl surface-elevated p-3">
+          <span className="text-[var(--text-secondary)] block">
+            {card.extra_metadata?.hp_mode === "position"
+              ? "Thể lực (Chủ / Phó)"
+              : "Thể lực (Máu)"}
+          </span>
+          <span className="mt-1 inline-flex items-center gap-1 text-base font-bold text-rose-400">
+            <Heart className="h-4 w-4 fill-rose-500 text-rose-500 shrink-0" />
+            {formatHp(
+              card.hp,
+              card.hp_max,
+              card.extra_metadata?.hp_mode ?? "standard"
+            )}
+          </span>
+        </div>
+        <div className="rounded-xl surface-elevated p-3">
+          <span className="text-[var(--text-secondary)] block">Giới tính</span>
+          <span className="mt-1 block text-sm font-semibold">
+            {GENDER_LABELS[card.gender] ?? "Không rõ"}
+          </span>
+        </div>
+        <div className="rounded-xl surface-elevated p-3 col-span-2">
+          <span className="text-[var(--text-secondary)] block">
+            Châu Liên (Quốc Chiến)
+          </span>
+          {(() => {
+            const linkedNamesLower = new Set(
+              companionCards.map((c) => c.name.trim().toLowerCase())
+            );
+            const fallbackList = (
+              card.extra_metadata?.companion_fallback_names?.length
+                ? card.extra_metadata.companion_fallback_names
+                : companionCards.length === 0 && card.companion
+                ? card.companion
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean)
+                : []
+            ).filter((n) => !linkedNamesLower.has(n.toLowerCase()));
+
+            if (companionCards.length === 0 && fallbackList.length === 0) {
+              return (
+                <span className="mt-1 block text-sm font-semibold">—</span>
+              );
+            }
+
+            return (
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {companionCards.map((comp) => {
+                  const cImg = getPrimaryImage(comp.images);
+                  return (
+                    <Link
+                      key={comp.id}
+                      href={`/cards/${comp.slug}`}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-gold)]/40 bg-[var(--accent-gold-soft)] pl-1 pr-2 py-0.5 text-xs font-semibold hover:border-[var(--accent-gold)] hover:text-[var(--accent-gold)] transition-colors"
+                      title={`${comp.name} — ${comp.pack?.name} (${comp.faction?.name})`}
+                    >
+                      {cImg ? (
+                        <img
+                          src={cImg.url}
+                          alt={comp.name}
+                          className="h-5 w-4 rounded object-cover"
+                        />
+                      ) : (
+                        <span
+                          className="ml-1 h-2 w-2 rounded-full"
+                          style={{ backgroundColor: comp.faction?.color_hex }}
+                        />
+                      )}
+                      <span>{comp.name}</span>
+                      <span className="text-[10px] font-normal text-[var(--text-secondary)]">
+                        ({comp.pack?.name})
+                      </span>
+                    </Link>
+                  );
+                })}
+                {fallbackList.map((fname) => (
+                  <span
+                    key={fname}
+                    className="inline-flex items-center rounded-lg border border-dashed gold-border px-2 py-0.5 text-xs font-medium"
+                  >
+                    {fname}
+                  </span>
+                ))}
+              </div>
+            );
+          })()}
+        </div>
+      </div>
+
+      {/* Skills List */}
+      <div className="space-y-3 pt-2">
+        <h2 className="font-serif-title text-lg font-bold text-[var(--accent-gold)]">
+          Kỹ năng ({card.skills?.length ?? 0})
+        </h2>
+        {!card.skills || card.skills.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">
+            Chưa có thông tin kỹ năng.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {card.skills.map((sk) => (
+              <div
+                key={sk.id}
+                className="rounded-xl border gold-border bg-[var(--bg-canvas)] p-4 space-y-2"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`font-serif-title text-base font-bold ${
+                      sk.tags?.includes("Diễn Sinh Kỹ")
+                        ? "rounded-md border border-amber-400/60 bg-neutral-950 px-2 py-0.5 text-amber-300"
+                        : "text-[var(--accent-gold)]"
+                    }`}
+                  >
+                    【{sk.name}】
+                  </span>
+                  {sk.name_zh && (
+                    <span className="text-xs text-[var(--text-secondary)]">
+                      {sk.name_zh}
+                    </span>
+                  )}
+                  {sk.frequency &&
+                    (() => {
+                      const fColor = freqColorMap.get(sk.frequency);
+                      return (
+                        <span
+                          style={
+                            fColor
+                              ? {
+                                  backgroundColor: `${fColor}22`,
+                                  borderColor: `${fColor}66`,
+                                  color: fColor,
+                                }
+                              : undefined
+                          }
+                          className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-400"
+                        >
+                          {sk.frequency}
+                        </span>
+                      );
+                    })()}
+                  {sk.tags?.map((tag) => {
+                    const isDeriv = tag === "Diễn Sinh Kỹ";
+                    const tColor = !isDeriv
+                      ? tagColorMap.get(tag) ??
+                        SKILL_TAG_DEFAULT_COLORS[tag] ??
+                        null
+                      : null;
+                    return (
+                      <span
+                        key={tag}
+                        style={
+                          tColor
+                            ? {
+                                backgroundColor: `${tColor}22`,
+                                borderColor: `${tColor}66`,
+                                color: tColor,
+                              }
+                            : undefined
+                        }
+                        className={
+                          isDeriv
+                            ? "rounded-full border border-amber-400/60 bg-neutral-950 px-2 py-0.5 text-[11px] font-bold text-amber-300"
+                            : "rounded-full bg-[var(--accent-gold-soft)] border border-[var(--accent-gold)]/30 px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-gold)]"
+                        }
+                      >
+                        {tag}
+                      </span>
+                    );
+                  })}
+                </div>
+                <p className="text-sm leading-relaxed whitespace-pre-line">
+                  {sk.description}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* FAQ / Notes */}
+      {card.faq_notes && (
+        <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-4 space-y-1">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-sky-400">
+            Ghi chú / FAQ Luật chơi
+          </h3>
+          <p className="text-sm text-[var(--text-secondary)] whitespace-pre-line leading-relaxed">
+            {card.faq_notes}
+          </p>
+        </div>
+      )}
+
+      <div className="pt-2 border-t gold-border flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+        <span>Cập nhật lần cuối: {formatDateVi(card.updated_at)}</span>
+        {card.updater && (
+          <span className="inline-flex items-center gap-1.5">
+            <span>Bởi:</span>
+            <UserAvatar
+              name={card.updater.display_name}
+              avatarUrl={card.updater.avatar_url}
+              size="xs"
+            />
+            <span className="font-medium text-[var(--text-primary)]">
+              {card.updater.display_name}
+            </span>
+          </span>
+        )}
+      </div>
+    </section>
+  );
+}

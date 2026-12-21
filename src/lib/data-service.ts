@@ -15,11 +15,13 @@ import {
   naturalCompare,
   normalizeName,
   SKILL_FREQUENCY_OPTIONS,
+  SKILL_TAG_DEFAULT_COLORS,
   SKILL_TAG_OPTIONS,
 } from "./utils";
 import type {
   CardChangelog,
   CardComment,
+  CardEditProposal,
   CardImage,
   CardWithRelations,
   Faction,
@@ -69,7 +71,7 @@ export function getDefaultSkillTaxonomy(): SkillTaxonomyItem[] {
     id: `default-tag-${idx}`,
     kind: "tag",
     name,
-    color_hex: name === "Diễn Sinh Kỹ" ? "#171717" : null,
+    color_hex: SKILL_TAG_DEFAULT_COLORS[name] ?? null,
     sort_order: idx + 1,
   }));
   const freqs: SkillTaxonomyItem[] = SKILL_FREQUENCY_OPTIONS.map(
@@ -279,12 +281,29 @@ export async function getCards(
   return cards.map((c) => protectCardImages(c, isAdmin));
 }
 
+function sanitizeProposals(proposals: CardEditProposal[]): CardEditProposal[] {
+  return proposals.map((p) => ({
+    ...p,
+    proposed_data: p.proposed_data
+      ? {
+          ...p.proposed_data,
+          images: (p.proposed_data.images ?? []).map((img) => ({
+            ...img,
+            url: "",
+            public_id: null,
+          })),
+        }
+      : {},
+  }));
+}
+
 export async function getCardDetailBySlug(slug: string): Promise<{
   card: CardWithRelations | null;
   variants: CardWithRelations[];
   companionCards: CardWithRelations[];
   changelogs: CardChangelog[];
   comments: CardComment[];
+  proposals: CardEditProposal[];
 }> {
   const { profile } = await getCurrentUserWithProfile();
   const isAdmin = profile?.role === "admin";
@@ -298,6 +317,7 @@ export async function getCardDetailBySlug(slug: string): Promise<{
         companionCards: [],
         changelogs: [],
         comments: [],
+        proposals: [],
       };
     }
     const variants = DEMO_CARDS.filter(
@@ -318,6 +338,7 @@ export async function getCardDetailBySlug(slug: string): Promise<{
       companionCards: companionCards.map((c) => protectCardImages(c, isAdmin)),
       changelogs: sanitizeChangelogs(changelogs),
       comments,
+      proposals: [],
     };
   }
 
@@ -329,6 +350,7 @@ export async function getCardDetailBySlug(slug: string): Promise<{
       companionCards: [],
       changelogs: [],
       comments: [],
+      proposals: [],
     };
   }
 
@@ -354,6 +376,7 @@ export async function getCardDetailBySlug(slug: string): Promise<{
       companionCards: [],
       changelogs: [],
       comments: [],
+      proposals: [],
     };
   }
 
@@ -369,7 +392,7 @@ export async function getCardDetailBySlug(slug: string): Promise<{
     pack:packs!cards_pack_id_fkey(*)
   `;
 
-  const [variantsRes, directCompRes, reverseCompRes, logsRes, commentsRes] =
+  const [variantsRes, directCompRes, reverseCompRes, logsRes, commentsRes, proposalsRes] =
     await Promise.all([
       supabase
         .from("cards")
@@ -403,6 +426,18 @@ export async function getCardDetailBySlug(slug: string): Promise<{
         )
         .eq("card_id", card.id)
         .order("created_at", { ascending: false }),
+      supabase
+        .from("card_edit_proposals")
+        .select(
+          `
+          *,
+          proposer:profiles!card_edit_proposals_proposer_id_fkey(id, display_name, avatar_url, role),
+          reviewer:profiles!card_edit_proposals_reviewer_id_fkey(id, display_name, avatar_url, role)
+        `
+        )
+        .eq("card_id", card.id)
+        .order("created_at", { ascending: false })
+        .limit(50),
     ]);
 
   // Deduplicate direct + bidirectional reverse companions
@@ -426,5 +461,8 @@ export async function getCardDetailBySlug(slug: string): Promise<{
     ),
     changelogs: sanitizeChangelogs((logsRes.data as CardChangelog[]) ?? []),
     comments: (commentsRes.data as unknown as CardComment[]) ?? [],
+    proposals: sanitizeProposals(
+      (proposalsRes.error ? [] : (proposalsRes.data as unknown as CardEditProposal[])) ?? []
+    ),
   };
 }

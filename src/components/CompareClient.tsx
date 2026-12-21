@@ -11,7 +11,11 @@ import {
   ZoomIn,
 } from "lucide-react";
 import type { CardWithRelations, SkillTaxonomyItem } from "@/types/database";
-import { formatHp, getPrimaryImage } from "@/lib/utils";
+import {
+  formatHp,
+  getPrimaryImage,
+  SKILL_TAG_DEFAULT_COLORS,
+} from "@/lib/utils";
 import { FactionBadge } from "./FactionBadge";
 import { ImageZoomLightbox } from "./ImageZoomLightbox";
 import { ProgressiveCardImage } from "./ProgressiveCardImage";
@@ -289,7 +293,11 @@ export function CompareClient({
                       )}
                       {sk.tags?.map((t) => {
                         const isDeriv = t === "Diễn Sinh Kỹ";
-                        const tColor = !isDeriv ? tagColorMap.get(t) : null;
+                        const tColor = !isDeriv
+                          ? tagColorMap.get(t) ??
+                            SKILL_TAG_DEFAULT_COLORS[t] ??
+                            null
+                          : null;
                         return (
                           <span
                             key={t}

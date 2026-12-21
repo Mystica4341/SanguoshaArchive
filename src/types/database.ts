@@ -132,6 +132,10 @@ export interface CardChangelog {
   action: ChangeLogAction;
   editor_id: string | null;
   editor_name: string;
+  proposer_id?: string | null;
+  proposer_name?: string | null;
+  proposer_avatar_url?: string | null;
+  proposal_id?: string | null;
   summary: string | null;
   diff: ChangeLogDiffItem[];
   snapshot_before: Partial<Card> | null;
@@ -139,7 +143,43 @@ export interface CardChangelog {
   created_at: string;
 }
 
-export type NotificationType = "card_create" | "card_edit" | "card_rollback" | "comment_new";
+export type ProposalStatus = "pending" | "approved" | "rejected";
+
+export interface CardEditProposal {
+  id: string;
+  card_id: string;
+  proposer_id: string | null;
+  proposer_name: string;
+  proposer_avatar_url: string | null;
+  proposer_role: UserRole;
+  status: ProposalStatus;
+  summary: string | null;
+  diff: ChangeLogDiffItem[];
+  proposed_data: Partial<Card>;
+  reviewer_id: string | null;
+  reviewer_name: string | null;
+  review_note: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  proposer?: Pick<Profile, "id" | "display_name" | "avatar_url" | "role"> | null;
+  reviewer?: Pick<Profile, "id" | "display_name" | "avatar_url" | "role"> | null;
+  card?: Pick<
+    Card,
+    "id" | "slug" | "name" | "is_diy" | "card_code" | "created_by"
+  > & {
+    faction?: Pick<Faction, "name" | "name_zh" | "color_hex"> | null;
+    pack?: Pick<Pack, "name"> | null;
+  };
+}
+
+export type NotificationType =
+  | "card_create"
+  | "card_edit"
+  | "card_rollback"
+  | "comment_new"
+  | "proposal_new"
+  | "proposal_approved"
+  | "proposal_rejected";
 
 export interface NotificationItem {
   id: string;
