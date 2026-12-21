@@ -56,7 +56,7 @@ export function CardImageGallery({
                 objectFit="contain"
                 accentColor={card.faction.color_hex}
                 className="aspect-[3/4] w-full bg-black/20"
-                imgClassName="scale-[1.08]"
+                imgClassName="scale-[1.065]"
               />
               <span className="pointer-events-none absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white opacity-85 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity backdrop-blur-sm">
                 <ZoomIn className="h-3.5 w-3.5 text-[#bb86fc]" />
