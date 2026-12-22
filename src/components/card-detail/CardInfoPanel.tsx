@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, Sparkles } from "lucide-react";
+import { BadgeCheck, Heart, Sparkles } from "lucide-react";
 import type { CardWithRelations, SkillTaxonomyItem } from "@/types/database";
 import {
   formatDateVi,
@@ -19,13 +19,31 @@ interface CardInfoPanelProps {
   card: CardWithRelations;
   companionCards: CardWithRelations[];
   skillTaxonomy: SkillTaxonomyItem[];
+  isVerified?: boolean;
+  verifiedByName?: string | null;
+  verifiedAt?: string | null;
 }
 
 export function CardInfoPanel({
   card,
   companionCards,
   skillTaxonomy,
+  isVerified,
+  verifiedByName,
+  verifiedAt,
 }: CardInfoPanelProps) {
+  const effectiveVerified =
+    isVerified !== undefined
+      ? isVerified
+      : Boolean(card.extra_metadata?.is_verified);
+  const effectiveVerifiedByName =
+    verifiedByName !== undefined
+      ? verifiedByName
+      : card.extra_metadata?.verified_by_name ?? null;
+  const effectiveVerifiedAt =
+    verifiedAt !== undefined
+      ? verifiedAt
+      : card.extra_metadata?.verified_at ?? null;
   const tagItemMap = new Map(
     skillTaxonomy.filter((t) => t.kind === "tag").map((t) => [t.name, t])
   );
@@ -59,6 +77,23 @@ export function CardInfoPanel({
         {card.pack_number && (
           <span className="rounded-md border gold-border px-2.5 py-1 font-mono text-xs text-[var(--text-secondary)]">
             STT #{card.pack_number}
+          </span>
+        )}
+        {effectiveVerified && (
+          <span
+            className="inline-flex items-center gap-1 rounded-md border border-emerald-500/45 bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-400"
+            title={
+              effectiveVerifiedByName
+                ? `Admin ${effectiveVerifiedByName} đã kiểm duyệt — Không có lỗi${
+                    effectiveVerifiedAt
+                      ? ` (${formatDateVi(effectiveVerifiedAt)})`
+                      : ""
+                  }`
+                : "Đã được Admin kiểm duyệt — Không có lỗi"
+            }
+          >
+            <BadgeCheck className="h-3.5 w-3.5 shrink-0" />
+            Đã kiểm duyệt
           </span>
         )}
       </div>

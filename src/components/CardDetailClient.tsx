@@ -5,10 +5,13 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  BadgeCheck,
   CheckCircle2,
   Edit3,
   GitCompare,
   GitPullRequest,
+  Loader2,
+  QrCode,
   ScanText,
   Trash2,
   X,
@@ -31,6 +34,7 @@ import type { ParsedOcrResult } from "@/lib/ocr-parser";
 import { ImageZoomLightbox } from "./ImageZoomLightbox";
 import { CardImageGallery } from "./card-detail/CardImageGallery";
 import { CardInfoPanel } from "./card-detail/CardInfoPanel";
+import { CardQrModal } from "./card-detail/CardQrModal";
 import { CardVariantsSection } from "./card-detail/CardVariantsSection";
 import { CardCommentsAndLogTabs } from "./card-detail/CardCommentsAndLogTabs";
 
@@ -62,7 +66,19 @@ export function CardDetailClient({
     primary?.url ?? null
   );
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
   const [showOcrModal, setShowOcrModal] = useState(false);
+
+  const [isVerified, setIsVerified] = useState(
+    Boolean(card.extra_metadata?.is_verified)
+  );
+  const [verifiedByName, setVerifiedByName] = useState<string | null>(
+    card.extra_metadata?.verified_by_name ?? null
+  );
+  const [verifiedAt, setVerifiedAt] = useState<string | null>(
+    card.extra_metadata?.verified_at ?? null
+  );
+  const [verifying, setVerifying] = useState(false);
 
   const pendingProposalsCount = initialProposals.filter(
     (p) => p.status === "pending"
@@ -83,10 +99,20 @@ export function CardDetailClient({
   const [proposals, setProposals] =
     useState<CardEditProposal[]>(initialProposals);
 
-  // Keep proposals in sync on router.refresh()
+  // Keep proposals and verification state in sync on router.refresh()
   useEffect(() => {
     setProposals(initialProposals);
   }, [initialProposals]);
+
+  useEffect(() => {
+    setIsVerified(Boolean(card.extra_metadata?.is_verified));
+    setVerifiedByName(card.extra_metadata?.verified_by_name ?? null);
+    setVerifiedAt(card.extra_metadata?.verified_at ?? null);
+  }, [
+    card.extra_metadata?.is_verified,
+    card.extra_metadata?.verified_by_name,
+    card.extra_metadata?.verified_at,
+  ]);
 
   const [rollingBackId, setRollingBackId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -99,9 +125,11 @@ export function CardDetailClient({
 
   const lightboxOpenRef = useRef(lightboxOpen);
   lightboxOpenRef.current = lightboxOpen;
+  const qrModalOpenRef = useRef(qrModalOpen);
+  qrModalOpenRef.current = qrModalOpen;
 
   // Browser Back button handler:
-  // - If Zoom Lightbox is open -> close Lightbox first and keep guard active.
+  // - If Zoom Lightbox or QR Modal is open -> close it first and keep guard active.
   // - Otherwise -> jump straight to the card's primary mode home (/ or /standard)
   //   instead of getting trapped bouncing back into /edit, /propose, /new, or variants.
   useEffect(() => {
@@ -124,8 +152,9 @@ export function CardDetailClient({
     const handlePopState = () => {
       if (navigatingHome) return;
 
-      if (lightboxOpenRef.current) {
-        setLightboxOpen(false);
+      if (lightboxOpenRef.current || qrModalOpenRef.current) {
+        if (lightboxOpenRef.current) setLightboxOpen(false);
+        if (qrModalOpenRef.current) setQrModalOpen(false);
         const st = (window.history.state ?? {}) as Record<string, unknown>;
         window.history.pushState(
           { ...st, sgsCardGuard: card.slug },
@@ -190,6 +219,36 @@ export function CardDetailClient({
     }
   };
 
+  const handleToggleVerify = async () => {
+    if (!isAdmin || verifying) return;
+    const nextVerified = !isVerified;
+    setVerifying(true);
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/cards/${card.id}/verify`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ verified: nextVerified }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(
+          data.error || "Cập nhật trạng thái kiểm duyệt thất bại."
+        );
+      }
+      setIsVerified(Boolean(data.is_verified));
+      setVerifiedByName(data.verified_by_name ?? null);
+      setVerifiedAt(data.verified_at ?? null);
+      router.refresh();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Cập nhật kiểm duyệt thất bại."
+      );
+    } finally {
+      setVerifying(false);
+    }
+  };
+
   const handleDeleteCard = async () => {
     if (
       !confirm(
@@ -251,6 +310,45 @@ export function CardDetailClient({
             <GitCompare className="h-3.5 w-3.5 text-[var(--accent-gold)]" />
             So sánh
           </Link>
+
+          <button
+            type="button"
+            onClick={() => setQrModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border gold-border px-3 py-1.5 text-xs font-medium hover:bg-[var(--accent-gold-soft)] cursor-pointer transition-colors"
+            title="Xuất ảnh mã QR dẫn trực tiếp tới trang tướng này"
+          >
+            <QrCode className="h-3.5 w-3.5 text-[var(--accent-gold)]" />
+            Xuất QR
+          </button>
+
+          {isAdmin && (
+            <button
+              type="button"
+              disabled={verifying}
+              onClick={handleToggleVerify}
+              title={
+                isVerified
+                  ? "Bỏ đánh dấu đã kiểm duyệt (Admin)"
+                  : "Đánh dấu tướng đã kiểm tra & không lỗi (Admin)"
+              }
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
+                isVerified
+                  ? "border-emerald-500/60 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-emerald-500/50 hover:text-emerald-400"
+              }`}
+            >
+              {verifying ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <BadgeCheck
+                  className={`h-3.5 w-3.5 ${
+                    isVerified ? "text-emerald-400" : ""
+                  }`}
+                />
+              )}
+              {isVerified ? "Đã kiểm duyệt" : "Đánh dấu không lỗi"}
+            </button>
+          )}
 
           {/* Dedicated Edit Proposal button (Requires Approval — completely separate from direct Sửa Wiki!) */}
           <Link
@@ -358,6 +456,9 @@ export function CardDetailClient({
             card={card}
             companionCards={companionCards}
             skillTaxonomy={skillTaxonomy}
+            isVerified={isVerified}
+            verifiedByName={verifiedByName}
+            verifiedAt={verifiedAt}
           />
           <CardVariantsSection card={card} variants={variants} />
         </div>
@@ -409,6 +510,11 @@ export function CardDetailClient({
         cardId={card.id}
         isAdmin={isAdmin}
         onClose={() => setLightboxOpen(false)}
+      />
+      <CardQrModal
+        open={qrModalOpen}
+        card={card}
+        onClose={() => setQrModalOpen(false)}
       />
     </div>
   );

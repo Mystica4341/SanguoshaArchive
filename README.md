@@ -40,6 +40,10 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 ## Changelog
 
+### v0.10.4
+- **High-Res QR Code Image Export (`CardQrModal`):** Added an **Export QR** (`Xuất QR`) action on every card detail page pointing to the general's canonical URL, featuring live preview, 1-click **Copy Link**, **Styled QR Card PNG (1024×1280)** with faction color bar/name/pack/code, and **Pure QR PNG (1024×1024)** with a **White / Transparent** background toggle for direct print layouts.
+- **Admin Verification Check (`Đã kiểm duyệt`):** Added an Admin-only `PATCH /api/cards/[id]/verify` endpoint and toggle button on card detail pages to mark generals as reviewed & error-free (persisted cleanly in `extra_metadata` across edits with zero extra SQL migrations), displaying a public emerald verified badge on Card Detail and Archive Grid/Table views plus an Admin-only `[All | Verified | Unverified]` quick filter in the archive bar.
+
 ### v0.10.3
 - **Skill Tag & Frequency Rule Tooltips (`SkillTagBadge` + Admin Editor):** Added viewport-aware Material Dark/Light hover & mobile-tap tooltips explaining Sanguosha rule concepts for every Skill Tag (`Tỏa Định Kỹ`, `Hạn Định Kỹ`, `Trận Pháp Kỹ`, `Chuyển Hoán Kỹ`, `Diễn Sinh Kỹ`...) and Trigger Frequency across Card Detail, Compare, and Card Editor views — with full Admin create/edit support in `/admin` (`007_skill_taxonomy_descriptions.sql`).
 - **Card Frame & Route Polish:** Renamed `/vuong-trieu` to `/standard`, removed top accent bars/padding on cards with artwork for clean edge-to-edge presentation, and moved compact faction badges (`size="xs"`) to the top-right corner so HP orbs stay unobstructed.

@@ -50,6 +50,9 @@ export function ArchiveBrowser({
   const [diyModeFilter, setDiyModeFilter] = useState<
     "all" | "guozhan" | "standard"
   >("all");
+  const [verifiedFilter, setVerifiedFilter] = useState<
+    "all" | "verified" | "unverified"
+  >("all");
   const [selectedFactionId, setSelectedFactionId] = useState<string>("all");
   const [selectedPackId, setSelectedPackId] = useState<string>("all");
   const [search, setSearch] = useState("");
@@ -124,6 +127,16 @@ export function ArchiveBrowser({
     });
   }, [initialCards, isDiyTab, diyFilter, diyModeFilter]);
 
+  const verifiedCounts = useMemo(() => {
+    let verified = 0;
+    let unverified = 0;
+    for (const c of scopedCards) {
+      if (c.extra_metadata?.is_verified) verified += 1;
+      else unverified += 1;
+    }
+    return { verified, unverified };
+  }, [scopedCards]);
+
   const factionCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const c of scopedCards) {
@@ -142,6 +155,17 @@ export function ArchiveBrowser({
     const rawLower = search.trim().toLowerCase();
 
     const list = scopedCards.filter((card) => {
+      if (profile?.role === "admin") {
+        if (verifiedFilter === "verified" && !card.extra_metadata?.is_verified) {
+          return false;
+        }
+        if (
+          verifiedFilter === "unverified" &&
+          card.extra_metadata?.is_verified
+        ) {
+          return false;
+        }
+      }
       if (
         selectedFactionId !== "all" &&
         card.faction_id !== selectedFactionId &&
@@ -190,7 +214,15 @@ export function ArchiveBrowser({
     });
 
     return list;
-  }, [scopedCards, selectedFactionId, selectedPackId, search, sortBy]);
+  }, [
+    scopedCards,
+    profile?.role,
+    verifiedFilter,
+    selectedFactionId,
+    selectedPackId,
+    search,
+    sortBy,
+  ]);
 
   const selectedPackObj = useMemo(
     () => packs.find((p) => p.id === selectedPackId) ?? null,
@@ -314,6 +346,9 @@ export function ArchiveBrowser({
         setDiyFilter={setDiyFilter}
         diyModeFilter={diyModeFilter}
         setDiyModeFilter={setDiyModeFilter}
+        verifiedFilter={verifiedFilter}
+        setVerifiedFilter={setVerifiedFilter}
+        verifiedCounts={verifiedCounts}
         selectedFactionId={selectedFactionId}
         setSelectedFactionId={setSelectedFactionId}
         selectedPackId={selectedPackId}
@@ -342,6 +377,7 @@ export function ArchiveBrowser({
           selectedPackId !== "all" ||
           diyFilter !== "all" ||
           diyModeFilter !== "all" ||
+          verifiedFilter !== "all" ||
           search) && (
           <button
             type="button"
@@ -350,6 +386,7 @@ export function ArchiveBrowser({
               setSelectedPackId("all");
               setDiyFilter("all");
               setDiyModeFilter("all");
+              setVerifiedFilter("all");
               setSearch("");
             }}
             className="text-[var(--accent-gold)] hover:underline cursor-pointer"

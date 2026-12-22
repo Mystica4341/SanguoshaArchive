@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BadgeCheck } from "lucide-react";
 import type { CardWithRelations } from "@/types/database";
 import {
   formatHp,
@@ -65,12 +66,26 @@ export function ArchiveCardTable({ cards }: ArchiveCardTableProps) {
               <td className="px-4 py-3">
                 <Link
                   href={`/cards/${card.slug}`}
-                  className="font-serif-title font-bold hover:text-[var(--accent-gold)] transition-colors"
+                  className="font-serif-title inline-flex items-center gap-1.5 font-bold hover:text-[var(--accent-gold)] transition-colors"
                 >
-                  {card.name}
-                  {card.name_zh && (
-                    <span className="ml-1 text-xs font-normal text-[var(--text-secondary)]">
-                      ({card.name_zh})
+                  <span>
+                    {card.name}
+                    {card.name_zh && (
+                      <span className="ml-1 text-xs font-normal text-[var(--text-secondary)]">
+                        ({card.name_zh})
+                      </span>
+                    )}
+                  </span>
+                  {card.extra_metadata?.is_verified && (
+                    <span
+                      className="inline-flex shrink-0 text-emerald-400"
+                      title={
+                        card.extra_metadata.verified_by_name
+                          ? `Đã kiểm duyệt không lỗi (Admin: ${card.extra_metadata.verified_by_name})`
+                          : "Đã kiểm duyệt (Không lỗi)"
+                      }
+                    >
+                      <BadgeCheck className="h-4 w-4" />
                     </span>
                   )}
                 </Link>

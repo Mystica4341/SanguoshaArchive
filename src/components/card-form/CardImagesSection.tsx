@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import type { CardImage } from "@/types/database";
 import type { AutoOcrQuality } from "@/lib/card-auto-ocr";
-import { ProgressiveCardImage } from "../ProgressiveCardImage";
+import { CardArtworkFrame } from "../CardArtworkFrame";
 
 interface CardImagesSectionProps {
   images: CardImage[];
@@ -353,21 +353,21 @@ export function CardImagesSection({
                   : "gold-border"
               }`}
             >
-              {img.url.startsWith("blob:") && (
-                <span
-                  className="absolute left-1.5 top-1.5 z-10 rounded diy-solid px-1.5 py-0.5 text-[9px] font-bold uppercase shadow"
-                  title="Ảnh chỉ lưu tạm trên trình duyệt, chỉ đẩy lên Cloudinary khi bạn bấm Lưu"
-                >
-                  Chờ lưu
-                </span>
-              )}
-              <ProgressiveCardImage
+              <CardArtworkFrame
                 src={img.url}
                 alt={img.label}
                 targetWidth={480}
                 lazy
-                className="aspect-[3/4] w-full bg-black/20"
-              />
+              >
+                {img.url.startsWith("blob:") && (
+                  <span
+                    className="absolute left-1.5 top-1.5 z-10 rounded diy-solid px-1.5 py-0.5 text-[9px] font-bold uppercase shadow"
+                    title="Ảnh chỉ lưu tạm trên trình duyệt, chỉ đẩy lên Cloudinary khi bạn bấm Lưu"
+                  >
+                    Chờ lưu
+                  </span>
+                )}
+              </CardArtworkFrame>
               <div className="p-2 bg-[var(--bg-canvas)] space-y-1.5">
                 <input
                   type="text"

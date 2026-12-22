@@ -60,6 +60,10 @@ export interface CardExtraMetadata {
   hp_mode?: HpMode;
   companion_ids?: string[];
   companion_fallback_names?: string[];
+  is_verified?: boolean;
+  verified_by?: string | null;
+  verified_by_name?: string | null;
+  verified_at?: string | null;
   [key: string]: unknown;
 }
 

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  BadgeCheck,
   Check,
   ChevronDown,
   Edit3,
@@ -40,6 +41,9 @@ interface ArchiveFilterBarProps {
   setDiyFilter: (v: "all" | "official" | "diy") => void;
   diyModeFilter: "all" | "guozhan" | "standard";
   setDiyModeFilter: (v: "all" | "guozhan" | "standard") => void;
+  verifiedFilter: "all" | "verified" | "unverified";
+  setVerifiedFilter: (v: "all" | "verified" | "unverified") => void;
+  verifiedCounts: { verified: number; unverified: number };
   selectedFactionId: string;
   setSelectedFactionId: (v: string) => void;
   selectedPackId: string;
@@ -70,6 +74,9 @@ export function ArchiveFilterBar({
   setDiyFilter,
   diyModeFilter,
   setDiyModeFilter,
+  verifiedFilter,
+  setVerifiedFilter,
+  verifiedCounts,
   selectedFactionId,
   setSelectedFactionId,
   selectedPackId,
@@ -208,6 +215,49 @@ export function ArchiveFilterBar({
           </Link>
         </div>
       </div>
+
+      {/* Admin-only Verification Filter */}
+      {profile?.role === "admin" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-emerald-400 mr-1">
+            <BadgeCheck className="h-3.5 w-3.5" />
+            Kiểm duyệt (Admin):
+          </span>
+          {(
+            [
+              {
+                key: "all",
+                label: `Tất cả (${scopedCards.length})`,
+              },
+              {
+                key: "verified",
+                label: `Đã duyệt (${verifiedCounts.verified})`,
+              },
+              {
+                key: "unverified",
+                label: `Chưa duyệt (${verifiedCounts.unverified})`,
+              },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.key}
+              type="button"
+              onClick={() => setVerifiedFilter(opt.key)}
+              className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                verifiedFilter === opt.key
+                  ? opt.key === "verified"
+                    ? "bg-emerald-500 text-neutral-950"
+                    : opt.key === "unverified"
+                    ? "bg-rose-400 text-neutral-950"
+                    : "bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
+                  : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Level 2: Factions Filter Pills */}
       <div className="flex flex-wrap items-center gap-2">

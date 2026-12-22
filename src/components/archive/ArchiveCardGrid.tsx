@@ -1,7 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, Image as ImageIcon, Sparkles, ZoomIn } from "lucide-react";
+import {
+  BadgeCheck,
+  Heart,
+  Image as ImageIcon,
+  Sparkles,
+  ZoomIn,
+} from "lucide-react";
 import type { CardWithRelations } from "@/types/database";
 import {
   formatHp,
@@ -10,7 +16,7 @@ import {
   getPrimaryImage,
 } from "@/lib/utils";
 import { FactionBadge } from "../FactionBadge";
-import { ProgressiveCardImage } from "../ProgressiveCardImage";
+import { CardArtworkFrame } from "../CardArtworkFrame";
 
 interface ArchiveCardGridProps {
   cards: CardWithRelations[];
@@ -44,46 +50,24 @@ export function ArchiveCardGrid({ cards, onZoomCard }: ArchiveCardGridProps) {
               />
             )}
 
-            {/* Card Image Area */}
-            <div className="relative aspect-[3/4] w-full overflow-hidden bg-[var(--bg-elevated)]">
-              {primaryImg ? (
-                <ProgressiveCardImage
-                  src={primaryImg.url}
-                  alt={card.name}
-                  targetWidth={480}
-                  lazy
-                  accentColor={card.faction.color_hex}
-                  className="h-full w-full"
-                  imgClassName="scale-[1.065] group-hover:scale-[1.1]"
-                />
-              ) : (
-                <div
-                  className="flex h-full w-full flex-col items-center justify-center p-4 text-center"
-                  style={{
-                    background: `radial-gradient(circle at top, ${card.faction.color_hex}30, transparent 70%)`,
-                  }}
-                >
-                  <span
-                    className="font-serif-title text-6xl font-bold opacity-20 select-none"
-                    style={{ color: card.faction.color_hex }}
-                  >
-                    {card.faction.name_zh || card.name.slice(0, 1)}
-                  </span>
-                  <span className="mt-2 font-serif-title text-xl font-bold">
-                    {card.name}
-                  </span>
-                  {card.title && (
-                    <span className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                      {card.title}
-                    </span>
-                  )}
-                  <span className="mt-3 inline-flex items-center gap-1 rounded-full border gold-border px-2.5 py-0.5 text-[10px] text-[var(--text-secondary)]">
-                    <ImageIcon className="h-3 w-3" />
-                    Chưa có ảnh thẻ
-                  </span>
-                </div>
-              )}
-
+            {/* Unified Card Artwork Frame */}
+            <CardArtworkFrame
+              src={primaryImg?.url}
+              alt={card.name}
+              targetWidth={480}
+              lazy
+              hoverZoom
+              accentColor={card.faction.color_hex}
+              fallbackGlyph={card.faction.name_zh || card.name.slice(0, 1)}
+              fallbackTitle={card.name}
+              fallbackSubtitle={card.title}
+              fallbackAction={
+                <span className="mt-3 inline-flex items-center gap-1 rounded-full border gold-border px-2.5 py-0.5 text-[10px] text-[var(--text-secondary)]">
+                  <ImageIcon className="h-3 w-3" />
+                  Chưa có ảnh thẻ
+                </span>
+              }
+            >
               {/* Top-right: Compact Faction badge + Card Code + Quick Zoom (keeps top-left HP orbs & emblem uncovered!) */}
               <div className="absolute right-2 top-2 flex flex-col items-end gap-1">
                 <div className="flex flex-wrap items-center justify-end gap-1">
@@ -134,16 +118,30 @@ export function ArchiveCardGrid({ cards, onZoomCard }: ArchiveCardGridProps) {
                   )}
                 </span>
               )}
-            </div>
+            </CardArtworkFrame>
 
             {/* Card Meta & Skill Preview */}
             <div className="flex flex-1 flex-col p-3.5">
               <div className="min-w-0">
-                <h3 className="font-serif-title truncate text-base font-bold group-hover:text-[var(--accent-gold)] transition-colors">
-                  {card.name}
-                  {card.name_zh && (
-                    <span className="ml-1.5 text-xs font-normal text-[var(--text-secondary)]">
-                      {card.name_zh}
+                <h3 className="font-serif-title flex items-center gap-1.5 text-base font-bold group-hover:text-[var(--accent-gold)] transition-colors">
+                  <span className="truncate">
+                    {card.name}
+                    {card.name_zh && (
+                      <span className="ml-1.5 text-xs font-normal text-[var(--text-secondary)]">
+                        {card.name_zh}
+                      </span>
+                    )}
+                  </span>
+                  {card.extra_metadata?.is_verified && (
+                    <span
+                      className="inline-flex shrink-0 text-emerald-400"
+                      title={
+                        card.extra_metadata.verified_by_name
+                          ? `Đã kiểm duyệt không lỗi (Admin: ${card.extra_metadata.verified_by_name})`
+                          : "Đã kiểm duyệt (Không lỗi)"
+                      }
+                    >
+                      <BadgeCheck className="h-4 w-4" />
                     </span>
                   )}
                 </h3>

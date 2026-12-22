@@ -19,7 +19,7 @@ import {
 } from "@/lib/utils";
 import { FactionBadge } from "./FactionBadge";
 import { ImageZoomLightbox } from "./ImageZoomLightbox";
-import { ProgressiveCardImage } from "./ProgressiveCardImage";
+import { CardArtworkFrame } from "./CardArtworkFrame";
 import { SkillTagBadge } from "./SkillTagBadge";
 
 interface CompareClientProps {
@@ -145,34 +145,35 @@ export function CompareClient({
           {/* Header */}
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="h-20 w-14 shrink-0 overflow-hidden rounded-lg border gold-border bg-[var(--bg-elevated)] flex items-center justify-center">
+              <div className="w-16 shrink-0 overflow-hidden rounded-lg border gold-border bg-[var(--bg-elevated)]">
                 {img ? (
                   <button
                     type="button"
                     onClick={() => setZoomCard(card)}
                     title={`Phóng to ảnh ${card.name}`}
-                    className="group relative h-full w-full cursor-zoom-in"
+                    className="group relative block w-full cursor-zoom-in"
                   >
-                    <ProgressiveCardImage
+                    <CardArtworkFrame
                       src={img.url}
                       alt={card.name}
                       targetWidth={480}
                       lazy={false}
-                      compactError
+                      compact
                       accentColor={card.faction.color_hex}
-                      className="h-full w-full"
-                    />
-                    <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <ZoomIn className="h-4 w-4 text-[#bb86fc]" />
-                    </span>
+                    >
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <ZoomIn className="h-4 w-4 text-[#bb86fc]" />
+                      </span>
+                    </CardArtworkFrame>
                   </button>
                 ) : (
-                  <span
-                    className="font-serif-title text-2xl font-bold opacity-50"
-                    style={{ color: card.faction.color_hex }}
-                  >
-                    {card.faction.name_zh || card.name[0]}
-                  </span>
+                  <CardArtworkFrame
+                    src={null}
+                    alt={card.name}
+                    compact
+                    accentColor={card.faction.color_hex}
+                    fallbackGlyph={card.faction.name_zh || card.name[0]}
+                  />
                 )}
               </div>
               <div className="min-w-0">
