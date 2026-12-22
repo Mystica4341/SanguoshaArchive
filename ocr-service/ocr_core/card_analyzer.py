@@ -23,6 +23,7 @@ from .engines import (
     recognize_chinese_full_boxes,
     recognize_vietnamese_block,
     recognize_vietnamese_line,
+    recognize_vietnamese_lines_batch,
 )
 from .spell_corrector import correct_vietnamese_text
 from .suit_detector import detect_suits_and_erase, merge_suits_into_lines
@@ -765,7 +766,7 @@ def _crop_and_ocr_skill_desc(
     if crop.size == 0:
         return "", []
 
-    scale = 1.85 if w < 900 else 1.25
+    scale = 1.65 if w < 900 else 1.0
     nw = max(16, int(round(crop.shape[1] * scale)))
     nh = max(16, int(round(crop.shape[0] * scale)))
     up = cv2.resize(crop, (nw, nh), interpolation=cv2.INTER_CUBIC)
@@ -1067,16 +1068,22 @@ def auto_extract_card(
     now_ms = int(time.time() * 1000)
 
     if lang == "vie" and bands:
+        # Batch all skill pill name crops in ONE single VietOCR predict_batch() call!
+        pill_imgs = [
+            _crop_skill_pill_image(rgb, band, result["gameMode"]) for band in bands
+        ]
+        raw_pill_names = recognize_vietnamese_lines_batch(pill_imgs)
+
         skills: List[Dict[str, Any]] = []
         for idx, band in enumerate(bands):
-            pill_img = _crop_skill_pill_image(rgb, band, result["gameMode"])
-            raw_sk_name = recognize_vietnamese_line(pill_img)
+            raw_sk_name = raw_pill_names[idx] if idx < len(raw_pill_names) else ""
             sk_name = _clean_viet_skill_name(raw_sk_name, f"Kỹ năng {idx + 1}")
             raw_desc, _suits = _crop_and_ocr_skill_desc(rgb, band, result["gameMode"])
             sk_desc = _clean_desc(raw_desc)
             if ai_spell_fix and len(sk_desc) >= 6:
                 try:
-                    sk_desc = correct_vietnamese_text(sk_desc)["text"]
+                    # Fast greedy num_beams=1 during Auto-Fill (standalone Sửa AI uses num_beams=2)
+                    sk_desc = correct_vietnamese_text(sk_desc, num_beams=1)["text"]
                 except Exception:
                     pass
 

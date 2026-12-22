@@ -10,11 +10,13 @@ Sanguosha glossary pass (e.g. `ban choi -> bàn chơi`, `=> -> ≥`, `Hiệu ứ
 
 from __future__ import annotations
 
+import difflib
 import logging
 import os
 import re
 import threading
 import time
+import unicodedata
 from typing import Any, Dict, List, Tuple
 
 logger = logging.getLogger("sgs-ocr")
@@ -124,12 +126,12 @@ _GLOSSARY_RULES: List[Tuple[re.Pattern[str], Any]] = [
         re.compile(r"\bhoan\s+doi\b", re.I),
         lambda m: _match_case(m.group(0), "hoán đổi"),
     ),
-    # Classic VietOCR skill-tag diacritic errors
-    (re.compile(r"\bTỏa\s+Đinh\s+K[ỳỹy]\b", re.I), "Tỏa Định Kỹ"),
-    (re.compile(r"\bHạn\s+Đinh\s+K[ỳỹy]\b", re.I), "Hạn Định Kỹ"),
-    (re.compile(r"\bChủ\s+Tương\s+K[ỳỹy]\b", re.I), "Chủ Tướng Kỹ"),
-    (re.compile(r"\bPhó\s+Tương\s+K[ỳỹy]\b", re.I), "Phó Tướng Kỹ"),
-    (re.compile(r"\bTrận\s+Phap\s+K[ỳỹy]\b", re.I), "Trận Pháp Kỹ"),
+    # Classic VietOCR skill-tag diacritic errors (both Đinh/Định and Kỳ/Kỹ/Ky)
+    (re.compile(r"\bTỏa\s+Đ[iị]nh\s+K[ỳỹy]\b", re.I), "Tỏa Định Kỹ"),
+    (re.compile(r"\bHạn\s+Đ[iị]nh\s+K[ỳỹy]\b", re.I), "Hạn Định Kỹ"),
+    (re.compile(r"\bChủ\s+Tư[ơớ]ng\s+K[ỳỹy]\b", re.I), "Chủ Tướng Kỹ"),
+    (re.compile(r"\bPhó\s+Tư[ơớ]ng\s+K[ỳỹy]\b", re.I), "Phó Tướng Kỹ"),
+    (re.compile(r"\bTrận\s+Ph[aá]p\s+K[ỳỹy]\b", re.I), "Trận Pháp Kỹ"),
     # Fix BARTpho occasionally replacing "giới hạn trữ bài" -> "giới hạn thử bài"
     (re.compile(r"\bgiới\s+hạn\s+thử\s+bài\b", re.I), "giới hạn trữ bài"),
     (re.compile(r"\bcó\s+thê\b"), "có thể"),
@@ -206,7 +208,63 @@ def _restore_tokens(corrected: str, mapping: List[Tuple[str, str]]) -> Tuple[str
     return out, True
 
 
-def _correct_single_line(line: str, tokenizer: Any, model: Any) -> str:
+def _strip_vi(text: str) -> str:
+    s = unicodedata.normalize("NFD", text.lower())
+    s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
+    return s.replace("đ", "d")
+
+
+_WORD_SPLIT_RE = re.compile(r"([A-Za-zÀ-Ỹà-ỹđĐ]+)")
+
+
+def _merge_words_preserving_punctuation(original: str, corrected: str) -> str:
+    """
+    Merge ONLY Vietnamese word/diacritic corrections from `corrected` back onto `original`,
+    guaranteeing 100% of original punctuation (`.`, `,`, `;`, `:`, `[]`, `()`, `»«`, spaces)
+    remains in its exact original position without BARTpho ever swapping `.` <-> `,`!
+    """
+    parts = _WORD_SPLIT_RE.split(original)
+    # Odd indices in `parts` are words; even indices are exact original separators/punctuation
+    orig_words = [parts[idx] for idx in range(1, len(parts), 2)]
+    corr_words = _WORD_SPLIT_RE.findall(corrected)
+    if not orig_words or not corr_words:
+        return original
+
+    orig_ascii = [_strip_vi(w) for w in orig_words]
+    corr_ascii = [_strip_vi(w) for w in corr_words]
+
+    sm = difflib.SequenceMatcher(None, orig_ascii, corr_ascii, autojunk=False)
+    merged_words = list(orig_words)
+
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            for k in range(i2 - i1):
+                ow = orig_words[i1 + k]
+                cw = corr_words[j1 + k]
+                # Preserve intentional Title/Sentence uppercase on the original word
+                if ow and ow[0].isupper() and cw and cw[0].islower():
+                    cw = cw[0].upper() + cw[1:]
+                merged_words[i1 + k] = cw
+        elif tag == "replace" and (i2 - i1) == (j2 - j1):
+            for k in range(i2 - i1):
+                ow = orig_words[i1 + k]
+                cw = corr_words[j1 + k]
+                ratio = difflib.SequenceMatcher(
+                    None, orig_ascii[i1 + k], corr_ascii[j1 + k]
+                ).ratio()
+                if ratio >= 0.52:
+                    if ow and ow[0].isupper() and cw and cw[0].islower():
+                        cw = cw[0].upper() + cw[1:]
+                    merged_words[i1 + k] = cw
+
+    for wi, w in enumerate(merged_words):
+        parts[wi * 2 + 1] = w
+    return "".join(parts)
+
+
+def _correct_single_line(
+    line: str, tokenizer: Any, model: Any, num_beams: int = 2
+) -> str:
     stripped = line.strip()
     if len(stripped) < 3:
         return line
@@ -245,14 +303,16 @@ def _correct_single_line(line: str, tokenizer: Any, model: Any) -> str:
     in_len = int(inputs["input_ids"].shape[1])
     max_new = min(256, max(24, int(in_len * 1.35) + 12))
 
+    gen_kwargs: Dict[str, Any] = {
+        "max_new_tokens": max_new,
+        "num_beams": max(1, int(num_beams)),
+        "do_sample": False,
+    }
+    if gen_kwargs["num_beams"] > 1:
+        gen_kwargs["early_stopping"] = True
+
     with torch.no_grad():
-        outputs = model.generate(
-            **inputs,
-            max_new_tokens=max_new,
-            num_beams=2,
-            early_stopping=True,
-            do_sample=False,
-        )
+        outputs = model.generate(**inputs, **gen_kwargs)
 
     decoded = tokenizer.decode(outputs[0], skip_special_tokens=True).strip()
     if not decoded:
@@ -266,19 +326,18 @@ def _correct_single_line(line: str, tokenizer: Any, model: Any) -> str:
     if not ok:
         return f"{bullet_prefix}{pre_fixed}"
 
-    # Run deterministic Sanguosha glossary post-pass after BARTpho restoration
-    restored = apply_sanguosha_glossary(restored)
+    # Merge ONLY word/diacritic fixes back onto `pre_fixed`, locking 100% of `.`, `,`, `;`, `:`, `[]`, `()`
+    merged = _merge_words_preserving_punctuation(pre_fixed, restored)
 
-    # Preserve trailing period/semicolon if original ended with one and model dropped it
-    if body[-1] in ".;:" and restored and restored[-1] not in ".;:!?":
-        restored += body[-1]
-
-    return f"{bullet_prefix}{restored}"
+    # Run deterministic Sanguosha glossary post-pass after restoration
+    merged = apply_sanguosha_glossary(merged)
+    return f"{bullet_prefix}{merged}"
 
 
-def correct_vietnamese_text(text: str) -> Dict[str, Any]:
+def correct_vietnamese_text(text: str, num_beams: int = 2) -> Dict[str, Any]:
     """
-    Correct Vietnamese spelling & diacritics line-by-line while preserving Sanguosha tokens.
+    Correct Vietnamese spelling & diacritics line-by-line while preserving Sanguosha tokens
+    and locking 100% of original punctuation (`.`, `,`, `;`, `:`, `[]`, `()`).
     Returns { text, changed, durationMs, model }.
     """
     t0 = time.perf_counter()
@@ -298,7 +357,7 @@ def correct_vietnamese_text(text: str) -> Dict[str, Any]:
         if not ln.strip():
             out_lines.append("")
             continue
-        out_lines.append(_correct_single_line(ln, tokenizer, model))
+        out_lines.append(_correct_single_line(ln, tokenizer, model, num_beams=num_beams))
 
     final_text = "\n".join(out_lines)
     return {

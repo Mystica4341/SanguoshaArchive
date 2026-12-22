@@ -524,51 +524,8 @@ export function checkSkillText(
     issues.push({ ...issue, id: nextId() });
   };
 
-  // ==================== PASS 1: `[Card Name]` & `»Skill Ref«` ====================
+  // ==================== PASS 1: `»Skill Ref«` ====================
   if (mode === "description") {
-    const bracketRe = /\[([^\]\n]{1,40})\]/g;
-    let bm: RegExpExecArray | null;
-    while ((bm = bracketRe.exec(text)) !== null) {
-      const inner = bm[1].trim();
-      if (!inner) continue;
-      const innerLower = inner.toLowerCase();
-      const innerStripped = stripAllAccents(innerLower);
-
-      let best: { canonical: string; sim: number } | null = null;
-      for (const card of COMPILED_CARD_NAMES) {
-        if (card.canonical === inner) {
-          best = null;
-          break;
-        }
-        const maxAllowed = Math.max(1.5, card.canonical.length * 0.34);
-        const dist = ocrEditDistanceFast(
-          innerLower,
-          innerStripped,
-          card.lower,
-          card.stripped,
-          maxAllowed
-        );
-        if (dist > maxAllowed) continue;
-        const maxLen = Math.max(inner.length, card.canonical.length);
-        const sim = Math.max(0, 1 - dist / maxLen);
-        if (sim >= 0.66 && (!best || sim > best.sim)) {
-          best = { canonical: card.canonical, sim };
-        }
-      }
-
-      if (best) {
-        addIssue({
-          start: bm.index,
-          end: bm.index + bm[0].length,
-          original: bm[0],
-          suggestion: `[${best.canonical}]`,
-          kind: "card_name",
-          confidence: best.sim >= 0.78 ? 0.94 : 0.82,
-          reason: `Chuẩn hóa tên lá bài trong ngoặc vuông theo JSON chuẩn`,
-        });
-      }
-    }
-
     const skillRefRe = /»([^«\n]{2,32})«/g;
     let sm: RegExpExecArray | null;
     while ((sm = skillRefRe.exec(text)) !== null) {
@@ -882,21 +839,7 @@ export function checkSkillText(
       }
     }
 
-    // Editorial review warnings (dot before parenthesis, "cho" vs "lên" on card use / damage)
-    const dotParenRe = /\.\s+\(/g;
-    let dpm: RegExpExecArray | null;
-    while ((dpm = dotParenRe.exec(text)) !== null) {
-      addIssue({
-        start: dpm.index,
-        end: dpm.index + dpm[0].length,
-        original: dpm[0],
-        suggestion: null,
-        kind: "format",
-        confidence: 0.7,
-        reason: 'Dấu "." trước "( )" — kiểm tra quy chuẩn dấu câu',
-      });
-    }
-
+    // Editorial review warning ("cho" vs "lên" on card use / damage)
     const choVsLenRe =
       /(?:sử\s+dụng\s+\[[^\]]+\]|gây\s+(?:\d+|X)\s+Sát\s+thương(?:\s+(?:Hỏa|Lôi))?)\s+(cho)\b/gi;
     let clm: RegExpExecArray | null;

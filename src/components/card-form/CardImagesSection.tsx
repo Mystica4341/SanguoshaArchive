@@ -3,19 +3,17 @@
 import { useState } from "react";
 import {
   AlertTriangle,
+  Clock,
   ImagePlus,
   Loader2,
   Sparkles,
   Star,
-  Target,
   Trash2,
   Wand2,
   X,
-  Zap,
   ZoomIn,
 } from "lucide-react";
 import type { CardImage } from "@/types/database";
-import type { AutoOcrQuality } from "@/lib/card-auto-ocr";
 import { CardArtworkFrame } from "../CardArtworkFrame";
 import { ImageZoomLightbox } from "../ImageZoomLightbox";
 
@@ -38,21 +36,16 @@ interface CardImagesSectionProps {
   uploadProgressText: string;
   manualImgUrl: string;
   setManualImgUrl: (v: string) => void;
-  manualImgLabel: string;
-  setManualImgLabel: (v: string) => void;
   keepOriginalUpload: boolean;
   setKeepOriginalUpload: (v: boolean) => void;
   autoFillOnUpload: boolean;
   setAutoFillOnUpload: (v: boolean) => void;
   aiSpellFixOnOcr: boolean;
   setAiSpellFixOnOcr: (v: boolean) => void;
-  autoOcrLang: "vie" | "chi_sim";
-  setAutoOcrLang: (v: "vie" | "chi_sim") => void;
-  autoOcrQuality: AutoOcrQuality;
-  setAutoOcrQuality: (v: AutoOcrQuality) => void;
   autoScanning: boolean;
   autoScanStep: string;
   autoScanPercent: number;
+  autoScanElapsedMs: number;
   autoFillNotice: string | null;
   setAutoFillNotice: (v: string | null) => void;
   onUploadFiles: (files?: FileList | File[] | null) => void;
@@ -73,21 +66,16 @@ export function CardImagesSection({
   uploadProgressText,
   manualImgUrl,
   setManualImgUrl,
-  manualImgLabel,
-  setManualImgLabel,
   keepOriginalUpload,
   setKeepOriginalUpload,
   autoFillOnUpload,
   setAutoFillOnUpload,
   aiSpellFixOnOcr,
   setAiSpellFixOnOcr,
-  autoOcrLang,
-  setAutoOcrLang,
-  autoOcrQuality,
-  setAutoOcrQuality,
   autoScanning,
   autoScanStep,
   autoScanPercent,
+  autoScanElapsedMs,
   autoFillNotice,
   setAutoFillNotice,
   onUploadFiles,
@@ -149,65 +137,6 @@ export function CardImagesSection({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border gold-border bg-[var(--bg-canvas)] p-0.5 text-[11px]">
-            <button
-              type="button"
-              onClick={() => setAutoOcrLang("vie")}
-              className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
-                autoOcrLang === "vie"
-                  ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
-                  : "text-[var(--text-secondary)]"
-              }`}
-            >
-              Việt hóa
-            </button>
-            <button
-              type="button"
-              onClick={() => setAutoOcrLang("chi_sim")}
-              className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
-                autoOcrLang === "chi_sim"
-                  ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
-                  : "text-[var(--text-secondary)]"
-              }`}
-            >
-              Trung (Giản)
-            </button>
-          </div>
-
-          {autoOcrLang === "vie" && (
-            <div
-              className="inline-flex rounded-lg border gold-border bg-[var(--bg-canvas)] p-0.5 text-[11px]"
-              title="Chọn giữa độ chính xác dấu tiếng Việt cao nhất (mặc định) hoặc quét siêu nhanh khi nhập nhiều lá"
-            >
-              <button
-                type="button"
-                onClick={() => setAutoOcrQuality("best")}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
-                  autoOcrQuality === "best"
-                    ? "bg-emerald-500 text-neutral-950"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-                title="Dùng bộ mô hình 4.0.0_best (đọc dấu tiếng Việt chuẩn nhất, tự giữ worker nóng để lá sau quét nhanh)"
-              >
-                <Target className="h-3 w-3" />
-                Chính xác
-              </button>
-              <button
-                type="button"
-                onClick={() => setAutoOcrQuality("fast")}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
-                  autoOcrQuality === "fast"
-                    ? "diy-solid"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-                title="Chế độ quét nhanh (~2-3 giây/lá, phù hợp khi nhập số lượng lớn)"
-              >
-                <Zap className="h-3 w-3" />
-                Nhanh
-              </button>
-            </div>
-          )}
-
           <label className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-400 cursor-pointer select-none">
             <input
               type="checkbox"
@@ -218,20 +147,18 @@ export function CardImagesSection({
             Tự điền khi thả ảnh
           </label>
 
-          {autoOcrLang === "vie" && (
-            <label
-              className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/10 px-2.5 py-1 text-[11px] font-semibold text-violet-300 cursor-pointer select-none"
-              title="Tự động chạy AI sửa lỗi chính tả theo ngữ cảnh (bmd1905/vietnamese-correction-v2) sau khi quét OCR tiếng Việt. Bỏ tick nếu muốn quét nhanh hơn ~2-4 giây."
-            >
-              <input
-                type="checkbox"
-                checked={aiSpellFixOnOcr}
-                onChange={(e) => setAiSpellFixOnOcr(e.target.checked)}
-              />
-              <Wand2 className="h-3 w-3" />
-              Sửa chính tả AI
-            </label>
-          )}
+          <label
+            className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/10 px-2.5 py-1 text-[11px] font-semibold text-violet-300 cursor-pointer select-none"
+            title="Tự động chạy AI sửa lỗi chính tả theo ngữ cảnh sau khi quét OCR tiếng Việt. Bỏ tick nếu muốn quét nhanh hơn."
+          >
+            <input
+              type="checkbox"
+              checked={aiSpellFixOnOcr}
+              onChange={(e) => setAiSpellFixOnOcr(e.target.checked)}
+            />
+            <Wand2 className="h-3 w-3" />
+            Sửa chính tả AI
+          </label>
 
           <label
             className="inline-flex items-center gap-1.5 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer select-none"
@@ -245,34 +172,6 @@ export function CardImagesSection({
             Giữ ảnh gốc 100%
           </label>
         </div>
-      </div>
-
-      {/* Quick label selector */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-[var(--text-secondary)]">
-          Nhãn cho ảnh tải lên:
-        </span>
-        <input
-          type="text"
-          value={manualImgLabel}
-          onChange={(e) => setManualImgLabel(e.target.value)}
-          placeholder="vd: Bản Việt hóa / Gốc TQ"
-          className="w-44 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs focus:border-[var(--accent-gold)] focus:outline-none"
-        />
-        {["Bản Việt hóa", "Bản gốc Trung", "Skin", "Mặt sau"].map((preset) => (
-          <button
-            key={preset}
-            type="button"
-            onClick={() => setManualImgLabel(preset)}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-              manualImgLabel === preset
-                ? "bg-[var(--accent-gold-soft)] text-[var(--accent-gold)] border border-[var(--accent-gold)]/40"
-                : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            }`}
-          >
-            {preset}
-          </button>
-        ))}
       </div>
 
       {/* Drag & Drop Upload Zone */}
@@ -340,12 +239,18 @@ export function CardImagesSection({
       {/* Live Smart Auto-Fill OCR Progress */}
       {autoScanning && (
         <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 space-y-2">
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex items-center justify-between gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-400">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
               {autoScanStep}
             </span>
-            <span className="font-mono text-emerald-300">{autoScanPercent}%</span>
+            <div className="inline-flex items-center gap-2.5 shrink-0 font-mono text-emerald-300">
+              <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px]">
+                <Clock className="h-3 w-3" />
+                {(autoScanElapsedMs / 1000).toFixed(1)}s
+              </span>
+              <span>{autoScanPercent}%</span>
+            </div>
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/30">
             <div
@@ -451,6 +356,7 @@ export function CardImagesSection({
                   <input
                     type="text"
                     value={img.label}
+                    placeholder="Đặt tên ảnh (vd: Bản gốc Trung, Skin...)"
                     onChange={(e) =>
                       setImages((prev) =>
                         prev.map((item) =>

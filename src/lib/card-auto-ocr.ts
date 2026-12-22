@@ -72,7 +72,7 @@ const SKILL_FREQ_DETECTORS: Array<{ re: RegExp; freq: string }> = [
   { re: /mỗi\s*lượt\s*(?:tối\s*đa\s*)?2\s*lần|每回合限两次/i, freq: "Mỗi lượt tối đa 2 lần" },
 ];
 
-function detectSkillFrequency(
+export function detectSkillFrequency(
   desc: string,
   customFrequencies: string[] = []
 ): string | null {
@@ -91,7 +91,10 @@ function detectSkillFrequency(
   return null;
 }
 
-function detectSkillTags(desc: string, customTags: string[] = []): string[] {
+export function detectSkillTags(
+  desc: string,
+  customTags: string[] = []
+): string[] {
   const tags: string[] = [];
   for (const { re, tag } of SKILL_TAG_DETECTORS) {
     if (re.test(desc) && !tags.includes(tag)) {
@@ -1905,7 +1908,7 @@ function cleanSkillDescription(text: string): string {
 async function sourceToImageBlob(source: File | string): Promise<Blob> {
   try {
     const img = await loadImageElement(source);
-    const maxEdge = 1500;
+    const maxEdge = 1150;
     const scale = Math.min(
       1,
       maxEdge / Math.max(img.naturalWidth || 1, img.naturalHeight || 1)
@@ -1921,7 +1924,7 @@ async function sourceToImageBlob(source: File | string): Promise<Blob> {
       ctx.fillRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0, w, h);
       const jpegBlob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob((b) => resolve(b), "image/jpeg", 0.92)
+        canvas.toBlob((b) => resolve(b), "image/jpeg", 0.9)
       );
       if (jpegBlob && jpegBlob.size > 0) return jpegBlob;
     }

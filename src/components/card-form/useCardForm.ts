@@ -25,7 +25,6 @@ import type { ParsedOcrResult } from "@/lib/ocr-parser";
 import {
   extractCardFromImage,
   type AutoExtractedCard,
-  type AutoOcrQuality,
 } from "@/lib/card-auto-ocr";
 import {
   fetchCloudinarySignParams,
@@ -185,18 +184,16 @@ export function useCardForm({
   const [uploadingImg, setUploadingImg] = useState(false);
   const [uploadProgressText, setUploadProgressText] = useState("");
   const [manualImgUrl, setManualImgUrl] = useState("");
-  const [manualImgLabel, setManualImgLabel] = useState("Bản Việt hóa");
   const pendingFilesRef = useRef<Map<string, File>>(new Map());
   const [keepOriginalUpload, setKeepOriginalUpload] = useState(false);
   const [autoFillOnUpload, setAutoFillOnUpload] = useState<boolean>(
     mode === "create"
   );
   const [aiSpellFixOnOcr, setAiSpellFixOnOcr] = useState<boolean>(true);
-  const [autoOcrLang, setAutoOcrLang] = useState<"vie" | "chi_sim">("vie");
-  const [autoOcrQuality, setAutoOcrQuality] = useState<AutoOcrQuality>("best");
   const [autoScanning, setAutoScanning] = useState(false);
   const [autoScanStep, setAutoScanStep] = useState("");
   const [autoScanPercent, setAutoScanPercent] = useState(0);
+  const [autoScanElapsedMs, setAutoScanElapsedMs] = useState(0);
   const [autoFillNotice, setAutoFillNotice] = useState<string | null>(null);
 
   const [showOcr, setShowOcr] = useState(false);
@@ -318,7 +315,10 @@ export function useCardForm({
     }
   };
 
-  const applyAutoExtracted = (extracted: AutoExtractedCard) => {
+  const applyAutoExtracted = (
+    extracted: AutoExtractedCard,
+    elapsedMs?: number
+  ) => {
     const filledItems: string[] = [];
 
     if (extracted.gameMode) {
@@ -410,12 +410,16 @@ export function useCardForm({
       filledItems.push(`Châu Liên: ${extracted.companionNames.join(", ")}`);
     }
 
+    const timePart =
+      typeof elapsedMs === "number" && elapsedMs > 0
+        ? ` • ${(elapsedMs / 1000).toFixed(1)}s`
+        : "";
     const engineBadge =
       extracted.usedEngine === "python-vietocr"
         ? extracted.aiSpellApplied
-          ? "[VietOCR Pro + Sửa AI]"
-          : "[VietOCR Pro]"
-        : "[Tesseract Trình duyệt]";
+          ? `[VietOCR Pro + Sửa AI${timePart}]`
+          : `[VietOCR Pro${timePart}]`
+        : `[Tesseract Trình duyệt${timePart}]`;
     const extraNote = extracted.detectedPositionHpNote
       ? ` — ${extracted.detectedPositionHpNote}`
       : "";
@@ -427,15 +431,29 @@ export function useCardForm({
   };
 
   const runAutoFillFromSource = async (source: File | string) => {
+    const startTs = performance.now();
     setAutoScanning(true);
     setAutoScanPercent(5);
+    setAutoScanElapsedMs(0);
     setAutoScanStep("Đang chuẩn bị bộ quét OCR thông minh...");
     setAutoFillNotice(null);
+
+    const timerId = window.setInterval(() => {
+      const elapsed = Math.max(0, Math.round(performance.now() - startTs));
+      setAutoScanElapsedMs(elapsed);
+      // Smoothly ease progress up toward 86% while waiting on server so the bar feels responsive
+      setAutoScanPercent((prev) => {
+        if (prev < 18 || prev >= 86) return prev;
+        const target = Math.min(86, 18 + Math.round((elapsed / 9500) * 68));
+        return Math.max(prev, target);
+      });
+    }, 100);
+
     try {
       const extracted = await extractCardFromImage(source, {
-        lang: autoOcrLang,
-        quality: autoOcrQuality,
-        aiSpellFix: autoOcrLang === "vie" && aiSpellFixOnOcr,
+        lang: "vie",
+        quality: "best",
+        aiSpellFix: aiSpellFixOnOcr,
         customTags: dynamicTags.map((t) => t.name),
         customFrequencies: dynamicFrequencies.map((f) => f.name),
         extraKnownNames: availableCards.map((c) => ({
@@ -446,10 +464,14 @@ export function useCardForm({
         })),
         onProgress: (step, percent) => {
           setAutoScanStep(step);
-          setAutoScanPercent(percent);
+          setAutoScanPercent((prev) =>
+            percent >= 90 || percent <= 15 ? percent : Math.max(prev, percent)
+          );
         },
       });
-      applyAutoExtracted(extracted);
+      const totalElapsed = Math.round(performance.now() - startTs);
+      setAutoScanElapsedMs(totalElapsed);
+      applyAutoExtracted(extracted, totalElapsed);
     } catch (err) {
       setError(
         err instanceof Error
@@ -457,6 +479,7 @@ export function useCardForm({
           : "Không thể tự động OCR từ ảnh này."
       );
     } finally {
+      window.clearInterval(timerId);
       setAutoScanning(false);
     }
   };
@@ -481,7 +504,7 @@ export function useCardForm({
     }
 
     setError(null);
-    const labelBase = manualImgLabel.trim() || "Ảnh lá bài";
+    const labelBase = "Bản Việt hóa";
     const stagedBatch: CardImage[] = validFiles.map((file, i) => {
       const id = `img-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 5)}`;
       const blobUrl = URL.createObjectURL(file);
@@ -521,7 +544,7 @@ export function useCardForm({
       id: `img-${Date.now()}`,
       url,
       public_id: null,
-      label: manualImgLabel.trim() || "Ảnh lá bài",
+      label: "Ảnh lá bài",
       is_primary: images.length === 0,
     };
     setImages((prev) => [...prev, newImg]);
@@ -808,21 +831,16 @@ export function useCardForm({
     uploadProgressText,
     manualImgUrl,
     setManualImgUrl,
-    manualImgLabel,
-    setManualImgLabel,
     keepOriginalUpload,
     setKeepOriginalUpload,
     autoFillOnUpload,
     setAutoFillOnUpload,
     aiSpellFixOnOcr,
     setAiSpellFixOnOcr,
-    autoOcrLang,
-    setAutoOcrLang,
-    autoOcrQuality,
-    setAutoOcrQuality,
     autoScanning,
     autoScanStep,
     autoScanPercent,
+    autoScanElapsedMs,
     autoFillNotice,
     setAutoFillNotice,
     showOcr,

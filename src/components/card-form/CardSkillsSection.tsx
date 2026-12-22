@@ -20,6 +20,10 @@ import {
   checkSkillText,
   type SpellIssue,
 } from "@/lib/skill-spellcheck";
+import {
+  detectSkillFrequency,
+  detectSkillTags,
+} from "@/lib/card-auto-ocr";
 
 interface CardSkillsSectionProps {
   skills: CardSkill[];
@@ -202,19 +206,55 @@ export function CardSkillsSection({
           ? ` (${(data.durationMs / 1000).toFixed(1)}s)`
           : "";
 
-      if (data.changed && data.text !== targetSkill.description) {
+      // Re-detect any skill tags (e.g. Tỏa Định Kỹ) & trigger frequency from the corrected description
+      const nextDesc = data.text as string;
+      const detectedTags = detectSkillTags(
+        nextDesc,
+        dynamicTags.map((t) => t.name)
+      );
+      const detectedFreq = detectSkillFrequency(
+        nextDesc,
+        dynamicFrequencies.map((f) => f.name)
+      );
+
+      if (data.changed && nextDesc !== targetSkill.description) {
         setAiUndoMap((prev) => ({ ...prev, [skillId]: targetSkill.description }));
         skipNextDebounceRef.current = true;
         setSkills((prev) =>
-          prev.map((s) =>
-            s.id === skillId ? { ...s, description: data.text } : s
-          )
+          prev.map((s) => {
+            if (s.id !== skillId) return s;
+            const mergedTags = Array.from(
+              new Set([...s.tags, ...detectedTags])
+            );
+            return {
+              ...s,
+              description: nextDesc,
+              tags: mergedTags,
+              frequency: s.frequency || detectedFreq || null,
+            };
+          })
         );
         setAiStatusMap((prev) => ({
           ...prev,
           [skillId]: { text: `Đã sửa chính tả AI${sec}` },
         }));
       } else {
+        // Still sync any missing detected tags/frequency even when text was already accurate
+        const missingTags = detectedTags.filter(
+          (t) => !targetSkill.tags.includes(t)
+        );
+        if (missingTags.length > 0 || (!targetSkill.frequency && detectedFreq)) {
+          setSkills((prev) =>
+            prev.map((s) => {
+              if (s.id !== skillId) return s;
+              return {
+                ...s,
+                tags: Array.from(new Set([...s.tags, ...detectedTags])),
+                frequency: s.frequency || detectedFreq || null,
+              };
+            })
+          );
+        }
         setAiStatusMap((prev) => ({
           ...prev,
           [skillId]: { text: `AI xác nhận đã chuẩn${sec}` },
