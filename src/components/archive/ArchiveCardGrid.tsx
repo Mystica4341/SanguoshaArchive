@@ -1,17 +1,24 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
   BadgeCheck,
+  BellOff,
   Heart,
   Image as ImageIcon,
+  Loader2,
+  Lock,
+  RotateCcw,
   Sparkles,
+  X,
   ZoomIn,
 } from "lucide-react";
-import type { CardWithRelations } from "@/types/database";
+import type { CardWithRelations, Profile } from "@/types/database";
 import {
   formatCardErrorBadgeLabel,
+  getActiveCardErrors,
   type CardErrorItem,
 } from "@/lib/card-error-types";
 import {
@@ -27,21 +34,79 @@ interface ArchiveCardGridProps {
   cards: CardWithRelations[];
   onZoomCard: (card: CardWithRelations) => void;
   cardErrorsMap?: Record<string, CardErrorItem[]>;
+  profile?: Profile | null;
+  onToggleCardError?: (
+    cardId: string,
+    action: "ignore" | "restore" | "restore_all",
+    errorKey?: string
+  ) => Promise<boolean>;
 }
 
 export function ArchiveCardGrid({
   cards,
   onZoomCard,
   cardErrorsMap = {},
+  profile = null,
+  onToggleCardError,
 }: ArchiveCardGridProps) {
+  const [openPopoverCardId, setOpenPopoverCardId] = useState<string | null>(
+    null
+  );
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openPopoverCardId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenPopoverCardId(null);
+    };
+    const onDocMouseDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest("[data-error-popover-root]")) {
+        setOpenPopoverCardId(null);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onDocMouseDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onDocMouseDown);
+    };
+  }, [openPopoverCardId]);
+
+  const triggerToggle = async (
+    cardId: string,
+    action: "ignore" | "restore" | "restore_all",
+    errorKey?: string
+  ) => {
+    if (!onToggleCardError) return;
+    const token = `${cardId}:${action}:${errorKey ?? "*"}`;
+    setBusyKey(token);
+    try {
+      await onToggleCardError(cardId, action, errorKey);
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {cards.map((card) => {
         const primaryImg = getPrimaryImage(card.images);
-        const cardErrors = cardErrorsMap[card.id] ?? [];
-        const hasErrors = cardErrors.length > 0;
-        const errorBadgeLabel = formatCardErrorBadgeLabel(cardErrors);
-        const errorTooltip = cardErrors.map((e) => `• ${e.message}`).join("\n");
+        const allErrors = cardErrorsMap[card.id] ?? [];
+        const activeErrors = getActiveCardErrors(allErrors);
+        const ignoredErrors = allErrors.filter((e) => e.ignored);
+        const hasErrors = activeErrors.length > 0;
+        const errorBadgeLabel = formatCardErrorBadgeLabel(allErrors);
+        const errorTooltip = activeErrors.map((e) => `• ${e.message}`).join("\n");
+
+        const canManageErrors = Boolean(
+          onToggleCardError &&
+            profile &&
+            !profile.is_banned &&
+            (profile.role === "admin" ||
+              (card.is_diy && card.created_by === profile.id))
+        );
+        const isPopoverOpen = openPopoverCardId === card.id && hasErrors;
 
         return (
           <Link
@@ -85,33 +150,187 @@ export function ArchiveCardGrid({
                 </span>
               }
             >
-              {/* Top-left: Error badge (ONLY when card has any detected error) */}
+              {/* Top-left: Error badge (ONLY when card has active errors) */}
               {hasErrors && (
                 <div
+                  data-error-popover-root
                   className="group/err absolute left-2.5 top-2.5 z-20"
-                  title={errorTooltip}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
                 >
-                  <span className="inline-flex items-center gap-1 rounded-md border border-rose-300/60 bg-rose-600/95 px-2 py-0.5 text-xs font-extrabold text-white shadow-lg backdrop-blur-sm">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setOpenPopoverCardId((prev) =>
+                        prev === card.id ? null : card.id
+                      );
+                    }}
+                    title={
+                      canManageErrors
+                        ? `${errorTooltip}\n(Bấm để tắt nhanh từng lỗi)`
+                        : errorTooltip
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-rose-300/60 bg-rose-600/95 px-2 py-0.5 text-xs font-extrabold text-white shadow-lg backdrop-blur-sm hover:bg-rose-500 transition-colors cursor-pointer"
+                  >
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                     {errorBadgeLabel}
-                  </span>
-                  <div className="pointer-events-none absolute left-0 top-full mt-1.5 hidden w-60 max-w-[16rem] rounded-lg border border-rose-500/60 bg-neutral-950/95 p-2.5 text-[11px] leading-relaxed text-rose-100 shadow-2xl backdrop-blur-md group-hover/err:block">
-                    <p className="mb-1 font-bold text-rose-400">
-                      Phát hiện {cardErrors.length} lỗi:
-                    </p>
-                    <ul className="space-y-1">
-                      {cardErrors.slice(0, 5).map((err, idx) => (
-                        <li key={idx} className="break-words">
-                          • {err.message}
-                        </li>
-                      ))}
-                      {cardErrors.length > 5 && (
-                        <li className="text-rose-300/80">
-                          …và {cardErrors.length - 5} lỗi khác
-                        </li>
+                  </button>
+
+                  {/* Hover Preview (when popover not pinned open) */}
+                  {!isPopoverOpen && (
+                    <div className="pointer-events-none absolute left-0 top-full mt-1.5 hidden w-60 max-w-[16rem] rounded-lg border border-rose-500/60 bg-neutral-950/95 p-2.5 text-[11px] leading-relaxed text-rose-100 shadow-2xl backdrop-blur-md group-hover/err:block">
+                      <p className="mb-1 font-bold text-rose-400">
+                        Phát hiện {activeErrors.length} lỗi:
+                      </p>
+                      <ul className="space-y-1">
+                        {activeErrors.slice(0, 5).map((err) => (
+                          <li key={err.key} className="break-words">
+                            • {err.message}
+                          </li>
+                        ))}
+                        {activeErrors.length > 5 && (
+                          <li className="text-rose-300/80">
+                            …và {activeErrors.length - 5} lỗi khác
+                          </li>
+                        )}
+                      </ul>
+                      {canManageErrors && (
+                        <p className="mt-1.5 border-t border-rose-500/25 pt-1 text-[10px] text-rose-300/90">
+                          Bấm vào badge để tắt nhanh từng lỗi
+                        </p>
                       )}
-                    </ul>
-                  </div>
+                    </div>
+                  )}
+
+                  {/* Click-pinned Interactive Popover */}
+                  {isPopoverOpen && (
+                    <div
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                      className="absolute left-0 top-full mt-1.5 w-64 max-w-[calc(100vw-3rem)] rounded-xl border border-rose-500/70 bg-neutral-950/95 p-2.5 text-xs text-rose-100 shadow-2xl backdrop-blur-md"
+                    >
+                      <div className="mb-2 flex items-center justify-between gap-2 border-b border-rose-500/25 pb-1.5">
+                        <span className="font-bold text-rose-400">
+                          Phát hiện {activeErrors.length} lỗi
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setOpenPopoverCardId(null);
+                          }}
+                          className="rounded p-0.5 text-rose-300/80 hover:bg-white/10 hover:text-white cursor-pointer"
+                          title="Đóng"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="max-h-48 space-y-1.5 overflow-y-auto pr-0.5">
+                        {activeErrors.map((err) => {
+                          const isBusy =
+                            busyKey === `${card.id}:ignore:${err.key}`;
+                          return (
+                            <div
+                              key={err.key}
+                              className="flex items-start justify-between gap-2 rounded-lg bg-white/[0.04] px-2 py-1.5 text-[11px] leading-snug"
+                            >
+                              <span className="break-words text-rose-100">
+                                {err.message}
+                              </span>
+                              {canManageErrors &&
+                                (err.dismissible ? (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      void triggerToggle(
+                                        card.id,
+                                        "ignore",
+                                        err.key
+                                      );
+                                    }}
+                                    title="Tắt thông báo lỗi này trên lá bài"
+                                    className="inline-flex shrink-0 items-center gap-1 rounded border border-white/20 bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-white/20 disabled:opacity-50 cursor-pointer"
+                                  >
+                                    {isBusy ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      <BellOff className="h-3 w-3" />
+                                    )}
+                                    Tắt
+                                  </button>
+                                ) : (
+                                  <span
+                                    title="Lỗi hệ thống / báo lỗi ảnh không thể tắt thủ công — cần sửa hoặc duyệt"
+                                    className="inline-flex shrink-0 items-center gap-0.5 rounded border border-rose-500/40 bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-300"
+                                  >
+                                    <Lock className="h-2.5 w-2.5" />
+                                    Cần sửa
+                                  </span>
+                                ))}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {canManageErrors && ignoredErrors.length > 0 && (
+                        <div className="mt-2 border-t border-white/10 pt-1.5">
+                          <div className="mb-1 flex items-center justify-between text-[10px] text-neutral-400">
+                            <span>Đã tắt ({ignoredErrors.length})</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                void triggerToggle(card.id, "restore_all");
+                              }}
+                              className="text-emerald-400 hover:underline cursor-pointer"
+                            >
+                              Bật lại hết
+                            </button>
+                          </div>
+                          <div className="max-h-24 space-y-1 overflow-y-auto">
+                            {ignoredErrors.map((err) => (
+                              <div
+                                key={err.key}
+                                className="flex items-center justify-between gap-2 text-[10px] text-neutral-400"
+                              >
+                                <span className="truncate line-through">
+                                  {err.message}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    void triggerToggle(
+                                      card.id,
+                                      "restore",
+                                      err.key
+                                    );
+                                  }}
+                                  className="inline-flex shrink-0 items-center gap-0.5 text-emerald-400 hover:underline cursor-pointer"
+                                >
+                                  <RotateCcw className="h-2.5 w-2.5" />
+                                  Bật
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 

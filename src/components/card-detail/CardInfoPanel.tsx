@@ -1,8 +1,13 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, BadgeCheck, Heart, Link2, Sparkles } from "lucide-react";
 import type { CardWithRelations, SkillTaxonomyItem } from "@/types/database";
+import {
+  normalizeSkillRefKey,
+  type ResolvedSkillRef,
+} from "@/lib/skill-link-types";
 import {
   formatDateVi,
   formatHp,
@@ -14,11 +19,14 @@ import {
 import { FactionBadge } from "../FactionBadge";
 import { UserAvatar } from "../UserAvatar";
 import { SkillTagBadge } from "../SkillTagBadge";
+import { SkillDescriptionRenderer } from "./SkillDescriptionRenderer";
 
 interface CardInfoPanelProps {
   card: CardWithRelations;
   companionCards: CardWithRelations[];
   skillTaxonomy: SkillTaxonomyItem[];
+  skillRefsMap?: Record<string, ResolvedSkillRef>;
+  highlightedSkillParam?: string | null;
   isVerified?: boolean;
   verifiedByName?: string | null;
   verifiedAt?: string | null;
@@ -28,10 +36,48 @@ export function CardInfoPanel({
   card,
   companionCards,
   skillTaxonomy,
+  skillRefsMap = {},
+  highlightedSkillParam = null,
   isVerified,
   verifiedByName,
   verifiedAt,
 }: CardInfoPanelProps) {
+  const skillCardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const [highlightedSkillKey, setHighlightedSkillKey] = useState<string | null>(
+    null
+  );
+  const highlightTimerRef = useRef<number | null>(null);
+
+  const focusSkillByKey = (normKey: string) => {
+    const el = skillCardRefs.current.get(normKey);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    setHighlightedSkillKey(normKey);
+    if (highlightTimerRef.current) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedSkillKey(null);
+    }, 3200);
+  };
+
+  useEffect(() => {
+    if (!highlightedSkillParam) return;
+    const targetKey = normalizeSkillRefKey(highlightedSkillParam);
+    if (!targetKey) return;
+    const timer = window.setTimeout(() => focusSkillByKey(targetKey), 140);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlightedSkillParam, card.id]);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
   const effectiveVerified =
     isVerified !== undefined
       ? isVerified
@@ -156,10 +202,23 @@ export function CardInfoPanel({
           </p>
         ) : (
           <div className="space-y-3">
-            {card.skills.map((sk) => (
+            {card.skills.map((sk) => {
+              const skNormKey = normalizeSkillRefKey(sk.name ?? "");
+              const isHighlighted =
+                Boolean(skNormKey) && highlightedSkillKey === skNormKey;
+              return (
               <div
                 key={sk.id}
-                className="rounded-xl border gold-border bg-[var(--bg-canvas)] p-4 space-y-2"
+                ref={(node) => {
+                  if (!skNormKey) return;
+                  if (node) skillCardRefs.current.set(skNormKey, node);
+                  else skillCardRefs.current.delete(skNormKey);
+                }}
+                className={`rounded-xl border p-4 space-y-2 transition-all duration-500 ${
+                  isHighlighted
+                    ? "border-rose-400 bg-rose-500/[0.12] ring-2 ring-rose-400/70 shadow-lg"
+                    : "gold-border bg-[var(--bg-canvas)]"
+                }`}
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span
@@ -238,10 +297,15 @@ export function CardInfoPanel({
                   })}
                 </div>
                 <p className="text-sm leading-relaxed whitespace-pre-line">
-                  {sk.description}
+                  <SkillDescriptionRenderer
+                    description={sk.description}
+                    skillRefsMap={skillRefsMap}
+                    onJumpToSelfSkill={focusSkillByKey}
+                  />
                 </p>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

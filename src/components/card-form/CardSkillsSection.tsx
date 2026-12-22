@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Check,
+  Link2,
   Loader2,
   Plus,
   RotateCcw,
@@ -11,8 +12,19 @@ import {
   Trash2,
   Wand2,
 } from "lucide-react";
-import type { CardSkill, SkillTaxonomyItem } from "@/types/database";
-import { SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS } from "@/lib/utils";
+import type {
+  CardSkill,
+  CardWithRelations,
+  SkillTaxonomyItem,
+} from "@/types/database";
+import {
+  getEffectiveGameMode,
+  SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS,
+} from "@/lib/utils";
+import {
+  extractSkillRefNames,
+  normalizeSkillRefKey,
+} from "@/lib/skill-link-types";
 import { SkillTagTooltip } from "../SkillTagBadge";
 import {
   applyAllSpellFixes,
@@ -31,6 +43,11 @@ interface CardSkillsSectionProps {
   dynamicTags: SkillTaxonomyItem[];
   dynamicFrequencies: SkillTaxonomyItem[];
   externalUpdateNonce: number;
+  skillLinks?: Record<string, string>;
+  setSkillLinks?: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  availableCards?: CardWithRelations[];
+  currentCardId?: string;
+  currentGameMode?: "guozhan" | "standard";
 }
 
 export function CardSkillsSection({
@@ -39,6 +56,11 @@ export function CardSkillsSection({
   dynamicTags,
   dynamicFrequencies,
   externalUpdateNonce,
+  skillLinks = {},
+  setSkillLinks,
+  availableCards = [],
+  currentCardId,
+  currentGameMode = "guozhan",
 }: CardSkillsSectionProps) {
   const skillTextareaRefs = useRef<Map<string, HTMLTextAreaElement>>(new Map());
   const skipNextDebounceRef = useRef(false);
@@ -173,6 +195,89 @@ export function CardSkillsSection({
       // Ignore if range out of bounds
     }
   };
+
+  const handleInsertGuillemets = (idx: number, skillId: string) => {
+    const el = skillTextareaRefs.current.get(skillId);
+    const curDesc = skills[idx]?.description ?? "";
+    const start = el ? el.selectionStart ?? curDesc.length : curDesc.length;
+    const end = el ? el.selectionEnd ?? start : start;
+    const selected = curDesc.slice(start, end);
+    const inserted = selected ? `»${selected}«` : "»«";
+    const nextDesc = curDesc.slice(0, start) + inserted + curDesc.slice(end);
+    const nextCursor = selected ? start + inserted.length : start + 1;
+
+    updateSkill(idx, { description: nextDesc });
+    window.requestAnimationFrame(() => {
+      const box = skillTextareaRefs.current.get(skillId);
+      if (!box) return;
+      box.focus();
+      try {
+        box.setSelectionRange(nextCursor, nextCursor);
+      } catch {
+        // Ignore
+      }
+    });
+  };
+
+  // Detect all external »Skill Name« references across skill descriptions (excluding self skills)
+  const externalSkillRefs = useMemo(() => {
+    const selfKeys = new Set(
+      skills
+        .map((s) => normalizeSkillRefKey(s.name ?? ""))
+        .filter((k) => k.length > 0)
+    );
+    const refs: Array<{ refName: string; normKey: string }> = [];
+    const seen = new Set<string>();
+    for (const sk of skills) {
+      for (const name of extractSkillRefNames(sk.description ?? "")) {
+        const nk = normalizeSkillRefKey(name);
+        if (!nk || selfKeys.has(nk) || seen.has(nk)) continue;
+        seen.add(nk);
+        refs.push({ refName: name, normKey: nk });
+      }
+    }
+    return refs;
+  }, [skills]);
+
+  const candidatesBySkillKey = useMemo(() => {
+    const map = new Map<string, CardWithRelations[]>();
+    if (externalSkillRefs.length === 0) return map;
+    const needed = new Set(externalSkillRefs.map((r) => r.normKey));
+
+    for (const card of availableCards) {
+      if (currentCardId && card.id === currentCardId) continue;
+      for (const sk of card.skills ?? []) {
+        const nk = normalizeSkillRefKey(sk.name ?? "");
+        if (!nk || !needed.has(nk)) continue;
+        const arr = map.get(nk) ?? [];
+        if (!arr.some((c) => c.id === card.id)) {
+          arr.push(card);
+          map.set(nk, arr);
+        }
+      }
+    }
+
+    // Sort candidates: same game mode > official > earlier pack sort_order
+    for (const [, arr] of map.entries()) {
+      arr.sort((a, b) => {
+        const aSame =
+          a.pack?.game_mode === "mixed" ||
+          getEffectiveGameMode(a.pack?.game_mode) === currentGameMode
+            ? 1
+            : 0;
+        const bSame =
+          b.pack?.game_mode === "mixed" ||
+          getEffectiveGameMode(b.pack?.game_mode) === currentGameMode
+            ? 1
+            : 0;
+        if (aSame !== bSame) return bSame - aSame;
+        if (a.is_diy !== b.is_diy) return a.is_diy ? 1 : -1;
+        return (a.pack?.sort_order ?? 99) - (b.pack?.sort_order ?? 99);
+      });
+    }
+
+    return map;
+  }, [externalSkillRefs, availableCards, currentCardId, currentGameMode]);
 
   const handleAiSpellFix = async (idx: number) => {
     const targetSkill = skills[idx];
@@ -373,6 +478,14 @@ export function CardSkillsSection({
                       Hoàn tác
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => handleInsertGuillemets(idx, skill.id)}
+                    className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-xs font-bold text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                    title="Chèn ngoặc liên kết kỹ năng »...« (bôi đen tên kỹ năng trước để bọc nhanh)"
+                  >
+                    »«
+                  </button>
                   <button
                     type="button"
                     disabled={
@@ -638,6 +751,70 @@ export function CardSkillsSection({
           );
         })}
       </div>
+
+      {/* Optional manual pin overrides for »Skill Name« cross-card redirects */}
+      {setSkillLinks && externalSkillRefs.length > 0 && (
+        <div className="rounded-xl border border-rose-500/35 bg-rose-500/[0.06] p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-300">
+              <Link2 className="h-3.5 w-3.5 shrink-0" />
+              Liên kết kỹ năng »...« ({externalSkillRefs.length})
+            </span>
+            <span className="text-[11px] text-[var(--text-secondary)]">
+              Mặc định tự động khớp theo chế độ — chỉ cần đổi nếu trùng nhiều phiên bản tướng
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {externalSkillRefs.map(({ refName, normKey }) => {
+              const cands = candidatesBySkillKey.get(normKey) ?? [];
+              const autoTarget = cands[0] ?? null;
+              const currentPinnedId = skillLinks[normKey] ?? "";
+
+              return (
+                <div
+                  key={normKey}
+                  className="flex flex-col gap-1 rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-rose-400">»{refName}«</span>
+                    <span className="text-[10px] text-[var(--text-secondary)]">
+                      {cands.length > 0
+                        ? `${cands.length} tướng sở hữu`
+                        : "Chưa có trong kho"}
+                    </span>
+                  </div>
+                  <select
+                    value={currentPinnedId}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSkillLinks((prev) => {
+                        const next = { ...prev };
+                        if (!val) delete next[normKey];
+                        else next[normKey] = val;
+                        return next;
+                      });
+                    }}
+                    className="w-full rounded-md border gold-border bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs focus:border-rose-400 focus:outline-none"
+                  >
+                    <option value="">
+                      {autoTarget
+                        ? `Tự động: ${autoTarget.name} (${autoTarget.pack?.name ?? ""})`
+                        : "Tự động (chưa tìm thấy tướng đích)"}
+                    </option>
+                    {cands.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        Ghim: {c.name} — {c.pack?.name ?? ""}
+                        {c.is_diy ? " [DIY]" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -7,7 +7,10 @@ import type { CardErrorItem } from "./card-error-types";
 import { checkSkillText } from "./skill-spellcheck";
 
 export type { CardErrorItem, CardErrorKind } from "./card-error-types";
-export { formatCardErrorBadgeLabel } from "./card-error-types";
+export {
+  formatCardErrorBadgeLabel,
+  getActiveCardErrors,
+} from "./card-error-types";
 
 export interface CardErrorCheckContext {
   tagSet: Set<string>;
@@ -21,6 +24,8 @@ const BRACKET_PAIRS: Array<[string, string, string]> = [
   ["»", "«", "ngoặc kỹ năng »...«"],
   ["“", "”", "ngoặc kép “...”"],
 ];
+
+const OPERATOR_ONLY_RE = /^[+\-–—=<>≤≥≠!•·~×*→←↑↓]+$/;
 
 function checkUnmatchedBrackets(text: string): string[] {
   const errs: string[] = [];
@@ -59,19 +64,40 @@ export function buildCardErrorContext(
 }
 
 /**
- * Inspects a card for any concrete data, taxonomy, image-report, bracket,
- * or high-confidence spelling/terminology errors.
- * Designed to run on the server so dictionary data stays out of archive client bundles.
+ * Inspects a card for concrete data, taxonomy, image-report, bracket,
+ * and high-confidence spelling/terminology errors.
+ * Marks dismissible items as `ignored: true` when their stable `key` is stored
+ * in `card.extra_metadata.ignored_errors`.
  */
 export function detectCardErrors(
   card: CardWithRelations,
   ctx: CardErrorCheckContext
 ): CardErrorItem[] {
+  const rawIgnored = Array.isArray(card.extra_metadata?.ignored_errors)
+    ? card.extra_metadata.ignored_errors
+    : [];
+  const ignoredSet = new Set(
+    rawIgnored.filter((k): k is string => typeof k === "string" && k.length > 0)
+  );
+
   const errors: CardErrorItem[] = [];
+  const seenKeys = new Set<string>();
+
+  const pushError = (item: Omit<CardErrorItem, "ignored">) => {
+    if (seenKeys.has(item.key)) return;
+    seenKeys.add(item.key);
+    errors.push({
+      ...item,
+      ignored: item.dismissible && ignoredSet.has(item.key),
+    });
+  };
+
   const skills = Array.isArray(card.skills) ? card.skills : [];
 
-  // 1. Missing Skill Taxonomy (deleted/unknown Tag or Frequency)
-  for (const sk of skills) {
+  // 1. Missing Skill Taxonomy (deleted/unknown Tag or Frequency) — NOT dismissible
+  for (let idx = 0; idx < skills.length; idx++) {
+    const sk = skills[idx];
+    const skKey = sk.id || sk.name?.trim() || `idx_${idx}`;
     const skLabel = sk.name?.trim() || "chưa đặt tên";
 
     if (
@@ -79,146 +105,159 @@ export function detectCardErrors(
       sk.frequency &&
       !ctx.freqSet.has(sk.frequency)
     ) {
-      errors.push({
+      pushError({
+        key: `missing_tax:${skKey}:freq:${sk.frequency}`,
         kind: "missing_taxonomy",
         shortLabel: "MISSING",
         message: `MISSING tần suất "${sk.frequency}" (kỹ năng ${skLabel})`,
+        dismissible: false,
       });
     }
 
     if (ctx.tagSet.size > 0 && Array.isArray(sk.tags)) {
       for (const tag of sk.tags) {
         if (tag && !ctx.tagSet.has(tag)) {
-          errors.push({
+          pushError({
+            key: `missing_tax:${skKey}:tag:${tag}`,
             kind: "missing_taxonomy",
             shortLabel: "MISSING",
             message: `MISSING tag "${tag}" (kỹ năng ${skLabel})`,
+            dismissible: false,
           });
         }
       }
     }
   }
 
-  // 2. Pending Image Error Reports (from card_edit_proposals.proposed_data.image_notes)
+  // 2. Pending Image Error Reports — NOT dismissible
   const imgNotes = ctx.pendingImageReports[card.id] ?? [];
-  for (const note of imgNotes) {
+  for (let i = 0; i < imgNotes.length; i++) {
+    const note = imgNotes[i];
     const cleanNote = note.note?.trim();
     if (!cleanNote) continue;
-    errors.push({
+    pushError({
+      key: `image_report:${note.image_id || i}:${cleanNote.toLowerCase()}`,
       kind: "image_report",
       shortLabel: "Lỗi ảnh",
       message: `Báo lỗi ảnh${note.image_label ? ` (${note.image_label})` : ""}: ${cleanNote}`,
+      dismissible: false,
     });
   }
 
-  // 3. Missing core structural fields
+  // 3. Missing core structural fields — dismissible
   if (!card.faction_id || !card.faction) {
-    errors.push({
+    pushError({
+      key: "missing_data:faction",
       kind: "missing_data",
       shortLabel: "Thiếu phe",
       message: "Thiếu thông tin Thế lực",
+      dismissible: true,
     });
   }
   if (!card.pack_id || !card.pack) {
-    errors.push({
+    pushError({
+      key: "missing_data:pack",
       kind: "missing_data",
       shortLabel: "Thiếu Pack",
       message: "Thiếu thông tin Pack",
+      dismissible: true,
     });
   }
   if (card.card_type === "general") {
     if (card.hp === null || card.hp === undefined) {
-      errors.push({
+      pushError({
+        key: "missing_data:hp",
         kind: "missing_data",
         shortLabel: "Thiếu máu",
         message: "Thiếu thông tin thể lực (HP)",
+        dismissible: true,
       });
     }
     if (skills.length === 0) {
-      errors.push({
+      pushError({
+        key: "missing_data:skills",
         kind: "missing_data",
         shortLabel: "Thiếu KN",
         message: "Chưa có kỹ năng nào",
+        dismissible: true,
       });
     }
   }
 
-  for (const sk of skills) {
+  for (let idx = 0; idx < skills.length; idx++) {
+    const sk = skills[idx];
+    const skKey = sk.id || sk.name?.trim() || `idx_${idx}`;
     const skName = sk.name?.trim() ?? "";
     const skDesc = sk.description?.trim() ?? "";
+
     if (!skName) {
-      errors.push({
+      pushError({
+        key: `missing_data:skill_name:${skKey}`,
         kind: "missing_data",
         shortLabel: "Thiếu tên KN",
         message: "Có kỹ năng chưa nhập tên",
+        dismissible: true,
       });
     }
     if (!skDesc) {
-      errors.push({
+      pushError({
+        key: `missing_data:skill_desc:${skKey}`,
         kind: "missing_data",
         shortLabel: "Thiếu mô tả",
         message: `Kỹ năng "${skName || "?"}" chưa có mô tả`,
+        dismissible: true,
       });
       continue;
     }
 
-    // 4. Unmatched brackets in skill description
+    // 4. Unmatched brackets in skill description — dismissible
     const bracketErrs = checkUnmatchedBrackets(skDesc);
     for (const bErr of bracketErrs) {
-      errors.push({
+      pushError({
+        key: `bracket:${skKey}:${bErr}`,
         kind: "syntax_error",
         shortLabel: "Lỗi ngoặc",
         message: `Kỹ năng "${skName || "?"}": ${bErr}`,
+        dismissible: true,
       });
     }
 
-    // 5. High-confidence spelling / standard phrase / illegal syllable errors
+    // 5. High-confidence spelling / standard phrase / illegal syllable errors — individually dismissible
     const { issues } = checkSkillText(skDesc, "description");
-    const highConfIssues = issues.filter((iss) => {
-      // Skip pure operator / bullet symbols (-, =, >, <, <=, =>, >=, +, •, ...)
-      if (/^[+\-–—=<>≤≥≠!•·~×*→←↑↓]+$/.test(iss.original.trim())) {
-        return false;
-      }
-      // Bracket errors already counted in #4
+    for (const iss of issues) {
+      const origTrim = iss.original.trim();
+      if (!origTrim || OPERATOR_ONLY_RE.test(origTrim)) continue;
+
       if (
         iss.kind === "format" &&
-        (iss.reason.includes("Dư dấu đóng") || iss.reason.includes("Thiếu dấu đóng"))
+        (iss.reason.includes("Dư dấu đóng") ||
+          iss.reason.includes("Thiếu dấu đóng"))
       ) {
-        return false;
+        continue;
       }
-      // Definite spelling or standard-phrase replacement with high confidence
-      if (
+
+      const isHighConfFix =
         (iss.kind === "spelling" ||
           iss.kind === "standard_phrase" ||
           iss.kind === "card_name") &&
         iss.suggestion !== null &&
-        iss.confidence >= 0.85
-      ) {
-        return true;
-      }
-      // Phonologically invalid Vietnamese token (OCR garbage / obvious typo)
-      if (
-        iss.kind === "unknown_word" &&
-        iss.reason.includes("không hợp lệ")
-      ) {
-        return true;
-      }
-      return false;
-    });
+        iss.confidence >= 0.85;
 
-    if (highConfIssues.length > 0) {
-      const preview = highConfIssues
-        .slice(0, 2)
-        .map((i) =>
-          i.suggestion ? `"${i.original}" → "${i.suggestion}"` : `"${i.original}"`
-        )
-        .join(", ");
-      const extra =
-        highConfIssues.length > 2 ? ` (+${highConfIssues.length - 2})` : "";
-      errors.push({
+      const isIllegalSyllable =
+        iss.kind === "unknown_word" && iss.reason.includes("không hợp lệ");
+
+      if (!isHighConfFix && !isIllegalSyllable) continue;
+
+      const detail = iss.suggestion
+        ? `"${origTrim}" → "${iss.suggestion}"`
+        : `"${origTrim}"`;
+
+      pushError({
+        key: `spell:${skKey}:${origTrim.toLowerCase()}`,
         kind: "spell_error",
         shortLabel: "Chính tả",
-        message: `Kỹ năng "${skName || "?"}": ${preview}${extra}`,
+        message: `Kỹ năng "${skName || "?"}": ${detail}`,
+        dismissible: true,
       });
     }
   }

@@ -277,8 +277,10 @@ export async function POST(
         proposedData.faq_notes !== undefined
           ? proposedData.faq_notes
           : existingCard.faq_notes,
-      extra_metadata:
-        proposedData.extra_metadata ?? existingCard.extra_metadata ?? {},
+      extra_metadata: {
+        ...(existingCard.extra_metadata ?? {}),
+        ...(proposedData.extra_metadata ?? {}),
+      },
       updated_by: proposal.proposer_id ?? user.id,
       updated_at: nowIso,
     };

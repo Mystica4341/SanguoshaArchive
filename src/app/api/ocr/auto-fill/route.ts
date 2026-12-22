@@ -4,8 +4,46 @@ import {
   getOcrServiceConfig,
   isGradioSpaceUrl,
 } from "@/lib/ocr-service-config";
+import { getAllKnownSkillNames } from "@/lib/data-service";
+import { wrapKnownSkillNamesInDescription } from "@/lib/skill-links";
 
 export const maxDuration = 60;
+
+async function postProcessExtractedSkillRefs(
+  extracted: unknown,
+  lang: string
+): Promise<unknown> {
+  if (lang !== "vie" || !extracted || typeof extracted !== "object") {
+    return extracted;
+  }
+  const obj = extracted as {
+    skills?: Array<{ name?: string; description?: string; [k: string]: unknown }>;
+  };
+  if (!Array.isArray(obj.skills) || obj.skills.length === 0) {
+    return extracted;
+  }
+
+  try {
+    const dbNames = await getAllKnownSkillNames();
+    const ownNames = obj.skills
+      .map((s) => (typeof s.name === "string" ? s.name.trim() : ""))
+      .filter((n) => n.length >= 2);
+    const knownNames = Array.from(new Set([...ownNames, ...dbNames]));
+    if (knownNames.length === 0) return extracted;
+
+    const updatedSkills = obj.skills.map((sk) => ({
+      ...sk,
+      description:
+        typeof sk.description === "string"
+          ? wrapKnownSkillNamesInDescription(sk.description, knownNames)
+          : sk.description,
+    }));
+
+    return { ...obj, skills: updatedSkills };
+  } catch {
+    return extracted;
+  }
+}
 
 export async function POST(request: Request) {
   const cfg = await getOcrServiceConfig();
@@ -72,9 +110,10 @@ export async function POST(request: Request) {
         );
       }
 
+      const enriched = await postProcessExtractedSkillRefs(data.extracted, lang);
       return NextResponse.json({
         ok: true,
-        extracted: data.extracted,
+        extracted: enriched,
         engine: data.engine ?? "vietocr+paddleocr",
       });
     }
@@ -114,9 +153,10 @@ export async function POST(request: Request) {
         );
       }
 
+      const enriched = await postProcessExtractedSkillRefs(data.extracted, lang);
       return NextResponse.json({
         ok: true,
-        extracted: data.extracted,
+        extracted: enriched,
         engine: data.engine ?? "vietocr+paddleocr",
       });
     } finally {

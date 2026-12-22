@@ -49,9 +49,6 @@ def _match_case(orig: str, replacement: str) -> str:
 
 # Deterministic Sanguosha terminology & OCR fix rules applied cleanly AFTER BARTpho
 _GLOSSARY_RULES: List[Tuple[re.Pattern[str], Any]] = [
-    # Comparison symbols
-    (re.compile(r"=>|>="), "≥"),
-    (re.compile(r"<="), "≤"),
     # Canonical Sanguosha replacements from editorial style guide
     (re.compile(r"hiệu\s+ứng\s+cường\s+hóa", re.I), "Hiệu quả Ứng Biến"),
     (

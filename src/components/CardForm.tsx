@@ -264,6 +264,11 @@ export function CardForm({
           dynamicTags={f.dynamicTags}
           dynamicFrequencies={f.dynamicFrequencies}
           externalUpdateNonce={f.skillsExternalNonce}
+          skillLinks={f.skillLinks}
+          setSkillLinks={f.setSkillLinks}
+          availableCards={availableCards}
+          currentCardId={initialCard?.id}
+          currentGameMode={f.gameMode}
         />
 
         {/* Section 5: FAQ & Change Log / Proposal Reason */}

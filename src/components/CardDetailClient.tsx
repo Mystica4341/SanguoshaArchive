@@ -38,7 +38,10 @@ import {
   type PendingImageIssueBadgeItem,
 } from "./card-detail/CardImageGallery";
 import { CardInfoPanel } from "./card-detail/CardInfoPanel";
+import { CardErrorsPanel } from "./card-detail/CardErrorsPanel";
 import { CardQrModal } from "./card-detail/CardQrModal";
+import type { CardErrorItem } from "@/lib/card-error-types";
+import type { ResolvedSkillRef } from "@/lib/skill-link-types";
 import { ImageReportModal } from "./card-detail/ImageReportModal";
 import { CardVariantsSection } from "./card-detail/CardVariantsSection";
 import { CardCommentsAndLogTabs } from "./card-detail/CardCommentsAndLogTabs";
@@ -50,6 +53,8 @@ interface CardDetailClientProps {
   changelogs: CardChangelog[];
   initialComments: CardComment[];
   initialProposals?: CardEditProposal[];
+  initialCardErrors?: CardErrorItem[];
+  skillRefsMap?: Record<string, ResolvedSkillRef>;
   skillTaxonomy?: SkillTaxonomyItem[];
   profile: Profile | null;
 }
@@ -61,6 +66,8 @@ export function CardDetailClient({
   changelogs,
   initialComments,
   initialProposals = [],
+  initialCardErrors = [],
+  skillRefsMap = {},
   skillTaxonomy = [],
   profile,
 }: CardDetailClientProps) {
@@ -107,11 +114,17 @@ export function CardDetailClient({
   const [comments, setComments] = useState<CardComment[]>(initialComments);
   const [proposals, setProposals] =
     useState<CardEditProposal[]>(initialProposals);
+  const [cardErrors, setCardErrors] =
+    useState<CardErrorItem[]>(initialCardErrors);
 
-  // Keep proposals and verification state in sync on router.refresh()
+  // Keep proposals, errors, and verification state in sync on router.refresh()
   useEffect(() => {
     setProposals(initialProposals);
   }, [initialProposals]);
+
+  useEffect(() => {
+    setCardErrors(initialCardErrors);
+  }, [initialCardErrors]);
 
   useEffect(() => {
     setIsVerified(Boolean(card.extra_metadata?.is_verified));
@@ -270,6 +283,44 @@ export function CardDetailClient({
       setActionError(err instanceof Error ? err.message : "Rollback thất bại.");
     } finally {
       setRollingBackId(null);
+    }
+  };
+
+  const handleToggleCardError = async (
+    action: "ignore" | "restore" | "restore_all",
+    errorKey?: string
+  ) => {
+    const previous = cardErrors;
+    setActionError(null);
+    setCardErrors((prev) =>
+      prev.map((item) => {
+        if (action === "restore_all") return { ...item, ignored: false };
+        if (item.key === errorKey && item.dismissible) {
+          return { ...item, ignored: action === "ignore" };
+        }
+        return item;
+      })
+    );
+
+    try {
+      const res = await fetch(`/api/cards/${card.id}/ignored-errors`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, errorKey }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCardErrors(previous);
+        throw new Error(data.error || "Không thể cập nhật trạng thái lỗi.");
+      }
+      router.refresh();
+    } catch (err) {
+      setCardErrors(previous);
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Không thể cập nhật trạng thái lỗi."
+      );
     }
   };
 
@@ -505,10 +556,21 @@ export function CardDetailClient({
         />
 
         <div className="lg:col-span-8 space-y-5">
+          <CardErrorsPanel
+            errors={cardErrors}
+            canManageErrors={Boolean(
+              profile &&
+                !profile.is_banned &&
+                (isAdmin || (card.is_diy && card.created_by === profile.id))
+            )}
+            onToggleError={handleToggleCardError}
+          />
           <CardInfoPanel
             card={card}
             companionCards={companionCards}
             skillTaxonomy={skillTaxonomy}
+            skillRefsMap={skillRefsMap}
+            highlightedSkillParam={searchParams.get("skill")}
             isVerified={isVerified}
             verifiedByName={verifiedByName}
             verifiedAt={verifiedAt}

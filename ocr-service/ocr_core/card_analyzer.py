@@ -26,7 +26,7 @@ from .engines import (
     recognize_vietnamese_lines_batch,
 )
 from .spell_corrector import correct_vietnamese_text
-from .suit_detector import detect_suits_and_erase, merge_suits_into_lines
+from .suit_detector import DetectedSuit, detect_suits_and_erase, merge_suits_into_lines
 
 FACTION_CODE_TO_SLUG = {
     "WEI": "wei",
@@ -750,6 +750,207 @@ def _crop_skill_pill_image(
     return _tight_crop_ink_for_vietocr(gray, ink_thresh=190)
 
 
+_FACTION_NAMES_ASCII = {"nguy", "thuc", "ngo", "quan", "tan"}
+
+
+def _detect_and_extract_red_guillemet_spans(
+    cleaned_rgb: np.ndarray,
+    pad_x: int,
+    pad_y: int,
+) -> Tuple[List[DetectedSuit], np.ndarray]:
+    """
+    Detect bright-red »Skill Name« spans printed inside Vietnamese Sanguosha skill boxes
+    (e.g. »Khảng Khái«, »Phi Ảnh«, »Trấn Nam«, »Võ Thánh«, »Đương Tiên«, »Nhân Đức«).
+
+    Distinguishes guillemet-wrapped skill references from red faction words like 'Thục'
+    or translucent red card artwork by verifying BOTH the leftmost and rightmost clusters
+    match the compact, vertically-centered geometry of '»' and '«'.
+
+    Crops ONLY the inner text (stripping '»' and '«' so VietOCR never hallucinates
+    '-', 'K', or merges '«' with adjacent words), recognizes all spans in ONE batched
+    VietOCR pass, returns DetectedSuit inline-token slots `»Skill Name«`, and an erase
+    mask so surrounding black text is OCR'd cleanly without red bleed.
+    """
+    h, w = cleaned_rgb.shape[:2]
+    erase = np.zeros((h, w), dtype=np.uint8)
+    if h < 14 or w < 30:
+        return [], erase
+
+    r = cleaned_rgb[:, :, 0].astype(np.int16)
+    g = cleaned_rgb[:, :, 1].astype(np.int16)
+    b = cleaned_rgb[:, :, 2].astype(np.int16)
+    red_mask = (
+        (r >= 165) & (g <= 85) & (b <= 85) & ((r - g) >= 95) & ((r - b) >= 95)
+    )
+    if int(red_mask.sum()) < 30:
+        return [], erase
+
+    row_counts = red_mask.sum(axis=1)
+    y_bands: List[List[int]] = []
+    in_b = False
+    y0 = 0
+    for y in range(h):
+        if row_counts[y] >= 3 and not in_b:
+            in_b = True
+            y0 = y
+        elif row_counts[y] < 3 and in_b:
+            in_b = False
+            if y - y0 >= 8:
+                y_bands.append([y0, y - 1])
+    if in_b and h - y0 >= 8:
+        y_bands.append([y0, h - 1])
+
+    if not y_bands:
+        return [], erase
+
+    # Merge small vertical gaps (Vietnamese diacritics above red letters)
+    merged_y: List[List[int]] = []
+    for a, b_y in y_bands:
+        if merged_y and a - merged_y[-1][1] <= max(8, int(h * 0.025)):
+            merged_y[-1][1] = b_y
+        else:
+            merged_y.append([a, b_y])
+
+    candidates: List[Tuple[int, int, int, int, Image.Image]] = []
+
+    for ya, yb in merged_y:
+        band_h = yb - ya + 1
+        if band_h < 12 or band_h > max(68, int(h * 0.45)):
+            continue
+
+        sub_red = red_mask[ya : yb + 1, :]
+        col_any = sub_red.any(axis=0)
+        xs = np.where(col_any)[0]
+        if xs.size < 10:
+            continue
+
+        # Segment into x-clusters (individual strokes/glyphs, gap <= 2px)
+        clusters: List[Tuple[int, int]] = []
+        c0 = int(xs[0])
+        c1 = int(xs[0])
+        for xv in xs[1:]:
+            xi = int(xv)
+            if xi - c1 <= 2:
+                c1 = xi
+            else:
+                clusters.append((c0, c1))
+                c0 = c1 = xi
+        clusters.append((c0, c1))
+
+        # Group clusters into spans (inter-word gap <= 0.85 * band_h)
+        max_gap = max(12, int(round(band_h * 0.85)))
+        span_groups: List[List[Tuple[int, int]]] = []
+        cur_grp = [clusters[0]]
+        for cl in clusters[1:]:
+            if cl[0] - cur_grp[-1][1] <= max_gap:
+                cur_grp.append(cl)
+            else:
+                span_groups.append(cur_grp)
+                cur_grp = [cl]
+        span_groups.append(cur_grp)
+
+        for grp in span_groups:
+            sx0, sx1 = grp[0][0], grp[-1][1]
+            sw = sx1 - sx0 + 1
+            if len(grp) < 4 or sw < band_h * 1.4:
+                continue
+
+            # Measure vertical bounds (min_y, max_y) of each cluster
+            cl_stats: List[Tuple[int, int, int, int, int]] = []
+            for cx0, cx1 in grp:
+                ys_cl = np.where(sub_red[:, cx0 : cx1 + 1].any(axis=1))[0]
+                if ys_cl.size == 0:
+                    continue
+                miny = int(ys_cl[0]) + ya
+                maxy = int(ys_cl[-1]) + ya
+                cl_stats.append((cx0, cx1, miny, maxy, maxy - miny + 1))
+
+            if len(cl_stats) < 4:
+                continue
+
+            inner_stats = cl_stats[1:-1]
+            inner_h = max(st[4] for st in inner_stats)
+            inner_top = min(st[2] for st in inner_stats)
+            if inner_h < 10:
+                continue
+
+            def _match_guillemet(
+                side: List[Tuple[int, int, int, int, int]]
+            ) -> Optional[int]:
+                # Try 2 clusters first ('»' / '«' consists of two tiny chevrons), then 1 cluster
+                for k in (2, 1):
+                    if len(side) < k:
+                        continue
+                    sub = side[:k]
+                    gx0 = min(s[0] for s in sub)
+                    gx1 = max(s[1] for s in sub)
+                    gtop = min(s[2] for s in sub)
+                    gbot = max(s[3] for s in sub)
+                    gh = gbot - gtop + 1
+                    gw = gx1 - gx0 + 1
+                    if gw > inner_h * 0.98:
+                        continue
+                    if gh <= inner_h * 0.64 and (gtop - inner_top) >= inner_h * 0.13:
+                        return k
+                return None
+
+            lk = _match_guillemet(cl_stats[:2])
+            rk = _match_guillemet(list(reversed(cl_stats[-2:])))
+            if not lk or not rk or (lk + rk) >= len(cl_stats):
+                continue
+
+            inner_clusters = cl_stats[lk : len(cl_stats) - rk]
+            ix0 = inner_clusters[0][0]
+            ix1 = inner_clusters[-1][1]
+            iy0 = min(s[2] for s in inner_clusters)
+            iy1 = max(s[3] for s in inner_clusters)
+            if ix1 - ix0 < 10 or iy1 - iy0 < 8:
+                continue
+
+            # Build crisp grayscale inner crop using min(G, B) where vivid red text is darkest
+            pad_c = max(3, int(round(inner_h * 0.14)))
+            cy0 = max(0, iy0 - pad_c)
+            cy1 = min(h, iy1 + pad_c + 1)
+            cx0_c = max(0, ix0 - 2)
+            cx1_c = min(w, ix1 + 3)
+            patch = cleaned_rgb[cy0:cy1, cx0_c:cx1_c]
+            gb = np.minimum(patch[:, :, 1], patch[:, :, 2]).astype(np.float32)
+            gray_in = np.clip((gb - 12.0) / 165.0 * 255.0, 0.0, 255.0).astype(np.uint8)
+            pil_crop = _tight_crop_ink_for_vietocr(gray_in, ink_thresh=190)
+            candidates.append((sx0, ya, sx1, yb, pil_crop))
+
+    if not candidates:
+        return [], erase
+
+    texts = recognize_vietnamese_lines_batch([c[4] for c in candidates])
+    tokens: List[DetectedSuit] = []
+
+    for (sx0, sy0, sx1, sy1, _), raw_txt in zip(candidates, texts):
+        clean_name = _clean_viet_skill_name(raw_txt, "")
+        if len(clean_name) < 2:
+            continue
+        if _strip_vi_accents(clean_name) in _FACTION_NAMES_ASCII:
+            continue
+
+        # Erase the full red »Skill« span (with tiny 2px halo for anti-aliased red fringe)
+        ey0 = max(0, sy0 - 2)
+        ey1 = min(h, sy1 + 3)
+        ex0 = max(0, sx0 - 2)
+        ex1 = min(w, sx1 + 3)
+        erase[ey0:ey1, ex0:ex1] = 1
+        tokens.append(
+            DetectedSuit(
+                x0=sx0 + pad_x,
+                y0=sy0 + pad_y,
+                x1=sx1 + pad_x,
+                y1=sy1 + pad_y,
+                suit=f"»{clean_name}«",
+            )
+        )
+
+    return tokens, erase
+
+
 def _crop_and_ocr_skill_desc(
     rgb: np.ndarray,
     band: Dict[str, Any],
@@ -791,6 +992,13 @@ def _crop_and_ocr_skill_desc(
         cleaned[:chevron_h, :chevron_w] = 255
     cleaned[erase_mask > 0] = 255
 
+    # Detect & OCR bright-red »Skill Name« spans separately so '»' / '«' are 100% preserved!
+    guillemet_tokens, guillemet_erase = _detect_and_extract_red_guillemet_spans(
+        cleaned, pad_x=pad_x, pad_y=pad_y
+    )
+    if guillemet_tokens:
+        cleaned[guillemet_erase > 0] = 255
+
     # Smooth min(R, G, B+12) makes black/red/blue/green Sanguosha text crisp on pure white
     val = np.minimum(
         np.minimum(cleaned[:, :, 0], cleaned[:, :, 1]),
@@ -800,7 +1008,8 @@ def _crop_and_ocr_skill_desc(
     padded = cv2.copyMakeBorder(gray, pad_y, pad_y, pad_x, pad_x, cv2.BORDER_CONSTANT, value=255)
     pil_in = Image.fromarray(padded).convert("RGB")
 
-    ocr_res = recognize_vietnamese_block(pil_in, suits=suits)
+    inline_tokens = list(suits) + list(guillemet_tokens)
+    ocr_res = recognize_vietnamese_block(pil_in, suits=inline_tokens)
     return ocr_res["text"], [s.suit for s in suits]
 
 
@@ -868,9 +1077,14 @@ def _reconcile_skill_names_from_descriptions(skills: List[Dict[str, Any]]) -> No
 def _clean_desc(text: str) -> str:
     s = text.replace("\r\n", "\n")
     s = re.sub(r"\(\s*[-–—][^)\n]{0,5}\)", "(-0.5 Âm Dương Ngư)", s)
+    # Normalize ASCII >>Skill<< or reversed «Skill» into canonical »Skill«
+    s = re.sub(r">>\s*([^<\n]{2,26}?)\s*<<", r"»\1«", s)
+    s = re.sub(r"«\s*([A-ZÀ-Ỹ][^»\n]{1,24}?)\s*»", r"»\1«", s)
     s = re.sub(r"(^|\n)[ \t]*[-–—][ \t]+(?=[A-ZÀ-Ỹ])", r"\1• ", s)
     s = re.sub(r"\n+(?![•\-])", " ", s)
     s = re.sub(r"[ \t]{2,}", " ", s).strip()
+    # Tighten space between closing guillemet '«' and immediate punctuation (.,;:!?)
+    s = re.sub(r"«[ \t]+([.,;:!?)'\"])", r"«\1", s)
     s = re.sub(r"^[„.,;:_\-–—+*=~'\"`^\\/|<>»«\s]{1,5}(?=[A-ZÀ-Ỹ0-9•])", "", s)
     return s
 

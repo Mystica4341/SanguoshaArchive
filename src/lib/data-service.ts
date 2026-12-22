@@ -25,12 +25,14 @@ import type {
   CardComment,
   CardEditProposal,
   CardImage,
+  CardSkill,
   CardWithRelations,
   Faction,
   ImageProposalNote,
   Pack,
   SkillTaxonomyItem,
 } from "@/types/database";
+import type { SkillCandidateCard } from "./skill-links";
 
 /**
  * Rewrite every card image URL to the server-side proxy endpoint.
@@ -142,6 +144,84 @@ export async function getPendingImageReportsByCard(): Promise<
     map[row.card_id].push(...validNotes);
   }
   return map;
+}
+
+/**
+ * Lightweight list of all distinct skill names in the archive (used to enhance OCR »Skill« wrapping).
+ */
+export async function getAllKnownSkillNames(): Promise<string[]> {
+  const names = new Set<string>();
+  const collect = (rows: Array<{ skills?: CardSkill[] | null }>) => {
+    for (const row of rows) {
+      for (const sk of row.skills ?? []) {
+        const clean = sk?.name?.trim();
+        if (clean && clean.length >= 2) names.add(clean);
+      }
+    }
+  };
+
+  if (!isSupabaseConfigured()) {
+    collect(DEMO_CARDS);
+    return Array.from(names);
+  }
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) {
+    collect(DEMO_CARDS);
+    return Array.from(names);
+  }
+
+  const { data, error } = await supabase
+    .from("cards")
+    .select("skills")
+    .limit(1000);
+
+  if (error || !data) return [];
+  collect(data as Array<{ skills?: CardSkill[] | null }>);
+  return Array.from(names);
+}
+
+/**
+ * Lightweight list of cards with their skills, pack, and faction for resolving »Skill« references.
+ */
+export async function getSkillCandidateCards(): Promise<SkillCandidateCard[]> {
+  if (!isSupabaseConfigured()) {
+    return DEMO_CARDS.map((c) => ({
+      id: c.id,
+      slug: c.slug,
+      name: c.name,
+      is_diy: c.is_diy,
+      pack_id: c.pack_id,
+      pack_number: c.pack_number,
+      skills: c.skills ?? [],
+      pack: c.pack
+        ? {
+            name: c.pack.name,
+            game_mode: c.pack.game_mode,
+            sort_order: c.pack.sort_order,
+          }
+        : null,
+      faction: c.faction
+        ? { name: c.faction.name, color_hex: c.faction.color_hex }
+        : null,
+    }));
+  }
+
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return [];
+
+  const { data, error } = await supabase
+    .from("cards")
+    .select(
+      `
+      id, slug, name, is_diy, pack_id, pack_number, skills,
+      pack:packs!cards_pack_id_fkey(name, game_mode, sort_order),
+      faction:factions!cards_faction_id_fkey(name, color_hex)
+    `
+    )
+    .limit(1000);
+
+  if (error || !data) return [];
+  return data as unknown as SkillCandidateCard[];
 }
 
 export async function getFactions(): Promise<Faction[]> {

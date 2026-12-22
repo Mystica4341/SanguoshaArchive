@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -17,7 +17,10 @@ import type {
   Pack,
   Profile,
 } from "@/types/database";
-import type { CardErrorItem } from "@/lib/card-error-types";
+import {
+  getActiveCardErrors,
+  type CardErrorItem,
+} from "@/lib/card-error-types";
 import {
   getEffectiveGameMode,
   naturalCompare,
@@ -48,6 +51,53 @@ export function ArchiveBrowser({
 }: ArchiveBrowserProps) {
   const router = useRouter();
   const [packs, setPacks] = useState<Pack[]>(initialPacks);
+  const [errorsMap, setErrorsMap] =
+    useState<Record<string, CardErrorItem[]>>(cardErrorsMap);
+
+  useEffect(() => {
+    setErrorsMap(cardErrorsMap);
+  }, [cardErrorsMap]);
+
+  const handleToggleCardError = useCallback(
+    async (
+      cardId: string,
+      action: "ignore" | "restore" | "restore_all",
+      errorKey?: string
+    ): Promise<boolean> => {
+      const previous = errorsMap[cardId] ?? [];
+      setErrorsMap((prev) => {
+        const list = prev[cardId] ?? [];
+        const updated = list.map((item) => {
+          if (action === "restore_all") {
+            return { ...item, ignored: false };
+          }
+          if (item.key === errorKey && item.dismissible) {
+            return { ...item, ignored: action === "ignore" };
+          }
+          return item;
+        });
+        return { ...prev, [cardId]: updated };
+      });
+
+      try {
+        const res = await fetch(`/api/cards/${cardId}/ignored-errors`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, errorKey }),
+        });
+        if (!res.ok) {
+          setErrorsMap((prev) => ({ ...prev, [cardId]: previous }));
+          return false;
+        }
+        router.refresh();
+        return true;
+      } catch {
+        setErrorsMap((prev) => ({ ...prev, [cardId]: previous }));
+        return false;
+      }
+    },
+    [errorsMap, router]
+  );
 
   const [diyFilter, setDiyFilter] = useState<"all" | "official" | "diy">("all");
   const [diyModeFilter, setDiyModeFilter] = useState<
@@ -144,10 +194,10 @@ export function ArchiveBrowser({
   const errorCardsCount = useMemo(() => {
     let count = 0;
     for (const c of scopedCards) {
-      if ((cardErrorsMap[c.id]?.length ?? 0) > 0) count += 1;
+      if (getActiveCardErrors(errorsMap[c.id] ?? []).length > 0) count += 1;
     }
     return count;
-  }, [scopedCards, cardErrorsMap]);
+  }, [scopedCards, errorsMap]);
 
   const factionCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -167,7 +217,7 @@ export function ArchiveBrowser({
     const rawLower = search.trim().toLowerCase();
 
     const list = scopedCards.filter((card) => {
-      if (onlyErrors && (cardErrorsMap[card.id]?.length ?? 0) === 0) {
+      if (onlyErrors && getActiveCardErrors(errorsMap[card.id] ?? []).length === 0) {
         return false;
       }
       if (profile?.role === "admin") {
@@ -232,7 +282,7 @@ export function ArchiveBrowser({
   }, [
     scopedCards,
     onlyErrors,
-    cardErrorsMap,
+    errorsMap,
     profile?.role,
     verifiedFilter,
     selectedFactionId,
@@ -425,12 +475,14 @@ export function ArchiveBrowser({
         <ArchiveCardGrid
           cards={filteredCards}
           onZoomCard={setZoomCard}
-          cardErrorsMap={cardErrorsMap}
+          cardErrorsMap={errorsMap}
+          profile={profile}
+          onToggleCardError={handleToggleCardError}
         />
       ) : (
         <ArchiveCardTable
           cards={filteredCards}
-          cardErrorsMap={cardErrorsMap}
+          cardErrorsMap={errorsMap}
         />
       )}
 

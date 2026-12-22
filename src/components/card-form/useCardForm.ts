@@ -148,6 +148,9 @@ export function useCardForm({
   const [companionIds, setCompanionIds] = useState<string[]>(
     initialCard?.extra_metadata?.companion_ids ?? []
   );
+  const [skillLinks, setSkillLinks] = useState<Record<string, string>>(() => ({
+    ...(initialCard?.extra_metadata?.skill_links ?? {}),
+  }));
   const [companionFallbackNames, setCompanionFallbackNames] = useState<string[]>(
     () => {
       if (initialCard?.extra_metadata?.companion_fallback_names?.length) {
@@ -716,6 +719,9 @@ export function useCardForm({
           hp_mode: hpMode,
           companion_ids: companionIds,
           companion_fallback_names: companionFallbackNames,
+          skill_links: Object.fromEntries(
+            Object.entries(skillLinks).filter(([, v]) => Boolean(v))
+          ),
         },
         ...(imageNotePayload && imageNotePayload.length > 0
           ? { image_notes: imageNotePayload }
@@ -825,6 +831,8 @@ export function useCardForm({
     setFaqNotes,
     skills,
     setSkills,
+    skillLinks,
+    setSkillLinks,
     skillsExternalNonce,
     images,
     setImages,

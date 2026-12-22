@@ -613,25 +613,43 @@ def recognize_vietnamese_block(
 
         tmpl: List[Tuple[str, Any]] = []
         cursor_x = lx0
+        lh = max(10, ly1 - ly0 + 1)
 
         for s in line_suits:
             seg_end = min(lx1, max(cursor_x, s.x0 - 2))
-            if seg_end - cursor_x >= 4:
+            if seg_end - cursor_x >= max(8, int(lh * 0.35)):
                 sub_gray = gray[ly0 : ly1 + 1, cursor_x : seg_end + 1]
-                if int((sub_gray < 175).sum()) >= 8:
-                    crop_idx = len(crops_to_run)
-                    crops_to_run.append(_crop_padded_white(cursor_x, ly0, seg_end, ly1))
-                    tmpl.append(("crop", crop_idx))
+                ink_mask = sub_gray < 175
+                if int(ink_mask.sum()) >= 14:
+                    # Guard against tiny left-edge comma/dot stub right before a guillemet/suit
+                    ink_ys, ink_xs = np.where(ink_mask)
+                    iw = int(ink_xs.max() - ink_xs.min() + 1)
+                    ih = int(ink_ys.max() - ink_ys.min() + 1)
+                    if iw >= max(7, int(lh * 0.30)) or ih >= int(lh * 0.45):
+                        crop_idx = len(crops_to_run)
+                        crops_to_run.append(_crop_padded_white(cursor_x, ly0, seg_end, ly1))
+                        tmpl.append(("crop", crop_idx))
 
             tmpl.append(("suit", s.suit))
             cursor_x = max(cursor_x, s.x1 + 2)
 
         if lx1 - cursor_x >= 3:
             sub_gray = gray[ly0 : ly1 + 1, cursor_x : lx1 + 1]
-            if int((sub_gray < 175).sum()) >= 4:
-                crop_idx = len(crops_to_run)
-                crops_to_run.append(_crop_padded_white(cursor_x, ly0, lx1, ly1))
-                tmpl.append(("crop", crop_idx))
+            ink_mask = sub_gray < 175
+            ink_cnt = int(ink_mask.sum())
+            if ink_cnt >= 4:
+                ink_ys, ink_xs = np.where(ink_mask)
+                iw = int(ink_xs.max() - ink_xs.min() + 1)
+                ih = int(ink_ys.max() - ink_ys.min() + 1)
+                iy0_rel = int(ink_ys.min())
+                # Tiny single punctuation mark (. or ,) right after »Skill« or suit icon:
+                # emit directly instead of sending a 5px dot to VietOCR (which hallucinates "1"/"IN")!
+                if iw <= max(11, int(lh * 0.42)) and ih <= int(lh * 0.48) and iy0_rel >= int(lh * 0.44):
+                    tmpl.append(("suit", "," if ih > iw * 1.32 else "."))
+                elif ink_cnt >= 12 and (iw >= max(7, int(lh * 0.28)) or ih >= int(lh * 0.45)):
+                    crop_idx = len(crops_to_run)
+                    crops_to_run.append(_crop_padded_white(cursor_x, ly0, lx1, ly1))
+                    tmpl.append(("crop", crop_idx))
 
         line_templates.append(((lx0, ly0, lx1, ly1), tmpl))
 

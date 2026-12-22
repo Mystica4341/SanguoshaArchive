@@ -64,6 +64,10 @@ export interface CardExtraMetadata {
   verified_by?: string | null;
   verified_by_name?: string | null;
   verified_at?: string | null;
+  /** Error keys manually dismissed/muted on this card */
+  ignored_errors?: string[];
+  /** Optional manual pin overrides for »Skill Name« references: normalizedSkillKey -> target card ID */
+  skill_links?: Record<string, string>;
   [key: string]: unknown;
 }
 

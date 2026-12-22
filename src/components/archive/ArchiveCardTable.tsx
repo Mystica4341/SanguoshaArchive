@@ -5,6 +5,7 @@ import { AlertTriangle, BadgeCheck } from "lucide-react";
 import type { CardWithRelations } from "@/types/database";
 import {
   formatCardErrorBadgeLabel,
+  getActiveCardErrors,
   type CardErrorItem,
 } from "@/lib/card-error-types";
 import {
@@ -38,10 +39,11 @@ export function ArchiveCardTable({
         </thead>
         <tbody className="divide-y divide-[var(--border-subtle)]">
           {cards.map((card) => {
-            const cardErrors = cardErrorsMap[card.id] ?? [];
-            const hasErrors = cardErrors.length > 0;
-            const errorBadgeLabel = formatCardErrorBadgeLabel(cardErrors);
-            const errorTooltip = cardErrors
+            const allErrors = cardErrorsMap[card.id] ?? [];
+            const activeErrors = getActiveCardErrors(allErrors);
+            const hasErrors = activeErrors.length > 0;
+            const errorBadgeLabel = formatCardErrorBadgeLabel(allErrors);
+            const errorTooltip = activeErrors
               .map((e) => `• ${e.message}`)
               .join("\n");
 

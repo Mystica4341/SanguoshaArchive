@@ -129,7 +129,10 @@ export async function PATCH(
       skills: data.skills,
       images: resolvedImages,
       faq_notes: data.faq_notes || null,
-      extra_metadata: data.extra_metadata ?? existing.extra_metadata ?? {},
+      extra_metadata: {
+        ...(existing.extra_metadata ?? {}),
+        ...(data.extra_metadata ?? {}),
+      },
       updated_by: user.id,
       updated_at: new Date().toISOString(),
     };
