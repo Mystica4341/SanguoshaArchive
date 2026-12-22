@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Link2, Search, X } from "lucide-react";
@@ -152,7 +152,7 @@ export function CardGeneralInfoSection({
 
   return (
     <section className="surface-card rounded-2xl p-5 space-y-4">
-      <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
+      <h2 className="font-serif-title text-lg font-bold text-[var(--accent-gold)]">
         3. Thông tin Tướng
       </h2>
 
@@ -167,7 +167,7 @@ export function CardGeneralInfoSection({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="vd: Tào Tháo"
-            className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm focus:border-[var(--accent-gold)] focus:outline-none"
+            className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm font-medium focus:border-[var(--accent-gold)] focus:outline-none"
           />
           <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
             Các lá bài cùng tên tướng sẽ tự động liên kết biến thể để chuyển nhanh &amp; so sánh.
@@ -304,7 +304,7 @@ export function CardGeneralInfoSection({
         </div>
 
         {hpMode === "position" && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
+          <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
             <span className="text-[var(--text-secondary)] mr-1">
               Chỉnh nhanh chênh lệch vị trí:
             </span>
@@ -318,7 +318,7 @@ export function CardGeneralInfoSection({
                 key={btn.label}
                 type="button"
                 onClick={() => applyPositionHpDelta(btn.target, btn.delta)}
-                className="rounded-full border gold-border bg-[var(--bg-surface)] px-2.5 py-0.5 font-medium hover:border-[var(--accent-gold)] hover:text-[var(--accent-gold)] cursor-pointer"
+                className="rounded-full border gold-border bg-[var(--bg-surface)] px-3 py-1 font-semibold hover:border-[var(--accent-gold)] hover:text-[var(--accent-gold)] cursor-pointer"
               >
                 {btn.label}
               </button>
@@ -327,19 +327,26 @@ export function CardGeneralInfoSection({
         )}
       </div>
 
-      {/* Multi-select Companion Picker (Châu Liên — 2-way link) */}
+      {/* Prominent Highlighted Multi-select Companion Picker (Châu Liên — 2-way link) */}
       <div
         ref={companionPickerRef}
-        className="rounded-xl border gold-border bg-[var(--bg-canvas)]/70 p-4 space-y-3"
+        className="rounded-2xl border-2 border-[var(--accent-secondary)]/55 bg-[var(--accent-secondary-soft)]/50 p-5 ring-1 ring-[var(--accent-secondary)]/20 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <Link2 className="h-3.5 w-3.5 text-[var(--accent-gold)]" />
-            <span className="text-xs font-semibold text-[var(--accent-gold)]">
-              Châu Liên (Chọn nhiều tướng từ kho — tự động liên kết 2 chiều)
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg diy-solid shadow-sm">
+              <Link2 className="h-4 w-4" />
             </span>
+            <div>
+              <span className="block text-base font-bold text-[var(--accent-secondary)]">
+                Châu Liên (Quốc Chiến)
+              </span>
+              <span className="text-xs text-[var(--text-secondary)]">
+                Chọn nhiều tướng từ kho — hệ thống tự động liên kết Châu Liên 2 chiều
+              </span>
+            </div>
           </div>
-          <span className="text-[11px] text-[var(--text-secondary)]">
+          <span className="rounded-full diy-soft border px-3 py-1 text-xs font-bold">
             Đã chọn:{" "}
             {selectedCompanionCards.length + companionFallbackNames.length}
           </span>
@@ -347,28 +354,28 @@ export function CardGeneralInfoSection({
 
         {(selectedCompanionCards.length > 0 ||
           companionFallbackNames.length > 0) && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2.5">
             {selectedCompanionCards.map((c) => {
               const thumb = getPrimaryImage(c.images);
               return (
                 <span
                   key={c.id}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-gold)]/40 bg-[var(--accent-gold-soft)] pl-1.5 pr-2 py-1 text-xs font-semibold"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[var(--accent-secondary)]/60 bg-[var(--bg-surface)] pl-2 pr-3 py-1.5 text-sm font-bold shadow-sm"
                 >
                   {thumb ? (
                     <img
                       src={thumb.url}
                       alt={c.name}
-                      className="h-5 w-4 rounded object-cover"
+                      className="h-7 w-5 rounded object-cover"
                     />
                   ) : (
                     <span
-                      className="h-2.5 w-2.5 rounded-full"
+                      className="h-3 w-3 rounded-full"
                       style={{ backgroundColor: c.faction?.color_hex }}
                     />
                   )}
-                  <span>{c.name}</span>
-                  <span className="text-[10px] font-normal text-[var(--text-secondary)]">
+                  <span className="text-[var(--accent-secondary)]">{c.name}</span>
+                  <span className="text-xs font-normal text-[var(--text-secondary)]">
                     ({c.pack?.name})
                   </span>
                   <button
@@ -377,7 +384,7 @@ export function CardGeneralInfoSection({
                     className="ml-0.5 text-[var(--text-secondary)] hover:text-red-400 cursor-pointer"
                     title="Bỏ chọn"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-4 w-4" />
                   </button>
                 </span>
               );
@@ -386,7 +393,7 @@ export function CardGeneralInfoSection({
             {companionFallbackNames.map((fname) => (
               <span
                 key={fname}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-dashed gold-border bg-[var(--bg-surface)] px-2.5 py-1 text-xs"
+                className="inline-flex items-center gap-2 rounded-xl border border-dashed border-[var(--accent-secondary)]/60 bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-semibold"
                 title="Tên dự phòng (chưa liên kết lá bài cụ thể)"
               >
                 <span>{fname}</span>
@@ -399,7 +406,7 @@ export function CardGeneralInfoSection({
                   }
                   className="text-[var(--text-secondary)] hover:text-red-400 cursor-pointer"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-4 w-4" />
                 </button>
               </span>
             ))}
@@ -407,7 +414,7 @@ export function CardGeneralInfoSection({
         )}
 
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--text-secondary)]" />
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--accent-secondary)]" />
           <input
             type="text"
             value={companionSearch}
@@ -416,14 +423,14 @@ export function CardGeneralInfoSection({
               setCompanionSearch(e.target.value);
               setCompanionDropdownOpen(true);
             }}
-            placeholder="Tìm và chọn tướng đã có trong kho (ưu tiên cùng Thế lực & Quốc Chiến)..."
-            className="w-full rounded-lg border gold-border bg-[var(--bg-surface)] py-2 pl-9 pr-3 text-xs focus:border-[var(--accent-gold)] focus:outline-none"
+            placeholder="Tìm và chọn tướng Châu Liên đã có trong kho (ưu tiên cùng Thế lực & Quốc Chiến)..."
+            className="w-full rounded-xl border border-[var(--accent-secondary)]/45 bg-[var(--bg-surface)] py-2 pl-9 pr-3 text-sm focus:border-[var(--accent-secondary)] focus:outline-none"
           />
 
           {companionDropdownOpen && (
-            <div className="absolute left-0 right-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-xl border gold-border bg-[var(--bg-surface)] shadow-2xl divide-y divide-[var(--border-subtle)]">
+            <div className="absolute left-0 right-0 z-30 mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-[var(--accent-secondary)]/45 bg-[var(--bg-surface)] shadow-2xl divide-y divide-[var(--border-subtle)]">
               {companionCandidates.length === 0 ? (
-                <div className="p-3 text-center text-xs text-[var(--text-secondary)]">
+                <div className="p-4 text-center text-sm text-[var(--text-secondary)]">
                   Không tìm thấy tướng khớp &ldquo;{companionSearch}&rdquo;. Bạn có thể thêm tên dự phòng ở ô bên dưới.
                 </div>
               ) : (
@@ -438,14 +445,14 @@ export function CardGeneralInfoSection({
                       key={c.id}
                       type="button"
                       onClick={() => toggleCompanionId(c.id)}
-                      className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
+                      className={`flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm transition-colors cursor-pointer ${
                         picked
-                          ? "bg-[var(--accent-gold-soft)]"
+                          ? "bg-[var(--accent-secondary-soft)]"
                           : "hover:bg-[var(--bg-elevated)]"
                       }`}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="h-8 w-6 shrink-0 overflow-hidden rounded border gold-border bg-[var(--bg-canvas)] flex items-center justify-center">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="h-10 w-8 shrink-0 overflow-hidden rounded border gold-border bg-[var(--bg-canvas)] flex items-center justify-center">
                           {thumb ? (
                             <img
                               src={thumb.url}
@@ -454,7 +461,7 @@ export function CardGeneralInfoSection({
                             />
                           ) : (
                             <span
-                              className="font-serif-title text-[11px] font-bold"
+                              className="font-serif-title text-xs font-bold"
                               style={{ color: c.faction?.color_hex }}
                             >
                               {c.faction?.name_zh || c.name[0]}
@@ -463,24 +470,24 @@ export function CardGeneralInfoSection({
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-semibold truncate">
+                            <span className="font-bold truncate">
                               {c.name}
                             </span>
                             {c.title && (
-                              <span className="text-[11px] text-[var(--text-secondary)] truncate">
+                              <span className="text-xs text-[var(--text-secondary)] truncate">
                                 • {c.title}
                               </span>
                             )}
                           </div>
-                          <div className="flex items-center gap-1.5 text-[10px] text-[var(--text-secondary)]">
+                          <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
                             <span
-                              className="inline-block h-2 w-2 rounded-full"
+                              className="inline-block h-2.5 w-2.5 rounded-full"
                               style={{ backgroundColor: c.faction?.color_hex }}
                             />
                             <span>{c.faction?.name}</span>
                             <span>• {c.pack?.name}</span>
                             {sameFac && (
-                              <span className="rounded bg-emerald-500/15 px-1 text-emerald-400">
+                              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-400">
                                 Cùng thế lực
                               </span>
                             )}
@@ -489,13 +496,13 @@ export function CardGeneralInfoSection({
                       </div>
 
                       <span
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded border ${
                           picked
-                            ? "border-[var(--accent-gold)] bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
+                            ? "border-[var(--accent-secondary)] diy-solid"
                             : "gold-border"
                         }`}
                       >
-                        {picked && <Check className="h-3.5 w-3.5" />}
+                        {picked && <Check className="h-4 w-4" />}
                       </span>
                     </button>
                   );
@@ -517,13 +524,13 @@ export function CardGeneralInfoSection({
               }
             }}
             placeholder="Tướng Châu Liên chưa có trong kho? Gõ tên dự phòng rồi bấm Thêm..."
-            className="flex-1 rounded-lg border gold-border bg-[var(--bg-surface)] px-3 py-1.5 text-xs focus:border-[var(--accent-gold)] focus:outline-none"
+            className="flex-1 rounded-xl border border-[var(--accent-secondary)]/35 bg-[var(--bg-surface)] px-3.5 py-2 text-sm focus:border-[var(--accent-secondary)] focus:outline-none"
           />
           <button
             type="button"
             onClick={addFallbackCompanion}
             disabled={!fallbackInput.trim()}
-            className="rounded-lg border gold-border px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-elevated)] disabled:opacity-40 cursor-pointer"
+            className="rounded-xl border border-[var(--accent-secondary)]/50 bg-[var(--bg-surface)] px-4 py-2 text-sm font-semibold text-[var(--accent-secondary)] hover:bg-[var(--accent-secondary-soft)] disabled:opacity-40 cursor-pointer"
           >
             + Tên dự phòng
           </button>

@@ -128,46 +128,49 @@ export function CardImagesSection({
     <section className="surface-card rounded-2xl p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
+          <h2 className="font-serif-title text-lg font-bold text-[var(--accent-gold)]">
             1. Ảnh lá bài
           </h2>
-          <p className="text-xs text-[var(--text-secondary)]">
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
             Kéo thả ảnh thẻ vào đây để lưu tạm — ở chế độ tạo mới, hệ thống sẽ tự động đọc Mã thẻ, Thế lực, Máu (gồm 2 mode Chủ/Phó nếu có -½ Âm Dương Ngư), Xưng hào, Tên tướng, Châu Liên và Kỹ năng!
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-400 cursor-pointer select-none">
+          <label className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-emerald-400 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={autoFillOnUpload}
               onChange={(e) => setAutoFillOnUpload(e.target.checked)}
+              className="h-3.5 w-3.5"
             />
-            <Sparkles className="h-3 w-3" />
+            <Sparkles className="h-3.5 w-3.5" />
             Tự điền khi thả ảnh
           </label>
 
           <label
-            className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/10 px-2.5 py-1 text-[11px] font-semibold text-violet-300 cursor-pointer select-none"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/10 px-2.5 py-1.5 text-xs font-semibold text-violet-300 cursor-pointer select-none"
             title="Tự động chạy AI sửa lỗi chính tả theo ngữ cảnh sau khi quét OCR tiếng Việt. Bỏ tick nếu muốn quét nhanh hơn."
           >
             <input
               type="checkbox"
               checked={aiSpellFixOnOcr}
               onChange={(e) => setAiSpellFixOnOcr(e.target.checked)}
+              className="h-3.5 w-3.5"
             />
-            <Wand2 className="h-3 w-3" />
+            <Wand2 className="h-3.5 w-3.5" />
             Sửa chính tả AI
           </label>
 
           <label
-            className="inline-flex items-center gap-1.5 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer select-none"
+            className="inline-flex items-center gap-1.5 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer select-none"
             title="Mặc định tối ưu WebP 92% (tối đa 1600px) giúp upload nhanh hơn 5-8x mà vẫn sắc nét. Tick ô này để giữ nguyên file gốc 100%."
           >
             <input
               type="checkbox"
               checked={keepOriginalUpload}
               onChange={(e) => setKeepOriginalUpload(e.target.checked)}
+              className="h-3.5 w-3.5"
             />
             Giữ ảnh gốc 100%
           </label>
@@ -238,21 +241,21 @@ export function CardImagesSection({
 
       {/* Live Smart Auto-Fill OCR Progress */}
       {autoScanning && (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 space-y-2">
-          <div className="flex items-center justify-between gap-2 text-xs">
+        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 text-sm">
             <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-400">
-              <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+              <Loader2 className="h-4 w-4 animate-spin shrink-0" />
               {autoScanStep}
             </span>
             <div className="inline-flex items-center gap-2.5 shrink-0 font-mono text-emerald-300">
-              <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px]">
-                <Clock className="h-3 w-3" />
+              <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 text-xs">
+                <Clock className="h-3.5 w-3.5" />
                 {(autoScanElapsedMs / 1000).toFixed(1)}s
               </span>
               <span>{autoScanPercent}%</span>
             </div>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/30">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-black/30">
             <div
               className="h-full bg-emerald-400 transition-all duration-200"
               style={{ width: `${autoScanPercent}%` }}
@@ -263,7 +266,7 @@ export function CardImagesSection({
 
       {/* Auto-Fill Result Summary Notice */}
       {autoFillNotice && !autoScanning && (
-        <div className="flex items-start justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+        <div className="flex items-start justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-sm text-emerald-300">
           <div className="flex items-start gap-2">
             <Sparkles className="h-4 w-4 shrink-0 mt-0.5 text-emerald-400" />
             <span>{autoFillNotice}</span>
@@ -273,7 +276,7 @@ export function CardImagesSection({
             onClick={() => setAutoFillNotice(null)}
             className="text-emerald-400 hover:text-emerald-200 cursor-pointer"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}
@@ -352,7 +355,7 @@ export function CardImagesSection({
                   </CardArtworkFrame>
                 </div>
 
-                <div className="p-2 bg-[var(--bg-canvas)] space-y-1.5">
+                <div className="p-2.5 bg-[var(--bg-canvas)] space-y-2">
                   <input
                     type="text"
                     value={img.label}
@@ -366,7 +369,7 @@ export function CardImagesSection({
                         )
                       )
                     }
-                    className="w-full rounded border gold-border bg-transparent px-1.5 py-0.5 text-[11px]"
+                    className="w-full rounded border gold-border bg-transparent px-2 py-1 text-xs"
                   />
 
                   {isProposalMode && onChangeImageNote && (
@@ -403,23 +406,23 @@ export function CardImagesSection({
                     type="button"
                     disabled={autoScanning}
                     onClick={() => onRunAutoFillForImage(img)}
-                    className="w-full inline-flex items-center justify-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-1 text-[10px] font-semibold text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-50 cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1.5 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-50 cursor-pointer"
                     title="Chạy OCR tự động từ ảnh này để điền lại các ô trong form"
                   >
-                    <Wand2 className="h-3 w-3" />
+                    <Wand2 className="h-3.5 w-3.5" />
                     Quét &amp; tự điền form
                   </button>
                   <div className="flex items-center justify-between gap-1">
                     <button
                       type="button"
                       onClick={() => onSetPrimaryImage(img.id)}
-                      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                      className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-semibold cursor-pointer ${
                         img.is_primary
                           ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
                           : "border gold-border text-[var(--text-secondary)]"
                       }`}
                     >
-                      <Star className="h-3 w-3" />
+                      <Star className="h-3.5 w-3.5" />
                       {img.is_primary ? "Ảnh chính" : "Đặt chính"}
                     </button>
                     <div className="flex items-center gap-0.5">

@@ -298,11 +298,11 @@ export function CardSkillsSection({
     <section className="surface-card rounded-2xl p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
+          <h2 className="font-serif-title text-lg font-bold text-[var(--accent-gold)]">
             4. Danh sách Kỹ năng
           </h2>
-          <p className="text-[11px] text-[var(--text-secondary)]">
-            Tự động dò lỗi chính tả tiếng Việt, dấu ngoặc &amp; đối chiếu mẫu câu chuẩn Tam Quốc Sát khi nhập hoặc quét OCR.
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+            Tự động dò lỗi chính tả tiếng Việt &amp; đối chiếu mẫu câu chuẩn Tam Quốc Sát khi nhập hoặc quét OCR.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -338,16 +338,16 @@ export function CardSkillsSection({
           return (
             <div
               key={skill.id}
-              className="rounded-xl border gold-border bg-[var(--bg-canvas)] p-4 space-y-3"
+              className="rounded-xl border gold-border bg-[var(--bg-canvas)] p-5 space-y-3.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[var(--accent-gold)]">
+                <span className="text-sm font-bold text-[var(--accent-gold)]">
                   Kỹ năng #{idx + 1}
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
                   {aiStatusMap[skill.id] && (
                     <span
-                      className={`text-[11px] font-medium ${
+                      className={`text-xs font-medium ${
                         aiStatusMap[skill.id].isError
                           ? "text-rose-400"
                           : "text-violet-300"
@@ -360,10 +360,10 @@ export function CardSkillsSection({
                     <button
                       type="button"
                       onClick={() => handleUndoAiSpellFix(skill.id)}
-                      className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 cursor-pointer"
                       title="Khôi phục lại đoạn mô tả trước khi bấm Sửa AI"
                     >
-                      <RotateCcw className="h-3 w-3" />
+                      <RotateCcw className="h-3.5 w-3.5" />
                       Hoàn tác
                     </button>
                   )}
@@ -374,13 +374,13 @@ export function CardSkillsSection({
                       skill.description.trim().length < 3
                     }
                     onClick={() => handleAiSpellFix(idx)}
-                    className="inline-flex items-center gap-1 rounded-md border border-violet-500/40 bg-violet-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-violet-300 hover:bg-violet-500/25 disabled:opacity-40 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-violet-500/40 bg-violet-500/15 px-3 py-1 text-xs font-semibold text-violet-300 hover:bg-violet-500/25 disabled:opacity-40 cursor-pointer"
                     title="Dùng AI ngữ cảnh tiếng Việt (bmd1905/vietnamese-correction-v2) sửa lỗi chính tả & dấu thanh, tự bảo vệ [Tên bài], »Kỹ năng«, ♥♦♣♠"
                   >
                     {aiFixingIds[skill.id] ? (
-                      <Loader2 className="h-3 w-3 animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <Sparkles className="h-3 w-3" />
+                      <Sparkles className="h-3.5 w-3.5" />
                     )}
                     {aiFixingIds[skill.id] ? "Đang sửa AI..." : "Sửa AI"}
                   </button>
@@ -388,9 +388,9 @@ export function CardSkillsSection({
                     <button
                       type="button"
                       onClick={() => removeSkill(idx)}
-                      className="text-xs text-red-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      className="text-sm text-red-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-4 w-4" />
                       Xóa
                     </button>
                   )}
@@ -405,7 +405,7 @@ export function CardSkillsSection({
                   value={skill.name}
                   onChange={(e) => updateSkill(idx, { name: e.target.value })}
                   placeholder="Tên kỹ năng (vd: Gian Hùng)"
-                  className="rounded-lg border gold-border bg-[var(--bg-surface)] px-3 py-2 text-sm font-medium focus:border-[var(--accent-gold)] focus:outline-none"
+                  className="rounded-lg border gold-border bg-[var(--bg-surface)] px-3 py-2 text-sm font-semibold focus:border-[var(--accent-gold)] focus:outline-none"
                 />
                 <input
                   type="text"
@@ -436,8 +436,8 @@ export function CardSkillsSection({
               </div>
 
               {/* Tags */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] text-[var(--text-secondary)] mr-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-[var(--text-secondary)] mr-1">
                   Nhãn:
                 </span>
                 {dynamicTags.map((tagItem) => {
@@ -473,7 +473,7 @@ export function CardSkillsSection({
                             ? { borderColor: `${customColor}66` }
                             : undefined
                         }
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                        className={`rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
                           selected
                             ? isDeriv
                               ? "border border-amber-400 bg-neutral-950 text-amber-300 font-bold"
@@ -497,7 +497,7 @@ export function CardSkillsSection({
                   if (el) skillTextareaRefs.current.set(skill.id, el);
                   else skillTextareaRefs.current.delete(skill.id);
                 }}
-                rows={3}
+                rows={4}
                 lang="vi"
                 spellCheck
                 value={skill.description}
@@ -510,17 +510,17 @@ export function CardSkillsSection({
 
               {/* Live Spell-Check & Standard Phrase Bar */}
               {skill.description.trim().length >= 3 && (
-                <div className="rounded-lg border gold-border bg-[var(--bg-surface)]/70 px-3 py-2 text-[11px] space-y-2">
+                <div className="rounded-lg border gold-border bg-[var(--bg-surface)]/70 px-3.5 py-2.5 text-xs space-y-2">
                   {spell.issues.length === 0 ? (
                     <div className="flex items-center gap-1.5 text-emerald-400 font-medium">
-                      <Check className="h-3.5 w-3.5 shrink-0" />
+                      <Check className="h-4 w-4 shrink-0" />
                       <span>Chuẩn chính tả &amp; mẫu câu Tam Quốc Sát</span>
                     </div>
                   ) : (
                     <>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 font-semibold text-amber-300">
-                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                          <AlertCircle className="h-4 w-4 shrink-0" />
                           Phát hiện{" "}
                           {spell.fixableCount > 0 && (
                             <span>{spell.fixableCount} gợi ý sửa</span>
@@ -538,15 +538,15 @@ export function CardSkillsSection({
                           <button
                             type="button"
                             onClick={() => handleApplyAllFixesForSkill(idx)}
-                            className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 cursor-pointer"
                           >
-                            <Wand2 className="h-3 w-3" />
+                            <Wand2 className="h-3.5 w-3.5" />
                             Sửa nhanh ({spell.fixableCount})
                           </button>
                         )}
                       </div>
 
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex flex-wrap gap-2">
                         {spell.issues.map((issue) =>
                           issue.suggestion !== null ? (
                             <button
@@ -556,7 +556,7 @@ export function CardSkillsSection({
                                 handleApplySingleSkillFix(idx, issue)
                               }
                               title={`${issue.reason} — Bấm để sửa ngay`}
-                              className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] hover:bg-emerald-500/20 hover:border-emerald-400/50 transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-xs hover:bg-emerald-500/20 hover:border-emerald-400/50 transition-colors cursor-pointer"
                             >
                               <span className="line-through text-rose-300/90">
                                 {issue.original === " " ? "␣" : issue.original}
@@ -576,10 +576,10 @@ export function CardSkillsSection({
                                 handleFocusIssueInTextarea(skill.id, issue)
                               }
                               title={`${issue.reason} — Bấm để bôi đen vị trí trong ô nhập`}
-                              className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-300 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-xs text-rose-300 hover:bg-rose-500/20 transition-colors cursor-pointer"
                             >
                               <span>⚠ &ldquo;{issue.original}&rdquo;</span>
-                              <span className="text-[10px] opacity-75">
+                              <span className="text-[11px] opacity-80">
                                 ({issue.kind === "format" ? issue.reason : "xem lại"})
                               </span>
                             </button>

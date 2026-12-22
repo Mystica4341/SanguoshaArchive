@@ -71,7 +71,7 @@ export function CardClassificationSection({
 
   return (
     <section className="surface-card rounded-2xl p-5 space-y-4">
-      <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
+      <h2 className="font-serif-title text-lg font-bold text-[var(--accent-gold)]">
         2. Phân Loại
       </h2>
 
@@ -269,7 +269,7 @@ export function CardClassificationSection({
             <label className="text-xs font-medium text-[var(--text-secondary)]">
               Mã thẻ (tự động: WEI, SHU, WU, QUN, JIN + số)
             </label>
-            <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--accent-gold)] cursor-pointer select-none">
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--accent-gold)] cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={autoCardCode}

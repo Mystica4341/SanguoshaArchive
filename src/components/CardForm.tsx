@@ -87,7 +87,7 @@ export function CardForm({
                 ? `Đề xuất chỉnh sửa: ${initialCard?.name}`
                 : `Chỉnh sửa Wiki: ${initialCard?.name}`}
             </h1>
-            <p className="text-xs text-[var(--text-secondary)]">
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
               {f.isProposalMode
                 ? "Chỉnh sửa các trường bạn muốn thay đổi rồi gửi đi — đề xuất sẽ hiển thị kèm Tên & Avatar của bạn để Admin (hoặc chủ bài DIY) duyệt trước khi áp dụng."
                 : "Mọi thay đổi đều tự động tạo Change Log chi tiết (diff từng trường) và gửi thông báo."}
@@ -268,7 +268,7 @@ export function CardForm({
 
         {/* Section 5: FAQ & Change Log / Proposal Reason */}
         <section className="surface-card rounded-2xl p-5 space-y-4">
-          <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
+          <h2 className="font-serif-title text-lg font-bold text-[var(--accent-gold)]">
             {f.isProposalMode
               ? "5. Ghi chú FAQ & Changelog"
               : "5. Ghi chú FAQ & Changelog"}
@@ -283,7 +283,7 @@ export function CardForm({
               value={f.faqNotes}
               onChange={(e) => f.setFaqNotes(e.target.value)}
               placeholder="Ghi chú thêm về tương tác skill, combo, hoặc giải thích luật..."
-              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] p-3 text-sm focus:border-[var(--accent-gold)] focus:outline-none"
+              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] p-3 text-sm leading-relaxed focus:border-[var(--accent-gold)] focus:outline-none"
             />
           </div>
 

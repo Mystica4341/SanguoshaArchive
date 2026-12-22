@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BadgeCheck, Heart, Sparkles } from "lucide-react";
+import { BadgeCheck, Heart, Link2, Sparkles } from "lucide-react";
 import type { CardWithRelations, SkillTaxonomyItem } from "@/types/database";
 import {
   formatDateVi,
@@ -143,8 +143,9 @@ export function CardInfoPanel({
             {GENDER_LABELS[card.gender] ?? "Không rõ"}
           </span>
         </div>
-        <div className="rounded-xl surface-elevated p-3 col-span-2">
-          <span className="text-[var(--text-secondary)] block">
+        <div className="rounded-xl border border-[var(--accent-secondary)]/50 bg-[var(--accent-secondary-soft)]/50 p-3.5 col-span-2 ring-1 ring-[var(--accent-secondary)]/15">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent-secondary)]">
+            <Link2 className="h-3.5 w-3.5 shrink-0" />
             Châu Liên (Quốc Chiến)
           </span>
           {(() => {
@@ -164,35 +165,39 @@ export function CardInfoPanel({
 
             if (companionCards.length === 0 && fallbackList.length === 0) {
               return (
-                <span className="mt-1 block text-sm font-semibold">—</span>
+                <span className="mt-1 block text-sm font-semibold text-[var(--text-secondary)]">
+                  —
+                </span>
               );
             }
 
             return (
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
+              <div className="mt-2 flex flex-wrap gap-2">
                 {companionCards.map((comp) => {
                   const cImg = getPrimaryImage(comp.images);
                   return (
                     <Link
                       key={comp.id}
                       href={`/cards/${comp.slug}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-gold)]/40 bg-[var(--accent-gold-soft)] pl-1 pr-2 py-0.5 text-xs font-semibold hover:border-[var(--accent-gold)] hover:text-[var(--accent-gold)] transition-colors"
+                      className="inline-flex items-center gap-2 rounded-xl border border-[var(--accent-secondary)]/55 bg-[var(--bg-surface)] pl-1.5 pr-3 py-1 text-sm font-bold shadow-sm hover:border-[var(--accent-secondary)] hover:bg-[var(--accent-secondary-soft)] transition-colors"
                       title={`${comp.name} — ${comp.pack?.name} (${comp.faction?.name})`}
                     >
                       {cImg ? (
                         <img
                           src={cImg.url}
                           alt={comp.name}
-                          className="h-5 w-4 rounded object-cover"
+                          className="h-6 w-5 rounded object-cover"
                         />
                       ) : (
                         <span
-                          className="ml-1 h-2 w-2 rounded-full"
+                          className="ml-1 h-2.5 w-2.5 rounded-full"
                           style={{ backgroundColor: comp.faction?.color_hex }}
                         />
                       )}
-                      <span>{comp.name}</span>
-                      <span className="text-[10px] font-normal text-[var(--text-secondary)]">
+                      <span className="text-[var(--accent-secondary)]">
+                        {comp.name}
+                      </span>
+                      <span className="text-[11px] font-normal text-[var(--text-secondary)]">
                         ({comp.pack?.name})
                       </span>
                     </Link>
@@ -201,7 +206,7 @@ export function CardInfoPanel({
                 {fallbackList.map((fname) => (
                   <span
                     key={fname}
-                    className="inline-flex items-center rounded-lg border border-dashed gold-border px-2 py-0.5 text-xs font-medium"
+                    className="inline-flex items-center rounded-xl border border-dashed border-[var(--accent-secondary)]/55 bg-[var(--bg-surface)] px-3 py-1 text-sm font-semibold"
                   >
                     {fname}
                   </span>

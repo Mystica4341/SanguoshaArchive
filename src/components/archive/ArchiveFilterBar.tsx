@@ -580,14 +580,14 @@ export function ArchiveFilterBar({
 
       {/* Level 3: Official Pack Chips */}
       {!isDiyTab && diyFilter !== "diy" && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)] shrink-0 mr-1">
+        <div className="flex flex-wrap items-center gap-2 pt-1.5">
+          <span className="text-sm font-semibold uppercase tracking-wider text-[var(--text-secondary)] shrink-0 mr-1">
             Pack chính thức:
           </span>
           <button
             type="button"
             onClick={() => setSelectedPackId("all")}
-            className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors cursor-pointer ${
               selectedPackId === "all"
                 ? "bg-[var(--accent-gold-soft)] text-[var(--accent-gold)] border border-[var(--accent-gold)]/40"
                 : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -602,7 +602,7 @@ export function ArchiveFilterBar({
                 key={p.id}
                 type="button"
                 onClick={() => setSelectedPackId(active ? "all" : p.id)}
-                className={`inline-flex items-center gap-1 shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors cursor-pointer ${
                   active
                     ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)] font-semibold"
                     : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -614,13 +614,13 @@ export function ArchiveFilterBar({
           })}
 
           {profile ? (
-            <div className="inline-flex items-center gap-1.5 ml-1">
+            <div className="inline-flex items-center gap-2 ml-1">
               <button
                 type="button"
                 onClick={() => onOpenCreatePack(false)}
-                className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--accent-gold)]/60 bg-[var(--accent-gold-soft)]/50 px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-gold)] hover:bg-[var(--accent-gold-soft)] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-[var(--accent-gold)]/60 bg-[var(--accent-gold-soft)]/50 px-3.5 py-1.5 text-sm font-semibold text-[var(--accent-gold)] hover:bg-[var(--accent-gold-soft)] cursor-pointer"
               >
-                <Plus className="h-3 w-3" />
+                <Plus className="h-4 w-4" />
                 Thêm Pack
               </button>
               {canEditSelectedPack &&
@@ -629,10 +629,10 @@ export function ArchiveFilterBar({
                   <button
                     type="button"
                     onClick={() => onOpenEditPack(selectedPackObj)}
-                    className="inline-flex items-center gap-1 rounded-full border gold-border px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--accent-gold)] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-full border gold-border px-3.5 py-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent-gold)] cursor-pointer"
                     title="Chỉnh sửa Pack do bạn tạo"
                   >
-                    <Edit3 className="h-3 w-3" />
+                    <Edit3 className="h-4 w-4" />
                     Sửa Pack này
                   </button>
                 )}
@@ -640,9 +640,9 @@ export function ArchiveFilterBar({
           ) : (
             <Link
               href="/login"
-              className="ml-1 inline-flex items-center gap-1 rounded-full border border-dashed gold-border px-2.5 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--accent-gold)]"
+              className="ml-1 inline-flex items-center gap-1.5 rounded-full border border-dashed gold-border px-3.5 py-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--accent-gold)]"
             >
-              <Plus className="h-3 w-3" />
+              <Plus className="h-4 w-4" />
               Đăng nhập để thêm Pack
             </Link>
           )}

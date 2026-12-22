@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Be_Vietnam_Pro, Playfair_Display } from "next/font/google";
+import { Roboto } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Navbar } from "@/components/Navbar";
@@ -8,16 +8,10 @@ import { getCurrentUserWithProfile } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { formatDateVi, isProfileBanned } from "@/lib/utils";
 
-const beVietnamPro = Be_Vietnam_Pro({
+const roboto = Roboto({
   subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "700"],
   variable: "--font-sans",
-});
-
-const playfair = Playfair_Display({
-  subsets: ["latin", "vietnamese"],
-  weight: ["600", "700"],
-  variable: "--font-serif",
 });
 
 export const metadata: Metadata = {
@@ -36,9 +30,7 @@ export default async function RootLayout({
 
   return (
     <html lang="vi" className="dark" suppressHydrationWarning>
-      <body
-        className={`${beVietnamPro.variable} ${playfair.variable} antialiased`}
-      >
+      <body className={`${roboto.variable} antialiased`}>
         <ThemeProvider>
           <div className="flex min-h-screen flex-col">
             <Navbar profile={profile} supabaseReady={supabaseReady} />

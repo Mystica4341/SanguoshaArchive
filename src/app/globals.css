@@ -54,6 +54,11 @@
   --accent-gold-soft: var(--accent-primary-soft);
 }
 
+html {
+  /* +2 notches crisp readable typography uniformly across all pages */
+  font-size: 18px;
+}
+
 body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
@@ -62,7 +67,8 @@ body {
 }
 
 .font-serif-title {
-  font-family: var(--font-serif), Georgia, serif;
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  letter-spacing: -0.01em;
 }
 
 .surface-card {
