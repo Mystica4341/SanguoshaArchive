@@ -110,18 +110,18 @@ export function SkillTagTooltip({
                 : "var(--border-subtle)",
             }}
           >
-            <span className="flex items-center justify-between gap-2 mb-1">
+            <span className="flex items-center justify-between gap-2 mb-1.5">
               <span
-                className="text-xs font-bold leading-tight"
+                className="text-sm font-bold leading-tight"
                 style={{ color: headerColor }}
               >
                 {title}
               </span>
-              <span className="shrink-0 rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+              <span className="shrink-0 rounded bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
                 {kind === "frequency" ? "Tần suất" : "Khái niệm"}
               </span>
             </span>
-            <span className="block text-[11px] font-normal leading-relaxed text-[var(--text-primary)] whitespace-pre-line">
+            <span className="block text-xs font-normal leading-relaxed text-[var(--text-primary)] whitespace-pre-line">
               {cleanDesc}
             </span>
           </span>,
@@ -179,8 +179,8 @@ export function SkillTagBadge({
 
   const sizeClass =
     size === "xs"
-      ? "rounded px-1.5 py-0.5 text-[10px]"
-      : "rounded-full px-2 py-0.5 text-[11px]";
+      ? "rounded px-2 py-0.5 text-xs"
+      : "rounded-full px-2.5 py-0.5 text-xs sm:text-sm";
 
   return (
     <SkillTagTooltip
@@ -213,7 +213,7 @@ export function SkillTagBadge({
       >
         <span>{name}</span>
         {hasDesc && (
-          <HelpCircle className="h-2.5 w-2.5 opacity-65 shrink-0" />
+          <HelpCircle className="h-3.5 w-3.5 opacity-70 shrink-0" />
         )}
       </span>
     </SkillTagTooltip>

@@ -31,7 +31,11 @@ export function AdminTaxonomyTab({
   const [editTaxDesc, setEditTaxDesc] = useState("");
 
   const tagItems = taxonomy.filter((t) => t.kind === "tag");
-  const freqItems = taxonomy.filter((t) => t.kind === "frequency");
+  const freqItems = taxonomy
+    .filter((t) => t.kind === "frequency")
+    .sort((a, b) =>
+      a.name.localeCompare(b.name, "vi", { numeric: true, sensitivity: "base" })
+    );
 
   const getEffectiveDesc = (item: SkillTaxonomyItem) =>
     item.description !== undefined
@@ -128,10 +132,10 @@ export function AdminTaxonomyTab({
         {/* Skill Type Tags */}
         <section className="surface-card rounded-2xl p-5 space-y-4">
           <div>
-            <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
+            <h2 className="font-serif-title text-xl font-bold text-[var(--accent-gold)]">
               Nhãn loại Kỹ năng ({tagItems.length})
             </h2>
-            <p className="text-xs text-[var(--text-secondary)]">
+            <p className="text-sm text-[var(--text-secondary)]">
               Đồng bộ màu badge, OCR và <strong>Tooltip giải thích khái niệm</strong> khi người dùng di chuột / chạm vào tag.
             </p>
           </div>
@@ -147,7 +151,7 @@ export function AdminTaxonomyTab({
                 value={newTagName}
                 onChange={(e) => setNewTagName(e.target.value)}
                 placeholder="Tên tag (vd: Độc Tôn Kỹ, Thức Tỉnh Kỹ...)"
-                className="flex-1 rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-xs"
+                className="flex-1 rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-sm"
               />
               <input
                 type="color"
@@ -158,7 +162,7 @@ export function AdminTaxonomyTab({
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-sm font-semibold text-[var(--accent-on-primary)] cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Thêm
@@ -169,7 +173,7 @@ export function AdminTaxonomyTab({
               value={newTagDesc}
               onChange={(e) => setNewTagDesc(e.target.value)}
               placeholder="Giải thích khái niệm hiện trong Tooltip khi hover (tùy chọn)..."
-              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-xs"
+              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-sm"
             />
           </form>
 
@@ -179,7 +183,7 @@ export function AdminTaxonomyTab({
               return (
                 <div
                   key={item.id}
-                  className="flex items-start justify-between gap-2 px-3 py-2.5 text-xs"
+                  className="flex items-start justify-between gap-2 px-3 py-2.5 text-sm"
                 >
                   <div className="min-w-0 space-y-1">
                     <SkillTagBadge
@@ -188,7 +192,7 @@ export function AdminTaxonomyTab({
                       colorHex={item.color_hex}
                       description={desc}
                     />
-                    <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2">
+                    <p className="text-sm text-[var(--text-secondary)] line-clamp-2">
                       {desc || (
                         <span className="italic opacity-60">
                           Chưa có giải thích tooltip
@@ -223,10 +227,10 @@ export function AdminTaxonomyTab({
         {/* Trigger Frequencies */}
         <section className="surface-card rounded-2xl p-5 space-y-4">
           <div>
-            <h2 className="font-serif-title text-base font-bold text-emerald-400">
+            <h2 className="font-serif-title text-xl font-bold text-emerald-400">
               Tần suất / Giới hạn phát động ({freqItems.length})
             </h2>
-            <p className="text-xs text-[var(--text-secondary)]">
+            <p className="text-sm text-[var(--text-secondary)]">
               Hiển thị trong ô Select riêng của kỹ năng, khớp OCR và hiện <strong>Tooltip giải thích</strong> khi hover/chạm.
             </p>
           </div>
@@ -242,7 +246,7 @@ export function AdminTaxonomyTab({
                 value={newFreqName}
                 onChange={(e) => setNewFreqName(e.target.value)}
                 placeholder="vd: Mỗi lượt 1 hạng mục 1 lần..."
-                className="flex-1 rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-xs"
+                className="flex-1 rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-sm"
               />
               <input
                 type="color"
@@ -253,7 +257,7 @@ export function AdminTaxonomyTab({
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-neutral-950 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-sm font-semibold text-neutral-950 cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Thêm
@@ -264,7 +268,7 @@ export function AdminTaxonomyTab({
               value={newFreqDesc}
               onChange={(e) => setNewFreqDesc(e.target.value)}
               placeholder="Giải thích tần suất hiện trong Tooltip khi hover (tùy chọn)..."
-              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-xs"
+              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-sm"
             />
           </form>
 
@@ -274,7 +278,7 @@ export function AdminTaxonomyTab({
               return (
                 <div
                   key={item.id}
-                  className="flex items-start justify-between gap-2 px-3 py-2.5 text-xs"
+                  className="flex items-start justify-between gap-2 px-3 py-2.5 text-sm"
                 >
                   <div className="min-w-0 space-y-1">
                     <SkillTagBadge
@@ -283,7 +287,7 @@ export function AdminTaxonomyTab({
                       colorHex={item.color_hex || "#10b981"}
                       description={desc}
                     />
-                    <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2">
+                    <p className="text-sm text-[var(--text-secondary)] line-clamp-2">
                       {desc || (
                         <span className="italic opacity-60">
                           Chưa có giải thích tooltip
@@ -320,7 +324,7 @@ export function AdminTaxonomyTab({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="surface-card w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h3 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
+              <h3 className="font-serif-title text-xl font-bold text-[var(--accent-gold)]">
                 Sửa {editingTax.kind === "tag" ? "Nhãn kỹ năng" : "Tần suất"}
               </h3>
               <button
@@ -333,7 +337,7 @@ export function AdminTaxonomyTab({
             </div>
             <form onSubmit={handleSaveTaxonomyEdit} className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                <label className="mb-1 block text-sm font-medium text-[var(--text-secondary)]">
                   Tên hiển thị
                 </label>
                 <input
@@ -341,11 +345,11 @@ export function AdminTaxonomyTab({
                   required
                   value={editTaxName}
                   onChange={(e) => setEditTaxName(e.target.value)}
-                  className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                  className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm"
                 />
               </div>
 
-              <div className="flex items-center gap-2 text-xs">
+              <div className="flex items-center gap-2 text-sm">
                 <span className="text-[var(--text-secondary)]">Màu badge:</span>
                 <input
                   type="color"
@@ -353,13 +357,13 @@ export function AdminTaxonomyTab({
                   onChange={(e) => setEditTaxColor(e.target.value)}
                   className="h-8 w-12 rounded cursor-pointer bg-transparent"
                 />
-                <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                <span className="font-mono text-sm text-[var(--text-secondary)]">
                   {editTaxColor}
                 </span>
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                <label className="mb-1 block text-sm font-medium text-[var(--text-secondary)]">
                   Giải thích khái niệm (hiện trong Tooltip khi hover/chạm)
                 </label>
                 <textarea
@@ -368,9 +372,9 @@ export function AdminTaxonomyTab({
                   value={editTaxDesc}
                   onChange={(e) => setEditTaxDesc(e.target.value)}
                   placeholder="Nhập định nghĩa hoặc luật của loại kỹ năng này (để trống nếu không cần hiện tooltip)..."
-                  className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] p-2.5 text-xs leading-relaxed focus:border-[var(--accent-gold)] focus:outline-none"
+                  className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] p-2.5 text-sm leading-relaxed focus:border-[var(--accent-gold)] focus:outline-none"
                 />
-                <span className="block text-right text-[10px] text-[var(--text-secondary)]">
+                <span className="block text-right text-xs text-[var(--text-secondary)]">
                   {editTaxDesc.length}/600 ký tự
                 </span>
               </div>
@@ -379,13 +383,13 @@ export function AdminTaxonomyTab({
                 <button
                   type="button"
                   onClick={() => setEditingTax(null)}
-                  className="rounded-lg border gold-border px-3 py-1.5 text-xs cursor-pointer"
+                  className="rounded-lg border gold-border px-3 py-1.5 text-sm cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[var(--accent-gold)] px-4 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] cursor-pointer"
+                  className="rounded-lg bg-[var(--accent-gold)] px-4 py-1.5 text-sm font-semibold text-[var(--accent-on-primary)] cursor-pointer"
                 >
                   Lưu thay đổi
                 </button>

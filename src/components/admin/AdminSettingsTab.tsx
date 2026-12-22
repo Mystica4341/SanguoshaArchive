@@ -231,21 +231,21 @@ export function AdminSettingsTab({
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <section className="surface-card rounded-2xl p-5 space-y-4">
-        <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
+        <h2 className="font-serif-title text-xl font-bold text-[var(--accent-gold)]">
           Import / Export Dữ liệu (JSON)
         </h2>
-        <p className="text-xs text-[var(--text-secondary)]">
+        <p className="text-sm text-[var(--text-secondary)]">
           Sao lưu toàn bộ Thế lực, Pack và Lá bài (kèm link gốc Cloudinary cho Admin) ra tệp JSON hoặc nhập hàng loạt.
         </p>
         <div className="flex flex-wrap gap-3">
           <a
             href="/api/export"
-            className="inline-flex items-center gap-1.5 rounded-lg border gold-border px-4 py-2 text-xs font-semibold hover:bg-[var(--accent-gold-soft)]"
+            className="inline-flex items-center gap-1.5 rounded-lg border gold-border px-4 py-2 text-sm font-semibold hover:bg-[var(--accent-gold-soft)]"
           >
             <Download className="h-4 w-4 text-[var(--accent-gold)]" />
             Xuất toàn bộ (.json)
           </a>
-          <label className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90 cursor-pointer">
+          <label className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-sm font-semibold text-[var(--accent-on-primary)] hover:opacity-90 cursor-pointer">
             <Upload className="h-4 w-4" />
             {importing ? "Đang Import..." : "Nhập từ tệp (.json)"}
             <input
@@ -262,11 +262,11 @@ export function AdminSettingsTab({
       <section className="surface-card rounded-2xl p-5 space-y-4">
         <div className="flex items-center gap-2">
           <Webhook className="h-4 w-4 text-[var(--accent-gold)]" />
-          <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
+          <h2 className="font-serif-title text-xl font-bold text-[var(--accent-gold)]">
             Discord Webhook
           </h2>
         </div>
-        <p className="text-xs text-[var(--text-secondary)]">
+        <p className="text-sm text-[var(--text-secondary)]">
           Tự động gửi thông báo đẹp (kèm diff thay đổi) về kênh Discord mỗi khi có thành viên thêm mới, đề xuất sửa, duyệt đề xuất hoặc Rollback lá bài.
         </p>
         <form onSubmit={handleSaveWebhook} className="flex gap-2">
@@ -275,11 +275,11 @@ export function AdminSettingsTab({
             value={webhookUrl}
             onChange={(e) => setWebhookUrl(e.target.value)}
             placeholder="https://discord.com/api/webhooks/..."
-            className="flex-1 rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+            className="flex-1 rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm"
           />
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-on-primary)] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3.5 py-2 text-sm font-semibold text-[var(--accent-on-primary)] cursor-pointer"
           >
             <Save className="h-3.5 w-3.5" />
             Lưu
@@ -293,13 +293,13 @@ export function AdminSettingsTab({
           <div>
             <div className="flex items-center gap-2">
               <Cpu className="h-4 w-4 text-emerald-400" />
-              <h2 className="font-serif-title text-base font-bold text-emerald-400">
+              <h2 className="font-serif-title text-xl font-bold text-emerald-400">
                 Python OCR Server (VietOCR + PaddleOCR)
               </h2>
             </div>
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
               Kết nối server tự host trong thư mục{" "}
-              <code className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-[11px]">
+              <code className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-sm">
                 ocr-service/
               </code>{" "}
               (deploy miễn phí trên Hugging Face Spaces 16GB RAM hoặc VPS). Khi server ngủ/chưa cài, web tự động lùi về Tesseract trên trình duyệt.
@@ -310,7 +310,7 @@ export function AdminSettingsTab({
             type="button"
             disabled={testingOcr}
             onClick={handleTestOcrHealth}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-sm font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50 cursor-pointer"
           >
             {testingOcr ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -326,7 +326,7 @@ export function AdminSettingsTab({
           className="grid grid-cols-1 gap-3 md:grid-cols-12"
         >
           <div className="md:col-span-7">
-            <label className="mb-1 block text-[11px] font-medium text-[var(--text-secondary)]">
+            <label className="mb-1 block text-sm font-medium text-[var(--text-secondary)]">
               URL Python OCR Server (Hugging Face Space / VPS)
             </label>
             <input
@@ -338,12 +338,12 @@ export function AdminSettingsTab({
                   ? `Đang dùng .env: ${ocrEnvFallbackUrl}`
                   : "https://<username>-sanguosha-ocr.hf.space"
               }
-              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs focus:border-emerald-400 focus:outline-none"
+              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm focus:border-emerald-400 focus:outline-none"
             />
           </div>
 
           <div className="md:col-span-3">
-            <label className="mb-1 block text-[11px] font-medium text-[var(--text-secondary)]">
+            <label className="mb-1 block text-sm font-medium text-[var(--text-secondary)]">
               X-OCR-Secret {ocrHasSecret ? "(đã lưu — để trống nếu giữ cũ)" : "(tùy chọn)"}
             </label>
             <input
@@ -351,7 +351,7 @@ export function AdminSettingsTab({
               value={ocrSecretInput}
               onChange={(e) => setOcrSecretInput(e.target.value)}
               placeholder={ocrHasSecret ? "••••••••" : "Để trống nếu công khai"}
-              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs focus:border-emerald-400 focus:outline-none"
+              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm focus:border-emerald-400 focus:outline-none"
             />
           </div>
 
@@ -359,7 +359,7 @@ export function AdminSettingsTab({
             <button
               type="submit"
               disabled={savingOcr}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-neutral-950 hover:bg-emerald-400 disabled:opacity-50 cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-sm font-semibold text-neutral-950 hover:bg-emerald-400 disabled:opacity-50 cursor-pointer"
             >
               {savingOcr ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -373,7 +373,7 @@ export function AdminSettingsTab({
 
         {ocrHealth && (
           <div
-            className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+            className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm ${
               ocrHealth.online
                 ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
                 : "border-rose-500/40 bg-rose-500/10 text-rose-300"
@@ -406,11 +406,11 @@ export function AdminSettingsTab({
           <div>
             <div className="flex items-center gap-2">
               <Cloud className="h-4 w-4 text-[var(--accent-gold)]" />
-              <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
+              <h2 className="font-serif-title text-xl font-bold text-[var(--accent-gold)]">
                 Quét &amp; Dọn ảnh rác Cloudinary
               </h2>
             </div>
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
               Đối chiếu toàn bộ tệp trong thư mục Cloudinary của dự án với bảng lá bài &amp; hồ sơ để phát hiện và xóa các ảnh thừa cũ không còn được sử dụng.
             </p>
           </div>
@@ -420,7 +420,7 @@ export function AdminSettingsTab({
               type="button"
               disabled={scanningOrphans || cleaningOrphans}
               onClick={handleScanOrphans}
-              className="inline-flex items-center gap-1.5 rounded-lg border gold-border px-3.5 py-2 text-xs font-semibold hover:bg-[var(--accent-gold-soft)] disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border gold-border px-3.5 py-2 text-sm font-semibold hover:bg-[var(--accent-gold-soft)] disabled:opacity-50 cursor-pointer"
             >
               {scanningOrphans ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-gold)]" />
@@ -435,7 +435,7 @@ export function AdminSettingsTab({
                 type="button"
                 disabled={cleaningOrphans}
                 onClick={handleCleanOrphans}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-500 disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50 cursor-pointer"
               >
                 {cleaningOrphans ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -451,18 +451,18 @@ export function AdminSettingsTab({
 
         {orphanReport && (
           <div className="space-y-3 pt-2 border-t gold-border">
-            <div className="grid grid-cols-3 gap-3 text-xs">
+            <div className="grid grid-cols-3 gap-3 text-sm">
               <div className="rounded-xl surface-elevated p-3">
                 <span className="text-[var(--text-secondary)] block">
                   Tổng ảnh trên Cloudinary
                 </span>
-                <strong className="text-base">{orphanReport.totalInFolder}</strong>
+                <strong className="text-xl">{orphanReport.totalInFolder}</strong>
               </div>
               <div className="rounded-xl surface-elevated p-3">
                 <span className="text-[var(--text-secondary)] block">
                   Đang được sử dụng
                 </span>
-                <strong className="text-base text-emerald-400">
+                <strong className="text-xl text-emerald-400">
                   {orphanReport.referencedCount}
                 </strong>
               </div>
@@ -471,7 +471,7 @@ export function AdminSettingsTab({
                   Ảnh rác có thể xóa
                 </span>
                 <strong
-                  className={`text-base ${
+                  className={`text-xl ${
                     orphanReport.orphans.length > 0
                       ? "text-red-400"
                       : "text-emerald-400"
@@ -496,13 +496,13 @@ export function AdminSettingsTab({
                       className="aspect-[3/4] w-full object-cover"
                       loading="lazy"
                     />
-                    <div className="px-1.5 py-1 text-[10px] text-[var(--text-secondary)] truncate">
+                    <div className="px-1.5 py-1 text-xs text-[var(--text-secondary)] truncate">
                       {(o.bytes / 1024).toFixed(0)} KB
                     </div>
                   </div>
                 ))}
                 {orphanReport.orphans.length > 18 && (
-                  <div className="flex items-center justify-center rounded-lg border gold-border text-xs text-[var(--text-secondary)]">
+                  <div className="flex items-center justify-center rounded-lg border gold-border text-sm text-[var(--text-secondary)]">
                     +{orphanReport.orphans.length - 18} ảnh khác
                   </div>
                 )}

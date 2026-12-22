@@ -104,9 +104,9 @@ function DiffFieldBlock({
   const displayRows = visibleRows.length > 0 ? visibleRows : rows;
 
   return (
-    <div className="rounded-lg border gold-border bg-[var(--bg-surface)] p-2.5 text-xs space-y-2">
+    <div className="rounded-lg border gold-border bg-[var(--bg-surface)] p-3.5 text-sm space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold text-[var(--accent-gold)]">
+        <span className="font-bold text-[var(--accent-gold)]">
           {diff.label}
         </span>
 
@@ -114,16 +114,16 @@ function DiffFieldBlock({
           <button
             type="button"
             onClick={() => setShowUnchanged((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-md border gold-border px-2 py-0.5 text-[10px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-md border gold-border px-2.5 py-1 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             {showUnchanged ? (
               <>
-                <EyeOff className="h-3 w-3" />
+                <EyeOff className="h-3.5 w-3.5" />
                 Ẩn {unchangedCount} dòng không đổi
               </>
             ) : (
               <>
-                <Eye className="h-3 w-3" />
+                <Eye className="h-3.5 w-3.5" />
                 Đã ẩn {unchangedCount} dòng không đổi (Xem)
               </>
             )}
@@ -158,7 +158,7 @@ function DiffFieldBlock({
               >
                 {rows.length > 1 && (
                   <span
-                    className={`mr-1.5 inline-block rounded px-1.5 py-0.2 text-[10px] font-bold uppercase ${
+                    className={`mr-1.5 inline-block rounded px-2 py-0.5 text-xs font-bold uppercase ${
                       row.kind === "added"
                         ? "bg-emerald-500/20 text-emerald-300"
                         : row.kind === "removed"
@@ -215,45 +215,45 @@ export function RichDiffViewer({ diffs, idPrefix }: RichDiffViewerProps) {
   if (!diffs || diffs.length === 0) return null;
 
   return (
-    <div className="space-y-2 pt-1">
-      <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+    <div className="space-y-2.5 pt-1">
+      <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
         <span className="inline-flex items-center gap-2">
           <span>Chi tiết thay đổi:</span>
           <span className="hidden sm:inline-flex items-center gap-1.5">
-            <span className="rounded bg-rose-500/25 px-1 text-[10px] text-rose-300 line-through">
+            <span className="rounded bg-rose-500/25 px-1.5 py-0.5 text-xs text-rose-300 line-through">
               đã bỏ
             </span>
-            <span className="rounded bg-emerald-500/25 px-1 text-[10px] text-emerald-200">
+            <span className="rounded bg-emerald-500/25 px-1.5 py-0.5 text-xs text-emerald-200">
               mới thêm
             </span>
           </span>
         </span>
 
-        <div className="inline-flex rounded-md border gold-border bg-[var(--bg-surface)] p-0.5 text-[10px]">
+        <div className="inline-flex rounded-md border gold-border bg-[var(--bg-surface)] p-0.5 text-xs">
           <button
             type="button"
             onClick={() => setLayout("inline")}
-            className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-semibold cursor-pointer ${
+            className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-semibold cursor-pointer ${
               layout === "inline"
                 ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
                 : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             }`}
             title="Xem gộp 1 khung (tô nổi bật đúng từ thay đổi)"
           >
-            <Rows3 className="h-3 w-3" />
+            <Rows3 className="h-3.5 w-3.5" />
             Gộp
           </button>
           <button
             type="button"
             onClick={() => setLayout("split")}
-            className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-semibold cursor-pointer ${
+            className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-semibold cursor-pointer ${
               layout === "split"
                 ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
                 : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             }`}
             title="Xem song song 2 cột Cũ / Mới"
           >
-            <Columns2 className="h-3 w-3" />
+            <Columns2 className="h-3.5 w-3.5" />
             2 cột
           </button>
         </div>

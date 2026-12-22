@@ -34,23 +34,23 @@ export function Footer() {
                 <ScrollText className="h-5 w-5" />
               </div>
               <div className="leading-tight">
-                <span className="font-serif-title block text-base font-bold tracking-wide text-[var(--accent-gold)]">
+                <span className="font-serif-title block text-lg font-bold tracking-wide text-[var(--accent-gold)]">
                   Tam Quốc Sát Archive
                 </span>
-                <span className="block text-[10px] uppercase tracking-[0.2em] text-[var(--text-secondary)]">
+                <span className="block text-xs uppercase tracking-[0.2em] text-[var(--text-secondary)]">
                   Card Archive &amp; Community Wiki
                 </span>
               </div>
             </Link>
 
-            <p className="max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
+            <p className="max-w-md text-sm leading-relaxed text-[var(--text-secondary)]">
               Thư viện lưu trữ, phân loại và tra cứu thẻ bài Tam Quốc Sát cho cả
               phiên bản Chính thức và DIY — hỗ trợ Quốc Chiến, Vương Triều, đối
               chiếu biến thể tướng, lịch sử chỉnh sửa Wiki và trích xuất văn bản
               thẻ bài.
             </p>
 
-            <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] text-[var(--text-secondary)]">
+            <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-[var(--text-secondary)]">
               <span className="inline-flex items-center gap-1.5 rounded-full border gold-border bg-[var(--bg-canvas)] px-2.5 py-0.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
                 Ngụy
@@ -76,10 +76,10 @@ export function Footer() {
 
           {/* Column 2: Quick Navigation */}
           <div className="md:col-span-3 space-y-3">
-            <h3 className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--accent-gold)]">
+            <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--accent-gold)]">
               Khám phá
             </h3>
-            <ul className="space-y-2 text-xs">
+            <ul className="space-y-2 text-sm">
               {EXPLORE_LINKS.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -88,7 +88,7 @@ export function Footer() {
                       href={item.href}
                       className="inline-flex items-center gap-2 text-[var(--text-secondary)] hover:text-[var(--accent-gold)] transition-colors"
                     >
-                      <Icon className="h-3.5 w-3.5 opacity-80" />
+                      <Icon className="h-4 w-4 opacity-80" />
                       {item.label}
                     </Link>
                   </li>
@@ -99,26 +99,26 @@ export function Footer() {
 
           {/* Column 3: Project & Contribute */}
           <div className="md:col-span-4 space-y-3">
-            <h3 className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--accent-gold)]">
+            <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--accent-gold)]">
               Dự án &amp; Đóng góp
             </h3>
-            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+            <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
               Dự án lưu trữ cộng đồng được xây dựng nhằm giúp người chơi quản lý,
               tra cứu và cập nhật bộ thẻ Tam Quốc Sát dễ dàng hơn.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <Link
                 href="/cards/new"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90 transition-opacity"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3.5 py-2 text-sm font-semibold text-[var(--accent-on-primary)] hover:opacity-90 transition-opacity"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-4 w-4" />
                 Đóng góp lá bài
               </Link>
               <a
                 href={GITHUB_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-gold)]/60 hover:text-[var(--accent-gold)] transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg border gold-border bg-[var(--bg-canvas)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] hover:border-[var(--accent-gold)]/60 hover:text-[var(--accent-gold)] transition-colors"
               >
                 <svg
                   className="h-3.5 w-3.5"
@@ -138,7 +138,7 @@ export function Footer() {
 
       {/* Bottom Copyright & Disclaimer Bar */}
       <div className="border-t gold-border bg-black/15">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-4 text-[11px] text-[var(--text-secondary)] sm:flex-row sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-[var(--text-secondary)] sm:flex-row sm:px-6">
           <p>
             © {year} <span className="font-semibold text-[var(--text-primary)]">Tam Quốc Sát Archive</span>. Phát triển bởi{" "}
             <a
@@ -151,7 +151,7 @@ export function Footer() {
             </a>
             .
           </p>
-          <p className="text-center sm:text-right text-[11px] opacity-80">
+          <p className="text-center sm:text-right text-xs opacity-80">
             Dự án cộng đồng phi lợi nhuận • Bản quyền nguyên tác thuộc Yoka Games &amp; các tác giả bản dịch/DIY.
           </p>
         </div>

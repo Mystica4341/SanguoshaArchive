@@ -73,15 +73,20 @@ export function useCardForm({
 
   const dynamicFrequencies = useMemo(() => {
     const dbFreqs = skillTaxonomy.filter((t) => t.kind === "frequency");
-    if (dbFreqs.length > 0) return dbFreqs;
-    return SKILL_FREQUENCY_OPTIONS.map((name, idx) => ({
-      id: `def-f-${idx}`,
-      kind: "frequency" as const,
-      name,
-      color_hex: "#10b981",
-      description: SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS[name] ?? null,
-      sort_order: idx,
-    }));
+    const list =
+      dbFreqs.length > 0
+        ? [...dbFreqs]
+        : SKILL_FREQUENCY_OPTIONS.map((name, idx) => ({
+            id: `def-f-${idx}`,
+            kind: "frequency" as const,
+            name,
+            color_hex: "#10b981",
+            description: SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS[name] ?? null,
+            sort_order: idx,
+          }));
+    return list.sort((a, b) =>
+      a.name.localeCompare(b.name, "vi", { numeric: true, sensitivity: "base" })
+    );
   }, [skillTaxonomy]);
 
   const [packs, setPacks] = useState<Pack[]>(initialPacks);

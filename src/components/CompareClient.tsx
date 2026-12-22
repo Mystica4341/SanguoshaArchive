@@ -116,7 +116,7 @@ export function CompareClient({
   ) => {
     if (!card) {
       return (
-        <div className="surface-card rounded-2xl p-8 text-center text-sm text-[var(--text-secondary)]">
+        <div className="surface-card rounded-2xl p-8 text-center text-base text-[var(--text-secondary)]">
           Chọn một lá bài ở trên để bắt đầu so sánh.
         </div>
       );
@@ -178,21 +178,21 @@ export function CompareClient({
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded bg-[var(--accent-gold-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-gold)]">
+                  <span className="rounded bg-[var(--accent-gold-soft)] px-2 py-0.5 text-sm font-semibold text-[var(--accent-gold)]">
                     {card.pack?.name}
                   </span>
                   {card.is_diy && (
-                    <span className="inline-flex items-center gap-0.5 rounded bg-[var(--accent-secondary-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-secondary)]">
+                    <span className="inline-flex items-center gap-0.5 rounded bg-[var(--accent-secondary-soft)] px-1.5 py-0.5 text-xs font-semibold text-[var(--accent-secondary)]">
                       <Sparkles className="h-3 w-3" />
                       DIY
                     </span>
                   )}
                 </div>
-                <h2 className="font-serif-title mt-1 text-xl font-bold truncate">
+                <h2 className="font-serif-title mt-1 text-2xl font-bold truncate">
                   {card.name}
                 </h2>
                 {card.title && (
-                  <p className="text-xs text-[var(--text-secondary)] truncate">
+                  <p className="text-sm text-[var(--text-secondary)] truncate">
                     {card.title}
                   </p>
                 )}
@@ -201,7 +201,7 @@ export function CompareClient({
 
             <Link
               href={`/cards/${card.slug}`}
-              className="shrink-0 inline-flex items-center gap-1 rounded-lg border gold-border px-2.5 py-1.5 text-xs hover:bg-[var(--bg-elevated)]"
+              className="shrink-0 inline-flex items-center gap-1 rounded-lg border gold-border px-2.5 py-1.5 text-sm hover:bg-[var(--bg-elevated)]"
               title="Mở trang chi tiết"
             >
               Chi tiết
@@ -210,7 +210,7 @@ export function CompareClient({
           </div>
 
           {/* Stats comparison */}
-          <div className="grid grid-cols-3 gap-2 text-xs">
+          <div className="grid grid-cols-3 gap-2 text-sm">
             <div
               className={`rounded-lg p-2.5 border ${
                 factionDiff
@@ -218,7 +218,7 @@ export function CompareClient({
                   : "gold-border bg-[var(--bg-canvas)]"
               }`}
             >
-              <span className="text-[10px] uppercase text-[var(--text-secondary)] block mb-1">
+              <span className="text-xs uppercase text-[var(--text-secondary)] block mb-1">
                 Thế lực
               </span>
               <FactionBadge
@@ -234,10 +234,10 @@ export function CompareClient({
                   : "gold-border bg-[var(--bg-canvas)]"
               }`}
             >
-              <span className="text-[10px] uppercase text-[var(--text-secondary)] block mb-1">
+              <span className="text-xs uppercase text-[var(--text-secondary)] block mb-1">
                 Thể lực (Máu)
               </span>
-              <span className="inline-flex items-center gap-1 text-sm font-bold text-rose-400">
+              <span className="inline-flex items-center gap-1 text-base font-bold text-rose-400">
                 <Heart className="h-3.5 w-3.5 fill-rose-500 text-rose-500 shrink-0" />
                 {formatHp(
                   card.hp,
@@ -248,7 +248,7 @@ export function CompareClient({
             </div>
 
             <div className="rounded-lg border gold-border bg-[var(--bg-canvas)] p-2.5">
-              <span className="text-[10px] uppercase text-[var(--text-secondary)] block mb-1">
+              <span className="text-xs uppercase text-[var(--text-secondary)] block mb-1">
                 Mã / STT
               </span>
               <span className="font-mono font-semibold">
@@ -259,7 +259,7 @@ export function CompareClient({
 
           {/* Skills Comparison */}
           <div className="space-y-2.5 pt-2 border-t gold-border">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--accent-gold)]">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--accent-gold)]">
               Kỹ năng ({card.skills?.length ?? 0})
             </h3>
             {(card.skills ?? []).map((sk) => {
@@ -277,7 +277,7 @@ export function CompareClient({
               return (
                 <div
                   key={sk.id}
-                  className={`rounded-xl border p-3 text-xs space-y-1.5 ${
+                  className={`rounded-xl border p-3 text-sm space-y-1.5 ${
                     status === "unique"
                       ? "border-emerald-500/40 bg-emerald-500/5"
                       : status === "modified"
@@ -288,7 +288,7 @@ export function CompareClient({
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`font-bold text-sm ${
+                        className={`font-bold text-base ${
                           sk.tags?.includes("Diễn Sinh Kỹ")
                             ? "rounded border border-amber-400/60 bg-neutral-950 px-1.5 py-0.5 text-amber-300"
                             : "text-[var(--accent-gold)]"
@@ -338,12 +338,12 @@ export function CompareClient({
                       })}
                     </div>
                     {status === "unique" && (
-                      <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">
+                      <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-xs font-semibold text-emerald-400">
                         Kỹ năng riêng
                       </span>
                     )}
                     {status === "modified" && (
-                      <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-400">
+                      <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-xs font-semibold text-amber-400">
                         Đã thay đổi hiệu ứng
                       </span>
                     )}
@@ -357,7 +357,7 @@ export function CompareClient({
           </div>
 
           {card.companion && (
-            <div className="text-xs text-[var(--text-secondary)]">
+            <div className="text-sm text-[var(--text-secondary)]">
               <strong>Châu Liên:</strong> {card.companion}
             </div>
           )}
@@ -371,7 +371,7 @@ export function CompareClient({
       <section className="surface-card rounded-2xl px-5 py-4 space-y-3">
         <div className="flex items-center gap-2.5">
           <GitCompare className="h-5 w-5 text-[var(--accent-gold)] shrink-0" />
-          <h1 className="font-serif-title text-xl sm:text-2xl font-bold tracking-tight">
+          <h1 className="font-serif-title text-2xl sm:text-3xl font-bold tracking-tight">
             So sánh
           </h1>
         </div>
@@ -379,7 +379,7 @@ export function CompareClient({
         {/* Quick Variant Groups */}
         {variantGroups.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-[var(--text-secondary)]">
+            <span className="text-sm font-semibold text-[var(--text-secondary)]">
               Biến thể:
             </span>
             {variantGroups.map((group) => (
@@ -390,7 +390,7 @@ export function CompareClient({
                   setLeftSlug(group[0].slug);
                   setRightSlug(group[1].slug);
                 }}
-                className="rounded-full border gold-border bg-[var(--bg-canvas)] px-3 py-1 text-xs font-medium hover:border-[var(--accent-gold)] hover:text-[var(--accent-gold)] cursor-pointer transition-colors"
+                className="rounded-full border gold-border bg-[var(--bg-canvas)] px-3 py-1 text-sm font-medium hover:border-[var(--accent-gold)] hover:text-[var(--accent-gold)] cursor-pointer transition-colors"
               >
                 {group[0].name} ({group.length})
               </button>
@@ -403,13 +403,13 @@ export function CompareClient({
       <section className="surface-card rounded-2xl p-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-11 items-end">
           <div className="md:col-span-5">
-            <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+            <label className="mb-1 block text-sm font-medium text-[var(--text-secondary)]">
               Lá bài bên trái
             </label>
             <select
               value={leftSlug}
               onChange={(e) => setLeftSlug(e.target.value)}
-              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm"
+              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-base"
             >
               {cards.map((c) => (
                 <option key={c.id} value={c.slug}>
@@ -433,10 +433,10 @@ export function CompareClient({
 
           <div className="md:col-span-5">
             <div className="mb-1 flex items-center justify-between">
-              <label className="text-xs font-medium text-[var(--text-secondary)]">
+              <label className="text-sm font-medium text-[var(--text-secondary)]">
                 Lá bài bên phải
               </label>
-              <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--accent-gold)] cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 text-sm text-[var(--accent-gold)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={sameNameOnly}
@@ -448,7 +448,7 @@ export function CompareClient({
             <select
               value={rightSlug}
               onChange={(e) => setRightSlug(e.target.value)}
-              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm"
+              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-base"
             >
               <option value="">-- Chọn lá bài --</option>
               {rightOptions.map((c) => (

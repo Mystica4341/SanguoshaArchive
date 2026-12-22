@@ -95,6 +95,9 @@ export function Navbar({ profile, supabaseReady }: NavbarProps) {
     ? "/cards/new?mode=standard"
     : "/cards/new?mode=guozhan";
 
+  // Quốc Chiến (/) and Vương Triều (/standard) already display their own prominent "+ Thêm tướng" button
+  const hideAddCardBtn = pathname === "/" || pathname === "/standard";
+
   return (
     <header className="sticky top-0 z-40 border-b gold-border bg-[var(--bg-surface)]/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
@@ -139,13 +142,15 @@ export function Navbar({ profile, supabaseReady }: NavbarProps) {
 
         {/* Right Controls */}
         <div className="flex items-center gap-2">
-          <Link
-            href={newCardHref}
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90 transition-opacity whitespace-nowrap"
-          >
-            <Plus className="h-4 w-4" />
-            Thêm bài
-          </Link>
+          {!hideAddCardBtn && (
+            <Link
+              href={newCardHref}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90 transition-opacity whitespace-nowrap"
+            >
+              <Plus className="h-4 w-4" />
+              Thêm bài
+            </Link>
+          )}
 
           {/* Clear FE Cache & Reload Button (Preserves Login) */}
           <button
@@ -265,14 +270,16 @@ export function Navbar({ profile, supabaseReady }: NavbarProps) {
             );
           })}
           <div className="pt-2 border-t gold-border flex flex-wrap gap-2 items-center">
-            <Link
-              href={newCardHref}
-              onClick={() => setMobileOpen(false)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3 py-2 text-xs font-semibold text-[var(--accent-on-primary)]"
-            >
-              <Plus className="h-4 w-4" />
-              Thêm lá bài
-            </Link>
+            {!hideAddCardBtn && (
+              <Link
+                href={newCardHref}
+                onClick={() => setMobileOpen(false)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3 py-2 text-xs font-semibold text-[var(--accent-on-primary)]"
+              >
+                <Plus className="h-4 w-4" />
+                Thêm lá bài
+              </Link>
+            )}
             {profile?.role === "admin" && (
               <Link
                 href="/admin"

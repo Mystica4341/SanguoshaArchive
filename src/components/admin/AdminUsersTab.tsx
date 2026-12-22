@@ -106,18 +106,18 @@ export function AdminUsersTab({
     <>
       <section className="surface-card rounded-2xl p-5 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
+          <h2 className="font-serif-title text-xl font-bold text-[var(--accent-gold)]">
             Danh sách Thành viên, Phân quyền &amp; Ban tài khoản
           </h2>
         </div>
 
         {users.length === 0 ? (
-          <p className="text-xs text-[var(--text-secondary)]">
+          <p className="text-sm text-[var(--text-secondary)]">
             Chưa có danh sách người dùng hoặc chưa kết nối Supabase.
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b gold-border text-[var(--text-secondary)]">
                   <th className="py-2.5 pr-4">Thành viên</th>
@@ -144,7 +144,7 @@ export function AdminUsersTab({
                               {u.display_name}
                             </span>
                             {isSelf && (
-                              <span className="ml-1.5 text-[10px] text-[var(--accent-gold)]">
+                              <span className="ml-1.5 text-xs text-[var(--accent-gold)]">
                                 (Bạn)
                               </span>
                             )}
@@ -153,7 +153,7 @@ export function AdminUsersTab({
                       </td>
                       <td className="py-3 pr-4">
                         <span
-                          className={`rounded px-2 py-0.5 font-semibold uppercase text-[10px] ${
+                          className={`rounded px-2 py-0.5 font-semibold uppercase text-xs ${
                             u.role === "admin"
                               ? "bg-purple-500/20 text-purple-400"
                               : "bg-slate-500/20 text-slate-300"
@@ -165,7 +165,7 @@ export function AdminUsersTab({
                       <td className="py-3 pr-4">
                         {banned ? (
                           <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 rounded bg-red-500/20 px-2 py-0.5 text-[10px] font-bold text-red-400">
+                            <span className="inline-flex items-center gap-1 rounded bg-red-500/20 px-2 py-0.5 text-xs font-bold text-red-400">
                               <Ban className="h-3 w-3" />
                               Đang bị khóa
                               {u.banned_until
@@ -173,13 +173,13 @@ export function AdminUsersTab({
                                 : " (Vĩnh viễn)"}
                             </span>
                             {u.ban_reason && (
-                              <p className="text-[11px] text-red-300/80">
+                              <p className="text-sm text-red-300/80">
                                 Lý do: {u.ban_reason}
                               </p>
                             )}
                           </div>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
+                          <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-400">
                             <ShieldCheck className="h-3 w-3" />
                             Hoạt động
                           </span>
@@ -248,18 +248,18 @@ export function AdminUsersTab({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="text-xs text-[var(--text-secondary)]">
+            <p className="text-sm text-[var(--text-secondary)]">
               Tài khoản bị khóa sẽ không thể Thêm/Sửa lá bài, Gửi đề xuất, Tạo/Sửa Pack, Upload ảnh hay Bình luận (chỉ đọc kho bài).
             </p>
             <form onSubmit={handleConfirmBan} className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                <label className="mb-1 block text-sm font-medium text-[var(--text-secondary)]">
                   Thời hạn khóa
                 </label>
                 <select
                   value={banDurationPreset}
                   onChange={(e) => setBanDurationPreset(e.target.value)}
-                  className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                  className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm"
                 >
                   <option value="permanent">
                     Vĩnh viễn (cho đến khi Admin gỡ)
@@ -273,7 +273,7 @@ export function AdminUsersTab({
               </div>
               {banDurationPreset === "custom" && (
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                  <label className="mb-1 block text-sm font-medium text-[var(--text-secondary)]">
                     Số ngày khóa
                   </label>
                   <input
@@ -282,12 +282,12 @@ export function AdminUsersTab({
                     max={3650}
                     value={banCustomDays}
                     onChange={(e) => setBanCustomDays(e.target.value)}
-                    className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                    className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm"
                   />
                 </div>
               )}
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                <label className="mb-1 block text-sm font-medium text-[var(--text-secondary)]">
                   Lý do khóa (hiển thị cho người bị khóa)
                 </label>
                 <textarea
@@ -295,20 +295,20 @@ export function AdminUsersTab({
                   value={banReason}
                   onChange={(e) => setBanReason(e.target.value)}
                   placeholder="vd: Spam sửa phá dữ liệu Wiki..."
-                  className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] p-2.5 text-xs"
+                  className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] p-2.5 text-sm"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setBanTarget(null)}
-                  className="rounded-lg border gold-border px-3.5 py-2 text-xs cursor-pointer"
+                  className="rounded-lg border gold-border px-3.5 py-2 text-sm cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-500 cursor-pointer"
+                  className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 cursor-pointer"
                 >
                   Xác nhận Ban
                 </button>

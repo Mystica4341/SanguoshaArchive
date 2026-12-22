@@ -509,7 +509,7 @@ export function OcrStudio({
       <div className="surface-card rounded-2xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90 cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3.5 py-2 text-sm font-semibold text-[var(--accent-on-primary)] hover:opacity-90 cursor-pointer">
               <Upload className="h-4 w-4" />
               Tải ảnh lên
               <input
@@ -520,7 +520,7 @@ export function OcrStudio({
               />
             </label>
 
-            <span className="inline-flex items-center gap-1.5 rounded-lg border gold-border px-3 py-2 text-xs text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border gold-border px-3 py-2 text-sm text-[var(--text-secondary)]">
               <ClipboardPaste className="h-3.5 w-3.5 text-[var(--accent-gold)]" />
               Hoặc dán{" "}
               <kbd className="font-mono font-semibold text-[var(--text-primary)]">
@@ -533,7 +533,7 @@ export function OcrStudio({
             type="button"
             disabled={!loadedImage || running}
             onClick={runOcr}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer transition-colors"
           >
             {running ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -547,7 +547,7 @@ export function OcrStudio({
         {/* Language Selector Pills + Engine Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t gold-border">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-gold)] mr-1">
+            <span className="text-sm font-semibold uppercase tracking-wider text-[var(--accent-gold)] mr-1">
               Ngôn ngữ trên ảnh:
             </span>
             {OCR_LANGUAGES.map((l) => {
@@ -557,7 +557,7 @@ export function OcrStudio({
                   key={l.value}
                   type="button"
                   onClick={() => setLang(l.value)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors cursor-pointer ${
                     active
                       ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)] shadow-sm"
                       : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
@@ -571,7 +571,7 @@ export function OcrStudio({
 
           <div className="flex flex-wrap items-center gap-2">
             <div
-              className="inline-flex rounded-lg border gold-border bg-[var(--bg-canvas)] p-0.5 text-[11px]"
+              className="inline-flex rounded-lg border gold-border bg-[var(--bg-canvas)] p-0.5 text-sm"
               title="VietOCR Pro chạy trên server Python (tự fallback về Tesseract trình duyệt nếu server ngủ/chưa cài)"
             >
               <button
@@ -604,7 +604,7 @@ export function OcrStudio({
 
             {lastUsedEngine && (
               <span
-                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${
                   lastUsedEngine === "python-vietocr"
                     ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
                     : "gold-border text-[var(--text-secondary)]"
@@ -620,7 +620,7 @@ export function OcrStudio({
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-400">
+        <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-400">
           {error}
         </div>
       )}
@@ -635,7 +635,7 @@ export function OcrStudio({
         <div className={`space-y-4 ${compact ? "" : "lg:col-span-6"}`}>
           <div className="surface-card rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--accent-gold)]">
+              <span className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider text-[var(--accent-gold)]">
                 <Crop className="h-3.5 w-3.5" />
                 1. Chọn vùng chữ cần quét (kéo chuột trên ảnh)
               </span>
@@ -644,7 +644,7 @@ export function OcrStudio({
                   <button
                     type="button"
                     onClick={() => setCrop(null)}
-                    className="rounded border gold-border px-2 py-1 text-[11px] hover:bg-[var(--bg-elevated)] cursor-pointer"
+                    className="rounded border gold-border px-2 py-1 text-sm hover:bg-[var(--bg-elevated)] cursor-pointer"
                   >
                     Toàn ảnh
                   </button>
@@ -653,7 +653,7 @@ export function OcrStudio({
                   type="button"
                   onClick={() => setRotation((r) => (r + 90) % 360)}
                   disabled={!loadedImage}
-                  className="inline-flex items-center gap-1 rounded border gold-border px-2 py-1 text-[11px] hover:bg-[var(--bg-elevated)] disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded border gold-border px-2 py-1 text-sm hover:bg-[var(--bg-elevated)] disabled:opacity-40 cursor-pointer"
                   title="Xoay 90° (hữu ích cho tên tướng viết dọc)"
                 >
                   <RotateCw className="h-3 w-3" />
@@ -672,10 +672,10 @@ export function OcrStudio({
                 className="flex min-h-[260px] flex-col items-center justify-center rounded-xl border-2 border-dashed gold-border bg-[var(--bg-canvas)] p-6 text-center"
               >
                 <ScanText className="h-10 w-10 text-[var(--accent-gold)] opacity-70" />
-                <p className="mt-3 text-sm font-medium">
+                <p className="mt-3 text-base font-medium">
                   Kéo thả ảnh lá bài vào đây, chọn tệp hoặc nhấn Ctrl+V
                 </p>
-                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
                   Chọn đúng ngôn ngữ trên ảnh (Tiếng Việt / Tiếng Trung) ở thanh trên.
                 </p>
               </div>
@@ -712,20 +712,20 @@ export function OcrStudio({
           {/* Preprocessing Filter Controls */}
           <div className="surface-card rounded-2xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--accent-gold)]">
+              <span className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider text-[var(--accent-gold)]">
                 <Sliders className="h-3.5 w-3.5" />
                 2. Bộ lọc tăng độ nét chữ (Canvas)
               </span>
               <button
                 type="button"
                 onClick={applySanguoshaSkillPreset}
-                className="rounded-lg border border-[var(--accent-gold)]/40 bg-[var(--accent-gold-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-gold)] hover:opacity-90 cursor-pointer"
+                className="rounded-lg border border-[var(--accent-gold)]/40 bg-[var(--accent-gold-soft)] px-2.5 py-1 text-sm font-semibold text-[var(--accent-gold)] hover:opacity-90 cursor-pointer"
               >
                 Preset: Khung Skill TQS
               </button>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <input
                   type="checkbox"
@@ -760,7 +760,7 @@ export function OcrStudio({
               </label>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
               <div>
                 <div className="flex justify-between mb-1">
                   <span className="text-[var(--text-secondary)]">Tương phản</span>
@@ -796,7 +796,7 @@ export function OcrStudio({
             {/* Live Processed Canvas Preview */}
             {loadedImage && (
               <div className="pt-2 border-t gold-border">
-                <p className="mb-1.5 text-[11px] text-[var(--text-secondary)]">
+                <p className="mb-1.5 text-sm text-[var(--text-secondary)]">
                   Ảnh sau tiền xử lý gửi vào OCR (bấm &ldquo;Preset: Khung Skill TQS&rdquo; để khử nền giấy vàng cực nét):
                 </p>
                 <div className="max-h-48 overflow-auto rounded-lg border gold-border bg-white p-2">
@@ -814,7 +814,7 @@ export function OcrStudio({
         <div className={`space-y-4 ${compact ? "" : "lg:col-span-6"}`}>
           {running && (
             <div className="surface-card rounded-xl p-4 space-y-2">
-              <div className="flex justify-between text-xs">
+              <div className="flex justify-between text-sm">
                 <span className="text-[var(--accent-gold)] font-medium">
                   {statusMsg}
                 </span>
@@ -832,7 +832,7 @@ export function OcrStudio({
           {/* Raw Text Output */}
           <div className="surface-card rounded-2xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-gold)]">
+              <span className="text-sm font-semibold uppercase tracking-wider text-[var(--accent-gold)]">
                 3. Văn bản nhận diện
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -840,7 +840,7 @@ export function OcrStudio({
                   type="button"
                   onClick={handleTranslateToVi}
                   disabled={!rawText.trim() || translating}
-                  className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-400 hover:bg-sky-500/20 disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-sm font-semibold text-sky-400 hover:bg-sky-500/20 disabled:opacity-40 cursor-pointer"
                 >
                   {translating ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -853,7 +853,7 @@ export function OcrStudio({
                   type="button"
                   onClick={handleReparse}
                   disabled={!rawText.trim()}
-                  className="inline-flex items-center gap-1 rounded-lg border gold-border px-2.5 py-1 text-xs hover:bg-[var(--bg-elevated)] disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border gold-border px-2.5 py-1 text-sm hover:bg-[var(--bg-elevated)] disabled:opacity-40 cursor-pointer"
                 >
                   <Wand2 className="h-3.5 w-3.5 text-[var(--accent-gold)]" />
                   Tách lại Skill
@@ -862,7 +862,7 @@ export function OcrStudio({
                   type="button"
                   onClick={() => handleCopy(rawText)}
                   disabled={!rawText.trim()}
-                  className="inline-flex items-center gap-1 rounded-lg border gold-border px-2.5 py-1 text-xs hover:bg-[var(--bg-elevated)] disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border gold-border px-2.5 py-1 text-sm hover:bg-[var(--bg-elevated)] disabled:opacity-40 cursor-pointer"
                 >
                   {copied ? (
                     <Check className="h-3.5 w-3.5 text-emerald-400" />
@@ -879,20 +879,20 @@ export function OcrStudio({
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
               placeholder="Kết quả OCR sẽ hiển thị tại đây..."
-              className="w-full rounded-xl border gold-border bg-[var(--bg-canvas)] p-3 text-sm leading-relaxed focus:border-[var(--accent-gold)] focus:outline-none"
+              className="w-full rounded-xl border gold-border bg-[var(--bg-canvas)] p-3 text-base leading-relaxed focus:border-[var(--accent-gold)] focus:outline-none"
             />
 
             {/* Optional Translated Vietnamese box */}
             {translatedText && (
               <div className="space-y-1.5 pt-2 border-t gold-border">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-sky-400">
+                  <span className="text-sm font-semibold text-sky-400">
                     Bản dịch tiếng Việt (có thể sửa tay rồi bấm &ldquo;Tách lại Skill&rdquo;)
                   </span>
                   <button
                     type="button"
                     onClick={() => handleCopy(translatedText)}
-                    className="text-[11px] text-sky-400 hover:underline cursor-pointer"
+                    className="text-sm text-sky-400 hover:underline cursor-pointer"
                   >
                     Copy bản dịch
                   </button>
@@ -901,7 +901,7 @@ export function OcrStudio({
                   rows={5}
                   value={translatedText}
                   onChange={(e) => setTranslatedText(e.target.value)}
-                  className="w-full rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 text-sm leading-relaxed focus:border-sky-400 focus:outline-none"
+                  className="w-full rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 text-base leading-relaxed focus:border-sky-400 focus:outline-none"
                 />
               </div>
             )}
@@ -910,24 +910,24 @@ export function OcrStudio({
           {/* Parsed Structured Preview */}
           <div className="surface-card rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--accent-gold)]">
+              <span className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider text-[var(--accent-gold)]">
                 <Sparkles className="h-3.5 w-3.5" />
                 4. Bóc tách tự động sang cấu trúc lá bài
               </span>
             </div>
 
             {!parsed ? (
-              <p className="text-xs text-[var(--text-secondary)]">
+              <p className="text-sm text-[var(--text-secondary)]">
                 Quét ảnh hoặc dán văn bản ở trên rồi nhấn &ldquo;Tách lại Skill&rdquo; để xem trước dữ liệu có cấu trúc.
               </p>
             ) : (
               <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="grid grid-cols-2 gap-2 text-sm">
                   <div className="rounded-lg surface-elevated p-2.5">
                     <span className="text-[var(--text-secondary)] block">
                       Tên tướng phát hiện
                     </span>
-                    <strong className="text-sm">
+                    <strong className="text-base">
                       {parsed.name || "(Chưa rõ)"}
                     </strong>
                   </div>
@@ -935,20 +935,20 @@ export function OcrStudio({
                     <span className="text-[var(--text-secondary)] block">
                       Xưng hào / Máu
                     </span>
-                    <strong className="text-sm">
+                    <strong className="text-base">
                       {parsed.title || "—"} {parsed.hp ? `• ${parsed.hp} máu` : ""}
                     </strong>
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <span className="text-xs font-medium text-[var(--text-secondary)]">
+                  <span className="text-sm font-medium text-[var(--text-secondary)]">
                     Kỹ năng tách được ({parsed.skills.length}):
                   </span>
                   {parsed.skills.map((sk) => (
                     <div
                       key={sk.id}
-                      className="rounded-xl border gold-border bg-[var(--bg-canvas)] p-3 text-xs space-y-1"
+                      className="rounded-xl border gold-border bg-[var(--bg-canvas)] p-3 text-sm space-y-1"
                     >
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-bold text-[var(--accent-gold)]">
@@ -957,7 +957,7 @@ export function OcrStudio({
                         {sk.tags.map((t) => (
                           <span
                             key={t}
-                            className="rounded bg-[var(--accent-gold-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-gold)]"
+                            className="rounded bg-[var(--accent-gold-soft)] px-1.5 py-0.5 text-xs font-medium text-[var(--accent-gold)]"
                           >
                             {t}
                           </span>
@@ -975,7 +975,7 @@ export function OcrStudio({
                     <button
                       type="button"
                       onClick={() => onApplyParsed(parsed)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-sm font-semibold text-[var(--accent-on-primary)] hover:opacity-90 cursor-pointer"
                     >
                       <Check className="h-4 w-4" />
                       Áp dụng vào Form lá bài
@@ -984,7 +984,7 @@ export function OcrStudio({
                     <button
                       type="button"
                       onClick={handleCreateCardFromOcr}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-sm font-semibold text-[var(--accent-on-primary)] hover:opacity-90 cursor-pointer"
                     >
                       <PlusCircle className="h-4 w-4" />
                       Tạo lá bài mới từ kết quả này
