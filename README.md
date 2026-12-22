@@ -40,6 +40,12 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 ## Changelog
 
+### v0.11.1
+- **Hybrid 2-Layer Vietnamese Spell-Checking (`dictionary-vi` + `bmd1905/vietnamese-correction-v2`):**
+  - **Layer 1 — Official Browser Dictionary (`src/data/vi-syllables.json` + `src/lib/skill-spellcheck.ts`):** Extracted 6,571 clean Vietnamese syllables from `dictionary-vi` (~13 KB gzipped) into an O(1) lookup & accent-stripped suggestion index for instant, zero-lag typo detection while typing.
+  - **Layer 2 — Contextual AI Spell Corrector (`ocr-service/ocr_core/spell_corrector.py`):** Added CPU-only `bmd1905/vietnamese-correction-v2` with a numeric placeholder shield that guarantees 100% lossless preservation of Sanguosha tokens (`[Sát]`, `»Kỹ Năng«`, `“Đánh dấu”`, `♥ ♦ ♣ ♠`, and `(-0.5 Âm Dương Ngư)`), exposed via `/api/ocr/spell-correct` and optional auto-run during Vietnamese OCR Auto-Fill.
+  - **Card Editor Controls:** Added a quick **`Sửa chính tả AI`** toggle next to Auto-Fill (default ON, uncheck for maximum scan speed) plus per-skill **`Sửa AI`** and 1-click **`Hoàn tác` (Undo)** buttons in `CardSkillsSection`.
+
 ### v0.11.0
 - **Self-Hosted Python OCR Microservice (`ocr-service/` — VietOCR `vgg_seq2seq` + PaddleOCR + 4-Suit CV):** Added a standalone, Docker-ready Python FastAPI service (`ocr-service/Dockerfile`, ready for free 16GB RAM Hugging Face Spaces or VPS deployment) delivering ~98–99% Vietnamese diacritic & Chinese recognition accuracy with zero API quota:
   - **Next.js Proxy Routes (`/api/ocr/health`, `/api/ocr/scan`, `/api/ocr/auto-fill`):** Proxies requests cleanly with optional `X-OCR-Secret` authentication and zero browser CORS issues.

@@ -29,6 +29,7 @@ export interface AutoExtractedCard {
   companionNames?: string[];
   skills: CardSkill[];
   detectedPositionHpNote?: string;
+  aiSpellApplied?: boolean;
   usedEngine?: "python-vietocr" | "browser-tesseract";
   fallbackReason?: string;
 }
@@ -1944,6 +1945,7 @@ export async function extractCardFromImage(
     lang?: "vie" | "chi_sim";
     quality?: AutoOcrQuality;
     enginePreference?: AutoOcrEnginePreference;
+    aiSpellFix?: boolean;
     customTags?: string[];
     customFrequencies?: string[];
     extraKnownNames?: Array<{ name: string; factions?: string[] }>;
@@ -1954,6 +1956,7 @@ export async function extractCardFromImage(
   const quality: AutoOcrQuality = options.quality ?? "best";
   const enginePreference: AutoOcrEnginePreference =
     options.enginePreference ?? "auto";
+  const aiSpellFix = options.aiSpellFix ?? true;
   const customTags = options.customTags ?? [];
   const customFrequencies = options.customFrequencies ?? [];
   const extraKnownNames = options.extraKnownNames ?? [];
@@ -1961,16 +1964,22 @@ export async function extractCardFromImage(
 
   let fallbackReason: string | undefined;
 
-  // Step 0: Try Self-Hosted Python OCR (VietOCR + PaddleOCR) first when enginePreference === "auto"
+  // Step 0: Try Self-Hosted Python OCR (VietOCR + RapidOCR) first when enginePreference === "auto"
   if (enginePreference !== "browser") {
     try {
-      progress("Đang gửi ảnh tới Python OCR Server (VietOCR + PaddleOCR)...", 18);
+      progress(
+        lang === "vie" && aiSpellFix
+          ? "Đang quét VietOCR & sửa chính tả AI tiếng Việt..."
+          : "Đang gửi ảnh tới Python OCR Server (VietOCR + RapidOCR)...",
+        18
+      );
       const blob = await sourceToImageBlob(source);
       const formData = new FormData();
       formData.append("file", blob, "card.png");
       formData.append("lang", lang);
       formData.append("custom_tags", JSON.stringify(customTags));
       formData.append("custom_frequencies", JSON.stringify(customFrequencies));
+      formData.append("ai_spell_fix", String(aiSpellFix));
 
       const res = await fetch("/api/ocr/auto-fill", {
         method: "POST",

@@ -5,8 +5,10 @@ Extracts structured card metadata & skills matching the Next.js AutoExtractedCar
 
 from __future__ import annotations
 
+import difflib
 import re
 import time
+import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 
 import cv2
@@ -22,6 +24,7 @@ from .engines import (
     recognize_vietnamese_block,
     recognize_vietnamese_line,
 )
+from .spell_corrector import correct_vietnamese_text
 from .suit_detector import detect_suits_and_erase, merge_suits_into_lines
 
 FACTION_CODE_TO_SLUG = {
@@ -289,7 +292,6 @@ def _detect_skill_pill_bands(
                 and float(row_bright_bg[inner].min()) >= 0.14
             ):
                 found_end = y2
-                break
 
         if found_end > 0:
             raw_pills.append(
@@ -541,56 +543,175 @@ def _extract_title_and_name_viet(
     return t_title, t_name
 
 
+def _tight_crop_ink_for_vietocr(
+    gray: np.ndarray, ink_thresh: int = 195
+) -> Image.Image:
+    """
+    Tightly crop around actual dark text ink and add VietOCR-optimal small margins (~14% vertical)
+    so Vietnamese letters & stacked diacritics fill ~25-27px of VietOCR's fixed 32px input height.
+    """
+    h, w = gray.shape[:2]
+    ys, xs = np.where(gray < ink_thresh)
+    if ys.size >= 12 and xs.size >= 12:
+        y0, y1 = int(ys.min()), int(ys.max())
+        x0, x1 = int(xs.min()), int(xs.max())
+        sub = gray[y0 : y1 + 1, x0 : x1 + 1]
+    else:
+        sub = gray
+
+    sh = max(8, sub.shape[0])
+    pad_y = max(3, int(round(sh * 0.15)))
+    pad_x = max(8, int(round(sh * 0.36)))
+    padded = cv2.copyMakeBorder(
+        sub, pad_y, pad_y, pad_x, pad_x, cv2.BORDER_CONSTANT, value=255
+    )
+    return Image.fromarray(padded).convert("RGB")
+
+
 def _crop_skill_pill_image(
     rgb: np.ndarray, band: Dict[str, Any], game_mode: str
 ) -> Image.Image:
     h, w = rgb.shape[:2]
     is_d = band["is_derivative"]
-    sx_norm = 0.058
-    ex_norm = 0.214 if is_d else (0.216 if game_mode == "standard" else 0.214)
+    sx_norm = 0.059
+    ex_norm = 0.220 if not is_d else 0.218
     sx = int(round(sx_norm * w))
-    ex = int(round(ex_norm * w))
-    sy = int(round(band["y_start"] * h))
-    ey = min(h, int(round((band["y_start"] + band["pill_height"]) * h)))
+    ex = min(w, int(round(ex_norm * w)))
+    # Use the exact bright interior already found by _detect_skill_pill_bands (min 0.029h
+    # so descenders/underdots like ệ, ộ, ậ, y, g are never sliced off!)
+    extra_y = max(1, int(round(0.001 * h))) if is_d else 0
+    eff_pill_h = band["pill_height"] if is_d else max(band["pill_height"], 0.0295)
+    sy = max(0, int(round(band["y_start"] * h)) - extra_y)
+    ey = min(h, int(round((band["y_start"] + eff_pill_h) * h)) + extra_y)
     crop = rgb[sy:ey, sx:ex]
     if crop.size == 0:
         return Image.new("RGB", (32, 32), (255, 255, 255))
 
-    scale = 2.4 if w < 900 else 1.6
-    nw = max(8, int(round(crop.shape[1] * scale)))
-    nh = max(8, int(round(crop.shape[0] * scale)))
+    scale = 2.0 if w < 900 else 1.25
+    nw = max(12, int(round(crop.shape[1] * scale)))
+    nh = max(12, int(round(crop.shape[0] * scale)))
     up = cv2.resize(crop, (nw, nh), interpolation=cv2.INTER_CUBIC)
 
     if is_d:
+        # Jet-black pill with vivid yellow text: isolate yellow ink -> crisp black on white + tight crop
         r = up[:, :, 0].astype(np.float32)
         g = up[:, :, 1].astype(np.float32)
         b = up[:, :, 2].astype(np.float32)
         y_str = np.maximum(0.0, np.minimum(r, g) - b)
-        score = np.where((r + g) / 2.0 > 85.0, y_str, 0.0)
-        gray = np.clip(255.0 - ((score - 30.0) / 85.0) * 255.0, 0.0, 255.0).astype(np.uint8)
-        padded = cv2.copyMakeBorder(gray, 16, 16, 24, 24, cv2.BORDER_CONSTANT, value=255)
-        return Image.fromarray(padded).convert("RGB")
+        score = np.where((r + g) / 2.0 > 82.0, y_str, 0.0)
+        gray = np.clip(255.0 - ((score - 26.0) / 88.0) * 255.0, 0.0, 255.0).astype(
+            np.uint8
+        )
+        return _tight_crop_ink_for_vietocr(gray, ink_thresh=205)
 
-    # Gently trim ONLY thin outer '[' bracket & '>' chevron (max 9% each side — never clips wide names!)
-    lum = 0.299 * up[:, :, 0] + 0.587 * up[:, :, 1] + 0.114 * up[:, :, 2]
-    bg_lum = float(np.percentile(lum[2:-2, 6:-6], 85)) if nh > 6 and nw > 14 else 220.0
-    is_paper = lum >= bg_lum * 0.72
-    ix0, ix1 = 0, nw - 1
-    for x in range(int(nw * 0.09)):
-        if nh > 4 and float(is_paper[2:-2, x].mean()) >= 0.82:
-            ix0 = x
-            break
-    for x in range(nw - 1, int(nw * 0.91), -1):
-        if nh > 4 and float(is_paper[2:-2, x].mean()) >= 0.82:
-            ix1 = x
-            break
+    # Normal light-background pill:
+    # 1) Text inside every normal pill is neutral pitch-black (low saturation), while the
+    #    ornate left '[' scroll, top/bottom frame bars & right '>>>' chevrons are colored
+    #    (Wu green, Wei purple/blue, Shu red/brown, Jin purple) or dark border-connected strokes (Qun).
+    r = up[:, :, 0].astype(np.float32)
+    g = up[:, :, 1].astype(np.float32)
+    b = up[:, :, 2].astype(np.float32)
+    cmax = np.maximum(np.maximum(r, g), b)
+    cmin = np.minimum(np.minimum(r, g), b)
+    sat = cmax - cmin
+    lum = 0.299 * r + 0.587 * g + 0.114 * b
 
-    low = max(20.0, bg_lum * 0.22)
-    high = max(low + 40.0, bg_lum * 0.86)
-    norm_gray = np.clip((lum - low) / (high - low) * 255.0, 0.0, 255.0).astype(np.uint8)
-    trimmed = norm_gray[2 : max(4, nh - 2), ix0 : max(ix0 + 8, ix1 + 1)]
-    padded = cv2.copyMakeBorder(trimmed, 14, 14, 24, 24, cv2.BORDER_CONSTANT, value=255)
-    return Image.fromarray(padded).convert("RGB")
+    # Estimate interior paper brightness from the middle strip
+    mid_lum = lum[
+        int(nh * 0.22) : max(int(nh * 0.22) + 2, int(nh * 0.78)),
+        int(nw * 0.18) : max(int(nw * 0.18) + 4, int(nw * 0.80)),
+    ]
+    bg_lum = float(np.percentile(mid_lum, 85)) if mid_lum.size > 16 else 225.0
+    bg_lum = max(175.0, min(252.0, bg_lum))
+
+    low = max(18.0, bg_lum * 0.16)
+    high = max(low + 45.0, bg_lum * 0.84)
+    gray = np.clip((lum - low) / (high - low) * 255.0, 0.0, 255.0).astype(np.uint8)
+
+    # Combined (dark OR colored) frame mask BEFORE color stripping so dark interiors
+    # inside the left '[' ornate box stay connected to x=0 and are removed cleanly!
+    comb = (lum < bg_lum * 0.78).astype(np.uint8)
+
+    # 1) Erase continuous horizontal pill frame bars in top/bottom 14% (handles Qun gray/black frame!)
+    top_band = max(3, int(round(nh * 0.15)))
+    bot_band = min(nh - 3, int(round(nh * 0.85)))
+    min_bar_len = max(12, int(round(nw * 0.16)))
+
+    for row_idx in list(range(0, top_band)) + list(range(bot_band, nh)):
+        row = comb[row_idx]
+        x = 0
+        while x < nw:
+            if row[x]:
+                x_start = x
+                while x < nw and row[x]:
+                    x += 1
+                if (x - x_start) >= min_bar_len:
+                    comb[row_idx, x_start:x] = 0
+                    gray[row_idx, x_start:x] = 255
+            else:
+                x += 1
+
+    # 2) Erase left '[' ornate scroll & right '>>>' outer frame touching x<=2 or x>=nw-3
+    #    bounded strictly to left 20% and right 18% so letters like 'Đ', 'Q', 'g' are never harmed!
+    erase_frame = np.zeros_like(comb)
+
+    left_lim = max(8, int(round(nw * 0.20)))
+    left_slice = comb[:, :left_lim]
+    nl, ll, sl, _ = cv2.connectedComponentsWithStats(left_slice, connectivity=8)
+    for cid in range(1, nl):
+        lx0 = int(sl[cid, cv2.CC_STAT_LEFT])
+        if lx0 <= 2:
+            erase_frame[:, :left_lim][ll == cid] = 1
+
+    right_start = min(nw - 8, int(round(nw * 0.82)))
+    right_slice = comb[:, right_start:]
+    nr, lr, sr, _ = cv2.connectedComponentsWithStats(right_slice, connectivity=8)
+    rw = right_slice.shape[1]
+    for cid in range(1, nr):
+        rx0 = int(sr[cid, cv2.CC_STAT_LEFT])
+        rcw = int(sr[cid, cv2.CC_STAT_WIDTH])
+        if rx0 + rcw >= rw - 2:
+            erase_frame[:, right_start:][lr == cid] = 1
+
+    if erase_frame.any():
+        erase_dil = cv2.dilate(erase_frame, np.ones((3, 3), dtype=np.uint8), iterations=1)
+        surviving_ink = (comb > 0) & (erase_frame == 0)
+        gray[(erase_dil > 0) & (~surviving_ink)] = 255
+
+    # 3) Erase remaining colored decorative borders / '>>>' chevrons (Wu green, Wei purple/blue,
+    #    Shu red/brown, Jin purple) — neutral black skill text always has sat < 26!
+    is_colored_frame = (sat >= 26.0) & ((cmax >= 50.0) | (sat >= 42.0))
+    gray[is_colored_frame] = 255
+
+    # 4) Remove tiny 1-2px dust specks & outer top/bottom rail stubs / next-line peek-ins
+    #    (real letters extend across the middle 26%..74% band, never trapped in outer edge 22%!)
+    mask = (gray < 175).astype(np.uint8)
+    num_c, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    erase_small = np.zeros_like(mask)
+    for cid in range(1, num_c):
+        cy0 = int(stats[cid, cv2.CC_STAT_TOP])
+        ch = int(stats[cid, cv2.CC_STAT_HEIGHT])
+        area = int(stats[cid, cv2.CC_STAT_AREA])
+        cy1 = cy0 + ch - 1
+        if area < 3:
+            erase_small[labels == cid] = 1
+        elif (cy0 <= 1 and cy1 <= int(nh * 0.24)) or (
+            cy1 >= nh - 2 and cy0 >= int(nh * 0.76)
+        ):
+            erase_small[labels == cid] = 1
+    if erase_small.any():
+        gray[erase_small > 0] = 255
+
+    # Safety fallback: if filtering somehow cleared almost everything, keep un-erased gray center
+    if int((gray < 175).sum()) < 25:
+        gray_fb = np.clip((lum - low) / (high - low) * 255.0, 0.0, 255.0).astype(
+            np.uint8
+        )
+        return _tight_crop_ink_for_vietocr(
+            gray_fb[3 : max(5, nh - 3), int(nw * 0.12) : max(int(nw * 0.12) + 8, int(nw * 0.86))]
+        )
+
+    return _tight_crop_ink_for_vietocr(gray, ink_thresh=190)
 
 
 def _crop_and_ocr_skill_desc(
@@ -647,6 +768,67 @@ def _crop_and_ocr_skill_desc(
     return ocr_res["text"], [s.suit for s in suits]
 
 
+def _strip_vi_accents(text: str) -> str:
+    s = unicodedata.normalize("NFD", text.lower())
+    s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
+    return s.replace("đ", "d")
+
+
+def _clean_viet_skill_name(raw: str, fallback: str) -> str:
+    s = raw.strip()
+    # Strip stray right-chevron '>>' artifact sometimes read as trailing standalone consonant (s/m/n/x/v/r/z)
+    s = re.sub(r"\s+[b-df-hj-np-tv-xzB-DF-HJ-NP-TV-XZ»>]+$", "", s)
+    s = re.sub(r"^[^A-Za-zÀ-Ỹà-ỹ]+|[^A-Za-zÀ-Ỹà-ỹ]+$", "", s).strip()
+    s = re.sub(r"\s{2,}", " ", s)
+    if not s:
+        return fallback
+    # Normalize ALL-CAPS OCR noise (e.g. "HỘ VIỆN" -> "Hộ Viện") into clean Vietnamese Title Case
+    words = s.split(" ")
+    fixed_words = []
+    for w_tok in words:
+        if len(w_tok) >= 2 and w_tok.isupper():
+            fixed_words.append(w_tok[0].upper() + w_tok[1:].lower())
+        elif w_tok:
+            fixed_words.append(w_tok[0].upper() + w_tok[1:])
+    return " ".join(fixed_words)
+
+
+def _reconcile_skill_names_from_descriptions(skills: List[Dict[str, Any]]) -> None:
+    """
+    If any skill description on the SAME card explicitly references a skill in »Skill Name« quotes
+    (e.g. »Phi Ảnh«, »Trấn Nam«), snap any closely-matching extracted skill name (such as a slightly
+    mis-accented pill like 'Trần Nam') to that exact verbatim spelling!
+    """
+    mentioned: List[str] = []
+    for sk in skills:
+        for m in re.finditer(r"»([^«\n]{2,26})«", sk.get("description", "")):
+            cand = m.group(1).strip()
+            if cand and cand not in mentioned:
+                mentioned.append(cand)
+    if not mentioned:
+        return
+
+    for sk in skills:
+        cur = (sk.get("name") or "").strip()
+        if not cur:
+            continue
+        cur_ascii = _strip_vi_accents(cur)
+        best_match: Optional[str] = None
+        best_ratio = 0.0
+        for cand in mentioned:
+            cand_ascii = _strip_vi_accents(cand)
+            if cur_ascii == cand_ascii:
+                best_match = cand
+                best_ratio = 1.0
+                break
+            ratio = difflib.SequenceMatcher(None, cur_ascii, cand_ascii).ratio()
+            if ratio > best_ratio and ratio >= 0.78:
+                best_ratio = ratio
+                best_match = cand
+        if best_match:
+            sk["name"] = best_match
+
+
 def _clean_desc(text: str) -> str:
     s = text.replace("\r\n", "\n")
     s = re.sub(r"\(\s*[-–—][^)\n]{0,5}\)", "(-0.5 Âm Dương Ngư)", s)
@@ -681,6 +863,7 @@ def auto_extract_card(
     lang: str = "vie",
     custom_tags: Optional[List[str]] = None,
     custom_frequencies: Optional[List[str]] = None,
+    ai_spell_fix: bool = True,
 ) -> Dict[str, Any]:
     t0 = time.perf_counter()
     rgb = np.array(pil_img.convert("RGB"))
@@ -853,14 +1036,14 @@ def auto_extract_card(
         for idx, band in enumerate(bands):
             pill_img = _crop_skill_pill_image(rgb, band, result["gameMode"])
             raw_sk_name = recognize_vietnamese_line(pill_img)
-            # Strip stray right-chevron '>>' artifact sometimes read as trailing isolated 'M' / 'N'
-            raw_sk_name = re.sub(r"\s+[MN»>]+$", "", raw_sk_name.strip())
-            sk_name = (
-                re.sub(r"^[^A-Za-zÀ-Ỹà-ỹ]+|[^A-Za-zÀ-Ỹà-ỹ]+$", "", raw_sk_name).strip()
-                or f"Kỹ năng {idx + 1}"
-            )
+            sk_name = _clean_viet_skill_name(raw_sk_name, f"Kỹ năng {idx + 1}")
             raw_desc, _suits = _crop_and_ocr_skill_desc(rgb, band, result["gameMode"])
             sk_desc = _clean_desc(raw_desc)
+            if ai_spell_fix and len(sk_desc) >= 6:
+                try:
+                    sk_desc = correct_vietnamese_text(sk_desc)["text"]
+                except Exception:
+                    pass
 
             if len(sk_desc) > 2 or len(sk_name) > 1:
                 tags = _detect_tags(sk_desc, custom_tags)
@@ -876,6 +1059,7 @@ def auto_extract_card(
                         "description": sk_desc,
                     }
                 )
+        _reconcile_skill_names_from_descriptions(skills)
         result["skills"] = skills
     elif lang.startswith("chi"):
         # Slice skill-box items directly from single-pass zh_full_items (0 extra RapidOCR calls -> ~5s total!)
@@ -986,5 +1170,6 @@ def auto_extract_card(
             result["hpMax"] = adj_hp
         result["detectedPositionHpNote"] = pos_mod["note"]
 
+    result["aiSpellApplied"] = bool(ai_spell_fix and lang == "vie")
     result["durationMs"] = int((time.perf_counter() - t0) * 1000)
     return result

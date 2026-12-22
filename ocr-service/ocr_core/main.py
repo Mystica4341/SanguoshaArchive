@@ -24,6 +24,7 @@ from .engines import (
     recognize_vietnamese_line,
     recognize_vietnamese_scene,
 )
+from .spell_corrector import correct_vietnamese_text, is_spell_model_loaded
 from .suit_detector import detect_suits_and_erase, merge_suits_into_lines
 
 logging.basicConfig(level=logging.INFO)
@@ -127,12 +128,23 @@ async def ocr_scan(
     }
 
 
+@ocr_router.post("/ocr/spell-correct")
+async def ocr_spell_correct(
+    text: str = Form(""),
+    x_ocr_secret: Optional[str] = Header(default=None),
+) -> dict:
+    _check_secret(x_ocr_secret)
+    res = correct_vietnamese_text(text)
+    return {"ok": True, **res}
+
+
 @ocr_router.post("/ocr/auto-fill")
 async def ocr_auto_fill(
     file: UploadFile = File(...),
     lang: str = Form("vie"),
     custom_tags: str = Form("[]"),
     custom_frequencies: str = Form("[]"),
+    ai_spell_fix: bool = Form(True),
     x_ocr_secret: Optional[str] = Header(default=None),
 ) -> dict:
     """Full structured Sanguosha card extractor for the Create/Edit Card form."""
@@ -156,8 +168,9 @@ async def ocr_auto_fill(
         lang=lang,
         custom_tags=tags_list if isinstance(tags_list, list) else [],
         custom_frequencies=freqs_list if isinstance(freqs_list, list) else [],
+        ai_spell_fix=bool(ai_spell_fix),
     )
-    return {"ok": True, "extracted": extracted, "engine": "vietocr+paddleocr"}
+    return {"ok": True, "extracted": extracted, "engine": "vietocr+rapidocr"}
 
 
 app.include_router(ocr_router)

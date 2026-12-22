@@ -4,3 +4,5 @@ torchvision
 opencv-python-headless
 rapidocr-onnxruntime
 vietocr==0.3.13
+transformers>=4.44.0
+sentencepiece

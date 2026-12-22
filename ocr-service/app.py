@@ -30,6 +30,7 @@ from ocr_core.engines import (
     recognize_vietnamese_line,
     recognize_vietnamese_scene,
 )
+from ocr_core.spell_corrector import correct_vietnamese_text, is_spell_model_loaded
 from ocr_core.suit_detector import detect_suits_and_erase, merge_suits_into_lines
 
 OCR_SECRET = os.environ.get("OCR_SERVICE_SECRET", "").strip()
@@ -55,15 +56,27 @@ def _decode_base64_image(image_b64: str) -> Image.Image:
 
 
 def _api_health() -> str:
+    loaded = get_loaded_status()
+    loaded["spell_corrector"] = is_spell_model_loaded()
     return json.dumps(
         {
             "ok": True,
-            "engine": "vietocr+paddleocr",
+            "engine": "vietocr+rapidocr",
             "model": os.environ.get("VIETOCR_MODEL", "vgg_seq2seq"),
-            "models_loaded": get_loaded_status(),
+            "models_loaded": loaded,
         },
         ensure_ascii=False,
     )
+
+
+def _api_spell_correct(text: str, secret: str = "") -> str:
+    if OCR_SECRET and (secret or "").strip() != OCR_SECRET:
+        return json.dumps({"ok": False, "error": "Invalid X-OCR-Secret."}, ensure_ascii=False)
+    try:
+        res = correct_vietnamese_text(text or "")
+        return json.dumps({"ok": True, **res}, ensure_ascii=False)
+    except Exception as exc:
+        return json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False)
 
 
 def _api_scan(
@@ -128,6 +141,7 @@ def _api_auto_fill(
     custom_tags_json: str = "[]",
     custom_freqs_json: str = "[]",
     secret: str = "",
+    ai_spell_fix: bool = True,
 ) -> str:
     if OCR_SECRET and (secret or "").strip() != OCR_SECRET:
         return json.dumps({"ok": False, "error": "Invalid X-OCR-Secret."}, ensure_ascii=False)
@@ -148,12 +162,13 @@ def _api_auto_fill(
             lang=lang,
             custom_tags=tags_list if isinstance(tags_list, list) else [],
             custom_frequencies=freqs_list if isinstance(freqs_list, list) else [],
+            ai_spell_fix=bool(ai_spell_fix),
         )
         return json.dumps(
             {
                 "ok": True,
                 "extracted": extracted,
-                "engine": "vietocr+paddleocr",
+                "engine": "vietocr+rapidocr",
             },
             ensure_ascii=False,
         )
@@ -249,11 +264,14 @@ with gr.Blocks(title="Sanguosha Archive OCR (VietOCR + PaddleOCR)") as demo:
         api_tags = gr.Textbox(value="[]")
         api_freqs = gr.Textbox(value="[]")
         api_secret = gr.Textbox(value="")
+        api_ai_spell = gr.Checkbox(value=True)
+        api_spell_text = gr.Textbox(value="")
         api_out = gr.Textbox()
 
         btn_health = gr.Button("health")
         btn_scan = gr.Button("scan")
         btn_autofill = gr.Button("autofill")
+        btn_spell = gr.Button("spell")
 
         btn_health.click(fn=_api_health, inputs=[], outputs=[api_out], api_name="health")
         btn_scan.click(
@@ -264,9 +282,15 @@ with gr.Blocks(title="Sanguosha Archive OCR (VietOCR + PaddleOCR)") as demo:
         )
         btn_autofill.click(
             fn=_api_auto_fill,
-            inputs=[api_b64, api_lang, api_tags, api_freqs, api_secret],
+            inputs=[api_b64, api_lang, api_tags, api_freqs, api_secret, api_ai_spell],
             outputs=[api_out],
             api_name="ocr_auto_fill",
+        )
+        btn_spell.click(
+            fn=_api_spell_correct,
+            inputs=[api_spell_text, api_secret],
+            outputs=[api_out],
+            api_name="spell_correct",
         )
 
 

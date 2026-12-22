@@ -191,6 +191,7 @@ export function useCardForm({
   const [autoFillOnUpload, setAutoFillOnUpload] = useState<boolean>(
     mode === "create"
   );
+  const [aiSpellFixOnOcr, setAiSpellFixOnOcr] = useState<boolean>(true);
   const [autoOcrLang, setAutoOcrLang] = useState<"vie" | "chi_sim">("vie");
   const [autoOcrQuality, setAutoOcrQuality] = useState<AutoOcrQuality>("best");
   const [autoScanning, setAutoScanning] = useState(false);
@@ -411,7 +412,9 @@ export function useCardForm({
 
     const engineBadge =
       extracted.usedEngine === "python-vietocr"
-        ? "[VietOCR Pro]"
+        ? extracted.aiSpellApplied
+          ? "[VietOCR Pro + Sửa AI]"
+          : "[VietOCR Pro]"
         : "[Tesseract Trình duyệt]";
     const extraNote = extracted.detectedPositionHpNote
       ? ` — ${extracted.detectedPositionHpNote}`
@@ -432,6 +435,7 @@ export function useCardForm({
       const extracted = await extractCardFromImage(source, {
         lang: autoOcrLang,
         quality: autoOcrQuality,
+        aiSpellFix: autoOcrLang === "vie" && aiSpellFixOnOcr,
         customTags: dynamicTags.map((t) => t.name),
         customFrequencies: dynamicFrequencies.map((f) => f.name),
         extraKnownNames: availableCards.map((c) => ({
@@ -810,6 +814,8 @@ export function useCardForm({
     setKeepOriginalUpload,
     autoFillOnUpload,
     setAutoFillOnUpload,
+    aiSpellFixOnOcr,
+    setAiSpellFixOnOcr,
     autoOcrLang,
     setAutoOcrLang,
     autoOcrQuality,

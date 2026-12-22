@@ -1,4 +1,5 @@
 import standards from "@/data/sanguosha-skill-standards.json";
+import viSyllables from "@/data/vi-syllables.json";
 
 export type SpellIssueKind =
   | "standard_phrase"
@@ -411,6 +412,24 @@ const COMBINED_VOCAB: Array<{ word: string; stripped: string }> = (() => {
 })();
 
 const COMBINED_VOCAB_SET = new Set(COMBINED_VOCAB.map((v) => v.word));
+
+// Full official Vietnamese syllable set (~6,571 entries from dictionary-vi + Sanguosha terms) — O(1) lookup!
+const OFFICIAL_VI_DICT_SET = new Set<string>([
+  ...(viSyllables as string[]),
+  ...COMBINED_VOCAB_SET,
+]);
+
+// O(1) stripped-accent bucket map for instant diacritic suggestions across all 6,571 syllables
+const OFFICIAL_VI_BY_STRIPPED = (() => {
+  const map = new Map<string, string[]>();
+  for (const w of OFFICIAL_VI_DICT_SET) {
+    const st = stripAllAccents(w);
+    const arr = map.get(st);
+    if (arr) arr.push(w);
+    else map.set(st, [w]);
+  }
+  return map;
+})();
 
 function applyCaseFromOriginal(
   original: string,
@@ -871,13 +890,39 @@ export function checkSkillText(
       if (/^[♠♥♣♦]+$/.test(part)) continue;
       if (ALLOWED_TOKEN_SET.has(part.toLowerCase())) continue;
 
-      if (isValidVietnameseSyllable(part)) continue;
-
       const cleanLower = part.toLowerCase();
+      // Fast O(1) official Vietnamese dictionary check (dictionary-vi + Sanguosha vocabulary)
+      if (OFFICIAL_VI_DICT_SET.has(cleanLower)) continue;
+
+      const isCapitalizedProper =
+        part[0] === part[0].toUpperCase() && part[0] !== part[0].toLowerCase();
+      // Allow capitalized proper Han-Viet names (generals/places) if phonologically valid
+      if (isCapitalizedProper && isValidVietnameseSyllable(part)) continue;
+
       const cleanStripped = stripAllAccents(cleanLower.replace(/[^a-zà-ỹđ]/gi, ""));
 
       let bestWord: { word: string; sim: number } | null = null;
       if (part.length >= 2 && /[a-zà-ỹđ]/i.test(part)) {
+        // 1. O(1) same-stripped-accent lookup across all 6,571 official Vietnamese syllables
+        const sameStripped = OFFICIAL_VI_BY_STRIPPED.get(cleanStripped);
+        if (sameStripped) {
+          for (const cand of sameStripped) {
+            const dist = ocrEditDistanceFast(
+              cleanLower,
+              cleanStripped,
+              cand,
+              cleanStripped,
+              1.2
+            );
+            const sim = Math.max(0, 1 - dist / Math.max(part.length, cand.length));
+            // Prefer core Sanguosha/common vocab on ties
+            const boost = COMBINED_VOCAB_SET.has(cand) ? 0.03 : 0;
+            if (sim >= 0.72 && (!bestWord || sim + boost > bestWord.sim)) {
+              bestWord = { word: cand, sim: sim + boost };
+            }
+          }
+        }
+        // 2. Fuzzy OCR edit-distance lookup across core Sanguosha + common Vietnamese vocab
         for (const v of COMBINED_VOCAB) {
           if (Math.abs(v.word.length - part.length) > 2) continue;
           const dist = ocrEditDistanceFast(
@@ -896,8 +941,7 @@ export function checkSkillText(
       }
 
       if (bestWord) {
-        const startsUpper =
-          part[0] === part[0].toUpperCase() && part[0] !== part[0].toLowerCase();
+        const startsUpper = isCapitalizedProper;
         const sug = startsUpper
           ? bestWord.word[0].toUpperCase() + bestWord.word.slice(1)
           : bestWord.word;
@@ -908,9 +952,9 @@ export function checkSkillText(
           suggestion: sug,
           kind: "spelling",
           confidence: bestWord.sim >= 0.82 ? 0.9 : 0.78,
-          reason: `Từ sai cấu trúc tiếng Việt — gợi ý "${sug}"`,
+          reason: `Không có trong từ điển tiếng Việt — gợi ý "${sug}"`,
         });
-      } else {
+      } else if (!isValidVietnameseSyllable(part)) {
         addIssue({
           start: partStart,
           end: partEnd,
@@ -919,6 +963,16 @@ export function checkSkillText(
           kind: "unknown_word",
           confidence: 0.6,
           reason: "Từ không hợp lệ tiếng Việt (nghi lỗi chính tả hoặc rác OCR)",
+        });
+      } else {
+        addIssue({
+          start: partStart,
+          end: partEnd,
+          original: part,
+          suggestion: null,
+          kind: "unknown_word",
+          confidence: 0.55,
+          reason: "Không có trong từ điển tiếng Việt (hãy kiểm tra lại dấu/chính tả)",
         });
       }
     }

@@ -1,7 +1,16 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Check, Plus, Trash2, Wand2 } from "lucide-react";
+import {
+  AlertCircle,
+  Check,
+  Loader2,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+  Wand2,
+} from "lucide-react";
 import type { CardSkill, SkillTaxonomyItem } from "@/types/database";
 import { SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS } from "@/lib/utils";
 import { SkillTagTooltip } from "../SkillTagBadge";
@@ -32,6 +41,11 @@ export function CardSkillsSection({
   const [debouncedDescriptions, setDebouncedDescriptions] = useState<string[]>(
     () => skills.map((s) => s.description)
   );
+  const [aiFixingIds, setAiFixingIds] = useState<Record<string, boolean>>({});
+  const [aiUndoMap, setAiUndoMap] = useState<Record<string, string>>({});
+  const [aiStatusMap, setAiStatusMap] = useState<
+    Record<string, { text: string; isError?: boolean }>
+  >({});
 
   // Sync immediately whenever OCR or external parent replaces skills
   useEffect(() => {
@@ -156,6 +170,90 @@ export function CardSkillsSection({
     }
   };
 
+  const handleAiSpellFix = async (idx: number) => {
+    const targetSkill = skills[idx];
+    if (!targetSkill) return;
+    const rawDesc = targetSkill.description.trim();
+    if (rawDesc.length < 3) return;
+
+    const skillId = targetSkill.id;
+    setAiFixingIds((prev) => ({ ...prev, [skillId]: true }));
+    setAiStatusMap((prev) => {
+      const next = { ...prev };
+      delete next[skillId];
+      return next;
+    });
+
+    try {
+      const res = await fetch("/api/ocr/spell-correct", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: targetSkill.description }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok || typeof data.text !== "string") {
+        throw new Error(
+          data?.error || "Không thể gọi AI sửa chính tả lúc này."
+        );
+      }
+
+      const sec =
+        typeof data.durationMs === "number" && data.durationMs > 0
+          ? ` (${(data.durationMs / 1000).toFixed(1)}s)`
+          : "";
+
+      if (data.changed && data.text !== targetSkill.description) {
+        setAiUndoMap((prev) => ({ ...prev, [skillId]: targetSkill.description }));
+        skipNextDebounceRef.current = true;
+        setSkills((prev) =>
+          prev.map((s) =>
+            s.id === skillId ? { ...s, description: data.text } : s
+          )
+        );
+        setAiStatusMap((prev) => ({
+          ...prev,
+          [skillId]: { text: `Đã sửa chính tả AI${sec}` },
+        }));
+      } else {
+        setAiStatusMap((prev) => ({
+          ...prev,
+          [skillId]: { text: `AI xác nhận đã chuẩn${sec}` },
+        }));
+      }
+    } catch (err) {
+      setAiStatusMap((prev) => ({
+        ...prev,
+        [skillId]: {
+          text:
+            err instanceof Error ? err.message : "Sửa chính tả AI thất bại.",
+          isError: true,
+        },
+      }));
+    } finally {
+      setAiFixingIds((prev) => ({ ...prev, [skillId]: false }));
+    }
+  };
+
+  const handleUndoAiSpellFix = (skillId: string) => {
+    const previousDesc = aiUndoMap[skillId];
+    if (previousDesc === undefined) return;
+    skipNextDebounceRef.current = true;
+    setSkills((prev) =>
+      prev.map((s) =>
+        s.id === skillId ? { ...s, description: previousDesc } : s
+      )
+    );
+    setAiUndoMap((prev) => {
+      const next = { ...prev };
+      delete next[skillId];
+      return next;
+    });
+    setAiStatusMap((prev) => ({
+      ...prev,
+      [skillId]: { text: "Đã hoàn tác văn bản trước khi sửa AI" },
+    }));
+  };
+
   return (
     <section className="surface-card rounded-2xl p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -202,20 +300,61 @@ export function CardSkillsSection({
               key={skill.id}
               className="rounded-xl border gold-border bg-[var(--bg-canvas)] p-4 space-y-3"
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[var(--accent-gold)]">
                   Kỹ năng #{idx + 1}
                 </span>
-                {skills.length > 1 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {aiStatusMap[skill.id] && (
+                    <span
+                      className={`text-[11px] font-medium ${
+                        aiStatusMap[skill.id].isError
+                          ? "text-rose-400"
+                          : "text-violet-300"
+                      }`}
+                    >
+                      {aiStatusMap[skill.id].text}
+                    </span>
+                  )}
+                  {aiUndoMap[skill.id] !== undefined && (
+                    <button
+                      type="button"
+                      onClick={() => handleUndoAiSpellFix(skill.id)}
+                      className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+                      title="Khôi phục lại đoạn mô tả trước khi bấm Sửa AI"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      Hoàn tác
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => removeSkill(idx)}
-                    className="text-xs text-red-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    disabled={
+                      Boolean(aiFixingIds[skill.id]) ||
+                      skill.description.trim().length < 3
+                    }
+                    onClick={() => handleAiSpellFix(idx)}
+                    className="inline-flex items-center gap-1 rounded-md border border-violet-500/40 bg-violet-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-violet-300 hover:bg-violet-500/25 disabled:opacity-40 cursor-pointer"
+                    title="Dùng AI ngữ cảnh tiếng Việt (bmd1905/vietnamese-correction-v2) sửa lỗi chính tả & dấu thanh, tự bảo vệ [Tên bài], »Kỹ năng«, ♥♦♣♠"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Xóa
+                    {aiFixingIds[skill.id] ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3 w-3" />
+                    )}
+                    {aiFixingIds[skill.id] ? "Đang sửa AI..." : "Sửa AI"}
                   </button>
-                )}
+                  {skills.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeSkill(idx)}
+                      className="text-xs text-red-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Xóa
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

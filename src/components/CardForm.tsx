@@ -196,6 +196,8 @@ export function CardForm({
           setKeepOriginalUpload={f.setKeepOriginalUpload}
           autoFillOnUpload={f.autoFillOnUpload}
           setAutoFillOnUpload={f.setAutoFillOnUpload}
+          aiSpellFixOnOcr={f.aiSpellFixOnOcr}
+          setAiSpellFixOnOcr={f.setAiSpellFixOnOcr}
           autoOcrLang={f.autoOcrLang}
           setAutoOcrLang={f.setAutoOcrLang}
           autoOcrQuality={f.autoOcrQuality}

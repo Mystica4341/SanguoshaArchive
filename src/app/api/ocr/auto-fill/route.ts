@@ -34,22 +34,36 @@ export async function POST(request: Request) {
     const customFrequencies = String(
       incoming.get("custom_frequencies") || "[]"
     );
+    const aiSpellFix =
+      String(incoming.get("ai_spell_fix") ?? "true").toLowerCase() !== "false";
 
     // 1. Hugging Face Gradio Space path
     if (isGradioSpaceUrl(cfg.url)) {
       const buf = Buffer.from(await file.arrayBuffer());
       const b64 = buf.toString("base64");
-      const data = await callGradioJsonEndpoint<{
+      type GradioAutoFillResp = {
         ok?: boolean;
         extracted?: unknown;
         engine?: string;
         error?: string;
-      }>(
-        cfg.url,
-        "ocr_auto_fill",
-        [b64, lang, customTags, customFrequencies, cfg.secret],
-        55000
-      );
+      };
+      let data: GradioAutoFillResp;
+      try {
+        data = await callGradioJsonEndpoint<GradioAutoFillResp>(
+          cfg.url,
+          "ocr_auto_fill",
+          [b64, lang, customTags, customFrequencies, cfg.secret, aiSpellFix],
+          55000
+        );
+      } catch {
+        // Backward-compatible fallback if HF Space still runs the older 5-input app.py
+        data = await callGradioJsonEndpoint<GradioAutoFillResp>(
+          cfg.url,
+          "ocr_auto_fill",
+          [b64, lang, customTags, customFrequencies, cfg.secret],
+          55000
+        );
+      }
 
       if (!data?.ok || !data?.extracted) {
         return NextResponse.json(
@@ -71,6 +85,7 @@ export async function POST(request: Request) {
     outgoing.append("lang", lang);
     outgoing.append("custom_tags", customTags);
     outgoing.append("custom_frequencies", customFrequencies);
+    outgoing.append("ai_spell_fix", String(aiSpellFix));
 
     const headers: Record<string, string> = {};
     if (cfg.secret) headers["X-OCR-Secret"] = cfg.secret;

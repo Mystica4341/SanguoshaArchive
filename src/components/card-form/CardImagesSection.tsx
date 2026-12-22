@@ -44,6 +44,8 @@ interface CardImagesSectionProps {
   setKeepOriginalUpload: (v: boolean) => void;
   autoFillOnUpload: boolean;
   setAutoFillOnUpload: (v: boolean) => void;
+  aiSpellFixOnOcr: boolean;
+  setAiSpellFixOnOcr: (v: boolean) => void;
   autoOcrLang: "vie" | "chi_sim";
   setAutoOcrLang: (v: "vie" | "chi_sim") => void;
   autoOcrQuality: AutoOcrQuality;
@@ -77,6 +79,8 @@ export function CardImagesSection({
   setKeepOriginalUpload,
   autoFillOnUpload,
   setAutoFillOnUpload,
+  aiSpellFixOnOcr,
+  setAiSpellFixOnOcr,
   autoOcrLang,
   setAutoOcrLang,
   autoOcrQuality,
@@ -213,6 +217,21 @@ export function CardImagesSection({
             <Sparkles className="h-3 w-3" />
             Tự điền khi thả ảnh
           </label>
+
+          {autoOcrLang === "vie" && (
+            <label
+              className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/10 px-2.5 py-1 text-[11px] font-semibold text-violet-300 cursor-pointer select-none"
+              title="Tự động chạy AI sửa lỗi chính tả theo ngữ cảnh (bmd1905/vietnamese-correction-v2) sau khi quét OCR tiếng Việt. Bỏ tick nếu muốn quét nhanh hơn ~2-4 giây."
+            >
+              <input
+                type="checkbox"
+                checked={aiSpellFixOnOcr}
+                onChange={(e) => setAiSpellFixOnOcr(e.target.checked)}
+              />
+              <Wand2 className="h-3 w-3" />
+              Sửa chính tả AI
+            </label>
+          )}
 
           <label
             className="inline-flex items-center gap-1.5 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer select-none"
