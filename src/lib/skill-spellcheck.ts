@@ -779,6 +779,141 @@ export function checkSkillText(
     }
   }
 
+  // ==================== PASS 2.5: Sanguosha Terminology & Editorial Style Rules ====================
+  if (mode === "description") {
+    const styleFixRules: Array<{
+      re: RegExp;
+      replace: (m: RegExpExecArray) => string;
+      confidence: number;
+      reason: string;
+    }> = [
+      {
+        re: /=>|>=/g,
+        replace: () => "≥",
+        confidence: 0.96,
+        reason: 'Chuẩn hóa ký tự so sánh sang "≥"',
+      },
+      {
+        re: /<=/g,
+        replace: () => "≤",
+        confidence: 0.96,
+        reason: 'Chuẩn hóa ký tự so sánh sang "≤"',
+      },
+      {
+        re: /hiệu\s+ứng\s+cường\s+hóa/gi,
+        replace: () => "Hiệu quả Ứng Biến",
+        confidence: 0.95,
+        reason: 'Quy chuẩn thuật ngữ: đổi thành "Hiệu quả Ứng Biến"',
+      },
+      {
+        re: /hồi\s+(?:phục\s+)?sinh\s+lực\s+đến\s*(?:=|bằng)\s*giới\s+hạn\s+sinh\s+lực/gi,
+        replace: (m) =>
+          m[0][0] === m[0][0].toUpperCase()
+            ? "Hồi sinh lực đến tối đa"
+            : "hồi sinh lực đến tối đa",
+        confidence: 0.95,
+        reason: 'Quy chuẩn thuật ngữ: đổi thành "Hồi sinh lực đến tối đa"',
+      },
+      {
+        re: /phạm\s+vi\s+công\s+kích/gi,
+        replace: () => "Tầm Đánh",
+        confidence: 0.94,
+        reason: 'Quy chuẩn thuật ngữ: đổi thành "Tầm Đánh"',
+      },
+      {
+        re: /\btầm\s+với\s+1\b/gi,
+        replace: (m) =>
+          m[0][0] === m[0][0].toUpperCase() ? "Tầm 1" : "tầm 1",
+        confidence: 0.94,
+        reason: 'Quy chuẩn thuật ngữ: Tầm với 1 → "tầm 1"',
+      },
+      {
+        re: /\btầm\s+với\b/gi,
+        replace: (m) =>
+          m[0][0] === m[0][0].toUpperCase() ? "Cự ly" : "cự ly",
+        confidence: 0.92,
+        reason: 'Quy chuẩn thuật ngữ: Tầm với → "cự ly"',
+      },
+      {
+        re: /\blụm\s+(bài|\d+\s+lá)\b/gi,
+        replace: (m) =>
+          (m[0][0] === m[0][0].toUpperCase() ? "Thu lấy " : "thu lấy ") + m[1],
+        confidence: 0.92,
+        reason: 'Quy chuẩn thuật ngữ: Lụm bài → "thu lấy"',
+      },
+      {
+        re: /\bban\s+choi\b/gi,
+        replace: (m) =>
+          m[0][0] === m[0][0].toUpperCase() ? "Bàn chơi" : "bàn chơi",
+        confidence: 0.96,
+        reason: 'Sửa thuật ngữ "bàn chơi" (khu trang bị & phán xét)',
+      },
+      {
+        re: /\b(trên|ở|từ|vào|của)\s+bạn\s+chơi\b/gi,
+        replace: (m) => `${m[1]} bàn chơi`,
+        confidence: 0.94,
+        reason: 'Sửa nhầm "bạn chơi" → "bàn chơi"',
+      },
+      {
+        re: /\b(Mỗi\s+(?:lượt|vòng(?:\s+chơi)?|người\s+chơi|hạng\s+mục|giai\s+đoạn|ván(?:\s+đấu)?))\s+(\d+\s+lần)\b/gi,
+        replace: (m) => `${m[1]} giới hạn ${m[2]}`,
+        confidence: 0.78,
+        reason: 'Quy chuẩn tần suất: nên có chữ "giới hạn" (trừ Giai đoạn ra bài)',
+      },
+    ];
+
+    for (const rule of styleFixRules) {
+      let m: RegExpExecArray | null;
+      while ((m = rule.re.exec(text)) !== null) {
+        const s = m.index;
+        const e = s + m[0].length;
+        if (isRangeOccupied(occupied, s, e)) continue;
+        const sug = rule.replace(m);
+        if (sug === m[0]) continue;
+        addIssue({
+          start: s,
+          end: e,
+          original: m[0],
+          suggestion: sug,
+          kind: "standard_phrase",
+          confidence: rule.confidence,
+          reason: rule.reason,
+        });
+      }
+    }
+
+    // Editorial review warnings (dot before parenthesis, "cho" vs "lên" on card use / damage)
+    const dotParenRe = /\.\s+\(/g;
+    let dpm: RegExpExecArray | null;
+    while ((dpm = dotParenRe.exec(text)) !== null) {
+      addIssue({
+        start: dpm.index,
+        end: dpm.index + dpm[0].length,
+        original: dpm[0],
+        suggestion: null,
+        kind: "format",
+        confidence: 0.7,
+        reason: 'Dấu "." trước "( )" — kiểm tra quy chuẩn dấu câu',
+      });
+    }
+
+    const choVsLenRe =
+      /(?:sử\s+dụng\s+\[[^\]]+\]|gây\s+(?:\d+|X)\s+Sát\s+thương(?:\s+(?:Hỏa|Lôi))?)\s+(cho)\b/gi;
+    let clm: RegExpExecArray | null;
+    while ((clm = choVsLenRe.exec(text)) !== null) {
+      const choOffset = clm.index + clm[0].length - clm[1].length;
+      addIssue({
+        start: choOffset,
+        end: choOffset + clm[1].length,
+        original: clm[1],
+        suggestion: null,
+        kind: "format",
+        confidence: 0.7,
+        reason: 'Xem xét đổi "cho" → "lên" khi dùng bài hoặc gây Sát thương',
+      });
+    }
+  }
+
   // ==================== PASS 3: Formatting, Spacing & Bracket Integrity ====================
   const jammedNumRe = /(?<![\p{L}\d])(\d+)(\p{L}{2,})(?![\p{L}\d])/gu;
   let jm: RegExpExecArray | null;

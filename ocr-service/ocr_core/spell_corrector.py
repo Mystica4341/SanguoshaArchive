@@ -1,8 +1,11 @@
 """
-Contextual Vietnamese Spell & Diacritic Corrector powered by `bmd1905/vietnamese-correction-v2`.
-Protects Sanguosha-specific tokens ([Card Name], »Skill«, ♥ ♦ ♣ ♠, (-0.5 Âm Dương Ngư)) using
-numeric in-vocabulary placeholders (so BARTpho never drops OOV suit glyphs or mutates card names)
-and verifies every placeholder is preserved losslessly before accepting the correction.
+Contextual Vietnamese Spell & Diacritic Corrector powered by `bmd1905/vietnamese-correction-v2`
+paired with Sanguosha-specific token protection & terminology normalization.
+
+Protects [Card Name], »Skill«, “Marker”, ♥ ♦ ♣ ♠, (-0.5 Âm Dương Ngư), and canonical Sanguosha
+jargon (trữ bài, đả xuất, Hoành Trí, Tỏa Định Kỹ, Tầm Đánh...) using numeric in-vocabulary
+placeholders so BARTpho never drops OOV glyphs or mutates domain terms, then runs a deterministic
+Sanguosha glossary pass (e.g. `ban choi -> bàn chơi`, `=> -> ≥`, `Hiệu ứng Cường Hóa -> Hiệu quả Ứng Biến`).
 """
 
 from __future__ import annotations
@@ -22,14 +25,125 @@ _model: Any = None
 
 MODEL_ID = os.environ.get("VI_SPELL_MODEL", "bmd1905/vietnamese-correction-v2")
 
-# Order matters: protect full bracketed spans first, then individual suit/special glyphs
+# Order matters: protect full bracketed spans & canonical Sanguosha jargon first, then suit glyphs
 _PROTECT_RE = re.compile(
     r"(\(\s*[-+]\s*0\.5\s*Âm\s*Dương\s*Ngư\s*\)"
     r"|\[[^\]\n]{1,40}\]"
     r"|»[^«\n]{1,30}«"
     r"|“[^”\n]{1,30}”"
-    r"|[♥♦♣♠])"
+    r"|(?:Tỏa Định Kỹ|Hạn Định Kỹ|Chủ Tướng Kỹ|Phó Tướng Kỹ|Trận Pháp Kỹ"
+    r"|Giác Tỉnh Kỹ|Ẩn Nặc Kỹ|Chủ Công Kỹ|Quân Chủ Kỹ|Chuyển Hoán Kỹ"
+    r"|Sứ Mệnh Kỹ|Vận Luật Kỹ|Súc Lực Kỹ|Dã Tâm Kỹ|Diễn Sinh Kỹ)"
+    r"|(?:Hiệu quả Ứng Biến|Ứng Biến|Hoành Trí|Tầm Đánh|Đội Hình|trữ bài|đả xuất)"
+    r"|[♥♦♣♠≥≤])"
 )
+
+
+def _match_case(orig: str, replacement: str) -> str:
+    if orig and orig[0].isupper() and replacement and replacement[0].islower():
+        return replacement[0].upper() + replacement[1:]
+    return replacement
+
+
+# Deterministic Sanguosha terminology & OCR fix rules applied cleanly AFTER BARTpho
+_GLOSSARY_RULES: List[Tuple[re.Pattern[str], Any]] = [
+    # Comparison symbols
+    (re.compile(r"=>|>="), "≥"),
+    (re.compile(r"<="), "≤"),
+    # Canonical Sanguosha replacements from editorial style guide
+    (re.compile(r"hiệu\s+ứng\s+cường\s+hóa", re.I), "Hiệu quả Ứng Biến"),
+    (
+        re.compile(
+            r"hồi\s+(?:phục\s+)?sinh\s+lực\s+đến\s*(?:=|bằng)\s*giới\s+hạn\s+sinh\s+lực",
+            re.I,
+        ),
+        lambda m: _match_case(m.group(0), "hồi sinh lực đến tối đa"),
+    ),
+    (re.compile(r"phạm\s+vi\s+công\s+kích", re.I), "Tầm Đánh"),
+    (
+        re.compile(r"\btầm\s+với\s+1\b", re.I),
+        lambda m: _match_case(m.group(0), "tầm 1"),
+    ),
+    # Unaccented / mis-accented Sanguosha zone & gameplay terms that general models miss
+    (
+        re.compile(r"\bban\s+choi\b", re.I),
+        lambda m: _match_case(m.group(0), "bàn chơi"),
+    ),
+    (
+        re.compile(r"\b(trên|ở|từ|vào|của)\s+bạn\s+chơi\b", re.I),
+        lambda m: f"{m.group(1)} bàn chơi",
+    ),
+    (
+        re.compile(r"\bdi\s+dời([^.\n]{0,28})\bbạn\s+chơi\b", re.I),
+        lambda m: f"di dời{m.group(1)}bàn chơi",
+    ),
+    (
+        re.compile(r"\bvung\s+choi\b", re.I),
+        lambda m: _match_case(m.group(0), "vùng chơi"),
+    ),
+    (
+        re.compile(r"\bkhu\s+trang\s+bi\b", re.I),
+        lambda m: _match_case(m.group(0), "khu trang bị"),
+    ),
+    (
+        re.compile(r"\bkhu\s+phan\s+xet\b", re.I),
+        lambda m: _match_case(m.group(0), "khu phán xét"),
+    ),
+    (
+        re.compile(r"\bchong\s+bai\s+bo\b", re.I),
+        lambda m: _match_case(m.group(0), "chồng bài bỏ"),
+    ),
+    (re.compile(r"\btam\s+danh\b", re.I), "Tầm Đánh"),
+    (
+        re.compile(r"\bcu\s+ly\b", re.I),
+        lambda m: _match_case(m.group(0), "cự ly"),
+    ),
+    (
+        re.compile(r"\bsinh\s+luc\b", re.I),
+        lambda m: _match_case(m.group(0), "sinh lực"),
+    ),
+    (re.compile(r"\bsat\s+thuong\b", re.I), "Sát thương"),
+    (
+        re.compile(r"\bthe\s+luc\b", re.I),
+        lambda m: _match_case(m.group(0), "thế lực"),
+    ),
+    (
+        re.compile(r"\btru\s+bai\b", re.I),
+        lambda m: _match_case(m.group(0), "trữ bài"),
+    ),
+    (
+        re.compile(r"\bda\s+xuat\b", re.I),
+        lambda m: _match_case(m.group(0), "đả xuất"),
+    ),
+    (re.compile(r"\bhoanh\s+tri\b", re.I), "Hoành Trí"),
+    (
+        re.compile(r"\bthu\s+lay\b", re.I),
+        lambda m: _match_case(m.group(0), "thu lấy"),
+    ),
+    (
+        re.compile(r"\bhoan\s+doi\b", re.I),
+        lambda m: _match_case(m.group(0), "hoán đổi"),
+    ),
+    # Classic VietOCR skill-tag diacritic errors
+    (re.compile(r"\bTỏa\s+Đinh\s+K[ỳỹy]\b", re.I), "Tỏa Định Kỹ"),
+    (re.compile(r"\bHạn\s+Đinh\s+K[ỳỹy]\b", re.I), "Hạn Định Kỹ"),
+    (re.compile(r"\bChủ\s+Tương\s+K[ỳỹy]\b", re.I), "Chủ Tướng Kỹ"),
+    (re.compile(r"\bPhó\s+Tương\s+K[ỳỹy]\b", re.I), "Phó Tướng Kỹ"),
+    (re.compile(r"\bTrận\s+Phap\s+K[ỳỹy]\b", re.I), "Trận Pháp Kỹ"),
+    # Fix BARTpho occasionally replacing "giới hạn trữ bài" -> "giới hạn thử bài"
+    (re.compile(r"\bgiới\s+hạn\s+thử\s+bài\b", re.I), "giới hạn trữ bài"),
+    (re.compile(r"\bcó\s+thê\b"), "có thể"),
+    (re.compile(r"\bCó\s+thê\b"), "Có thể"),
+    # Keep Sanguosha "Sát thương" capitalized consistently
+    (re.compile(r"\bsát\s+thương\b"), "Sát thương"),
+]
+
+
+def apply_sanguosha_glossary(text: str) -> str:
+    out = text
+    for pat, repl in _GLOSSARY_RULES:
+        out = pat.sub(repl, out)
+    return out
 
 
 def is_spell_model_loaded() -> bool:
@@ -94,7 +208,7 @@ def _restore_tokens(corrected: str, mapping: List[Tuple[str, str]]) -> Tuple[str
 
 def _correct_single_line(line: str, tokenizer: Any, model: Any) -> str:
     stripped = line.strip()
-    if len(stripped) < 6:
+    if len(stripped) < 3:
         return line
 
     # Preserve leading bullet `• ` outside the neural model
@@ -106,10 +220,19 @@ def _correct_single_line(line: str, tokenizer: Any, model: Any) -> str:
     else:
         body = stripped
 
-    if len(body) < 5:
+    if len(body) < 3:
         return line
 
-    protected, mapping = _protect_tokens(body)
+    # Pre-normalize deterministic Sanguosha glossary before neural pass so BARTpho sees clean context
+    pre_fixed = apply_sanguosha_glossary(body)
+    protected, mapping = _protect_tokens(pre_fixed)
+
+    # If the entire line was protected tokens or very short, skip neural model and return glossary result
+    non_code_words = [
+        w for w in re.findall(r"[A-Za-zÀ-Ỹà-ỹđĐ]+", protected) if len(w) >= 1
+    ]
+    if not non_code_words:
+        return f"{bullet_prefix}{pre_fixed}"
 
     import torch
 
@@ -126,21 +249,25 @@ def _correct_single_line(line: str, tokenizer: Any, model: Any) -> str:
         outputs = model.generate(
             **inputs,
             max_new_tokens=max_new,
-            num_beams=1,
+            num_beams=2,
+            early_stopping=True,
             do_sample=False,
         )
 
     decoded = tokenizer.decode(outputs[0], skip_special_tokens=True).strip()
     if not decoded:
-        return line
+        return f"{bullet_prefix}{pre_fixed}"
 
     # Safety length guard: reject wild hallucinations
     if len(decoded) < len(protected) * 0.55 or len(decoded) > len(protected) * 1.50:
-        return line
+        return f"{bullet_prefix}{pre_fixed}"
 
     restored, ok = _restore_tokens(decoded, mapping)
     if not ok:
-        return line
+        return f"{bullet_prefix}{pre_fixed}"
+
+    # Run deterministic Sanguosha glossary post-pass after BARTpho restoration
+    restored = apply_sanguosha_glossary(restored)
 
     # Preserve trailing period/semicolon if original ended with one and model dropped it
     if body[-1] in ".;:" and restored and restored[-1] not in ".;:!?":
@@ -156,7 +283,7 @@ def correct_vietnamese_text(text: str) -> Dict[str, Any]:
     """
     t0 = time.perf_counter()
     raw = (text or "").strip()
-    if len(raw) < 6:
+    if len(raw) < 3:
         return {
             "text": raw,
             "changed": False,

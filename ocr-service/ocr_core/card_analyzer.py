@@ -397,8 +397,10 @@ def _has_companion_banner(rgb600: np.ndarray) -> bool:
     return float((lum < 75).mean()) > 0.45 and float((lum > 190).mean()) > 0.05
 
 
-def _reflow_stacked_words_mask(mask: np.ndarray) -> Optional[Image.Image]:
-    """Reflow a vertically-stacked binary black-ink mask into one crisp horizontal strip for VietOCR."""
+def _reflow_stacked_words_mask(
+    mask: np.ndarray, gray_ink: Optional[np.ndarray] = None
+) -> Optional[Image.Image]:
+    """Reflow a vertically-stacked ink mask (and optional smooth grayscale map) into one horizontal strip."""
     h, w = mask.shape[:2]
     row_ink = mask.sum(axis=1) >= 3
     raw_segs: List[Tuple[int, int]] = []
@@ -424,14 +426,14 @@ def _reflow_stacked_words_mask(mask: np.ndarray) -> Optional[Image.Image]:
         else:
             pre.append([a, b])
 
-    min_body_h = max(14, int(round(h * 0.09)))
+    min_body_h = max(14, int(round(h * 0.045)))
     bodies = [s for s in pre if (s[1] - s[0] + 1) >= min_body_h]
     marks = [s for s in pre if (s[1] - s[0] + 1) < min_body_h]
 
     if not bodies:
         bodies = [s for s in pre if (s[1] - s[0] + 1) >= 8]
     else:
-        max_attach = max(14, int(round(h * 0.08)))
+        max_attach = max(10, int(round(h * 0.032)))
         for mk in marks:
             best_b = min(
                 bodies,
@@ -446,23 +448,28 @@ def _reflow_stacked_words_mask(mask: np.ndarray) -> Optional[Image.Image]:
     for y0, y1 in bodies:
         sub = mask[y0 : y1 + 1, :]
         xs = np.where(sub.any(axis=0))[0]
-        if xs.size < 6:
+        if xs.size < 5:
             continue
-        crops.append(sub[:, xs[0] : xs[-1] + 1])
+        x0, x1 = int(xs[0]), int(xs[-1])
+        if gray_ink is not None:
+            crops.append(gray_ink[y0 : y1 + 1, x0 : x1 + 1])
+        else:
+            crops.append(np.where(sub[:, x0 : x1 + 1] > 0, 0, 255).astype(np.uint8))
 
     if not crops:
         return None
 
     max_h = max(c.shape[0] for c in crops)
-    gap = max(18, int(round(max_h * 0.42)))
-    pad = 22
-    total_w = sum(c.shape[1] for c in crops) + gap * (len(crops) - 1) + pad * 2
-    canvas = np.full((max_h + pad * 2, total_w), 255, dtype=np.uint8)
-    cx = pad
+    gap = max(14, int(round(max_h * 0.48)))
+    pad_y = max(4, int(round(max_h * 0.16)))
+    pad_x = max(10, int(round(max_h * 0.36)))
+    total_w = sum(c.shape[1] for c in crops) + gap * (len(crops) - 1) + pad_x * 2
+    canvas = np.full((max_h + pad_y * 2, total_w), 255, dtype=np.uint8)
+    cx = pad_x
     for c in crops:
         ch, cw = c.shape
-        cy = pad + (max_h - ch)
-        canvas[cy : cy + ch, cx : cx + cw] = np.where(c > 0, 0, 255).astype(np.uint8)
+        cy = pad_y + (max_h - ch)
+        canvas[cy : cy + ch, cx : cx + cw] = c
         cx += cw + gap
     return Image.fromarray(canvas).convert("RGB")
 
@@ -473,21 +480,49 @@ def _extract_title_and_name_viet(
     h, w = rgb.shape[:2]
     is_std = game_mode == "standard"
 
-    # 1. Yellow Title
-    t_box = (0.08, 0.195, 0.185, 0.415) if is_std else (0.045, 0.135, 0.19, 0.39)
+    # 1. Yellow Title (Xưng Hào) — tighten right edge (0.172) so golden lanterns/armor never leak in,
+    #    require pitch-black outline proximity, and render smooth grayscale for VietOCR!
+    t_box = (0.08, 0.195, 0.185, 0.415) if is_std else (0.052, 0.135, 0.172, 0.405)
     ty0, ty1 = int(t_box[1] * h), int(t_box[3] * h)
     tx0, tx1 = int(t_box[0] * w), int(t_box[2] * w)
     t_crop = rgb[ty0:ty1, tx0:tx1]
     t_title: Optional[str] = None
     if t_crop.size > 0:
-        r = t_crop[:, :, 0].astype(np.int16)
-        g = t_crop[:, :, 1].astype(np.int16)
-        b = t_crop[:, :, 2].astype(np.int16)
-        ymask = ((r > 155) & (g > 125) & (b < 135) & ((r - b) > 45)).astype(np.uint8)
-        strip = _reflow_stacked_words_mask(ymask)
+        tw_t = 220
+        th_t = max(1, int(round(t_crop.shape[0] / max(1, t_crop.shape[1]) * tw_t)))
+        t_res = cv2.resize(t_crop, (tw_t, th_t), interpolation=cv2.INTER_CUBIC)
+        r = t_res[:, :, 0].astype(np.float32)
+        g = t_res[:, :, 1].astype(np.float32)
+        b = t_res[:, :, 2].astype(np.float32)
+        lum = 0.299 * r + 0.587 * g + 0.114 * b
+
+        is_dark = (lum < 68.0).astype(np.uint8)
+        k_dark = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (17, 17))
+        near_dark = cv2.dilate(is_dark, k_dark)
+
+        y_str = np.maximum(0.0, np.minimum(r, g) - b)
+        raw_ymask = (
+            (r > 165.0) & (g > 135.0) & (b < 120.0) & ((r - b) > 70.0) & (y_str > 45.0)
+        ).astype(np.uint8)
+        ymask = (raw_ymask & near_dark).astype(np.uint8)
+
+        num_yt, lab_yt, st_yt, _ = cv2.connectedComponentsWithStats(ymask, connectivity=8)
+        clean_y = np.zeros_like(ymask)
+        for cid in range(1, num_yt):
+            if int(st_yt[cid, cv2.CC_STAT_AREA]) >= 10:
+                clean_y[lab_yt == cid] = 1
+
+        near_y = cv2.dilate(clean_y, np.ones((3, 3), dtype=np.uint8), iterations=1)
+        y_score = np.where(near_y > 0, y_str, 0.0)
+        gray_y = np.clip(255.0 - ((y_score - 22.0) / 115.0) * 255.0, 0.0, 255.0).astype(
+            np.uint8
+        )
+
+        strip = _reflow_stacked_words_mask(clean_y, gray_ink=gray_y)
         if strip is not None:
             raw_t = recognize_vietnamese_line(strip)
             cleaned_t = re.sub(r"^[^A-Za-zÀ-Ỹà-ỹ]+|[^A-Za-zÀ-Ỹà-ỹ]+$", "", raw_t).strip()
+            cleaned_t = re.sub(r"\s{2,}", " ", cleaned_t)
             if 2 <= len(cleaned_t) <= 45:
                 t_title = cleaned_t
 
