@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -6,6 +6,7 @@ import {
   Check,
   ClipboardPaste,
   Copy,
+  Cpu,
   Crop,
   Languages,
   Loader2,
@@ -39,10 +40,8 @@ interface CropRect {
 
 const OCR_LANGUAGES = [
   { value: "vie", label: "Tiếng Việt", short: "Việt" },
-  { value: "chi_sim", label: "Trung Giản thể", short: "Trung (Giản)" },
-  { value: "chi_tra", label: "Trung Phồn thể", short: "Trung (Phồn)" },
-  { value: "chi_sim_vert", label: "Trung Giản (Dọc)", short: "Trung Dọc" },
-  { value: "vie+eng", label: "Việt + Anh", short: "Việt+Anh" },
+  { value: "chi_sim", label: "Tiếng Trung", short: "Trung" },
+  { value: "chi_sim_vert", label: "Trung (Dọc)", short: "Trung Dọc" },
 ];
 
 export const OCR_TRANSFER_STORAGE_KEY = "sgs_ocr_prefill_v1";
@@ -72,7 +71,7 @@ export function OcrStudio({
     initialImageUrl ?? null
   );
   const [loadedImage, setLoadedImage] = useState<HTMLImageElement | null>(null);
-  const [lang, setLang] = useState("chi_sim");
+  const [lang, setLang] = useState("vie");
 
   // Preprocessing controls
   const [rotation, setRotation] = useState(0);
@@ -94,12 +93,26 @@ export function OcrStudio({
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [statusMsg, setStatusMsg] = useState("");
+  const [engineMode, setEngineMode] = useState<"auto" | "browser">("auto");
+  const [pythonOnline, setPythonOnline] = useState<boolean | null>(null);
+  const [lastUsedEngine, setLastUsedEngine] = useState<
+    "python-vietocr" | "browser-tesseract" | null
+  >(null);
   const [rawText, setRawText] = useState("");
   const [translatedText, setTranslatedText] = useState("");
   const [translating, setTranslating] = useState(false);
   const [parsed, setParsed] = useState<ParsedOcrResult | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/ocr/health", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) setPythonOnline(Boolean(d.online));
+      })
+      .catch(() => setPythonOnline(false));
+  }, []);
 
   useEffect(() => {
     if (initialImageUrl) {
@@ -299,6 +312,50 @@ export function OcrStudio({
     }
   };
 
+  // Build a crisp JPEG (~200KB) cropped/rotated color blob for Python VietOCR + 4-suit detector
+  const renderColorCropBlob = async (): Promise<Blob | null> => {
+    if (!loadedImage) return null;
+    const natW = loadedImage.naturalWidth;
+    const natH = loadedImage.naturalHeight;
+    const sx = crop ? Math.round(crop.x * natW) : 0;
+    const sy = crop ? Math.round(crop.y * natH) : 0;
+    const sw = crop ? Math.max(10, Math.round(crop.w * natW)) : natW;
+    const sh = crop ? Math.max(10, Math.round(crop.h * natH)) : natH;
+
+    const maxEdge = 1500;
+    const scale = Math.min(1, maxEdge / Math.max(sw, sh));
+    const outW = Math.max(16, Math.round(sw * scale));
+    const outH = Math.max(16, Math.round(sh * scale));
+
+    const c = document.createElement("canvas");
+    const isRightAngle = rotation % 180 !== 0;
+    c.width = isRightAngle ? outH : outW;
+    c.height = isRightAngle ? outW : outH;
+    const ctx = c.getContext("2d");
+    if (!ctx) return null;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.save();
+    ctx.translate(c.width / 2, c.height / 2);
+    ctx.rotate((rotation * Math.PI) / 180);
+    ctx.drawImage(
+      loadedImage,
+      sx,
+      sy,
+      sw,
+      sh,
+      -outW / 2,
+      -outH / 2,
+      outW,
+      outH
+    );
+    ctx.restore();
+
+    return await new Promise<Blob | null>((resolve) =>
+      c.toBlob((blob) => resolve(blob), "image/jpeg", 0.92)
+    );
+  };
+
   const runOcr = async () => {
     const canvas = previewCanvasRef.current;
     if (!canvas || !loadedImage) return;
@@ -306,17 +363,60 @@ export function OcrStudio({
     setRunning(true);
     setError(null);
     setTranslatedText("");
-    setProgress(5);
-    setStatusMsg(
-      `Đang tải gói ngôn ngữ "${lang}" (lần đầu tải ~10-20MB, sau đó lưu cache)...`
-    );
+    setLastUsedEngine(null);
+    setProgress(10);
 
     try {
+      // 1. Try Self-Hosted Python OCR (VietOCR + PaddleOCR) when in Auto mode
+      if (engineMode === "auto") {
+        setStatusMsg("Đang quét bằng Python OCR (VietOCR + PaddleOCR)...");
+        setProgress(35);
+        try {
+          const colorBlob = await renderColorCropBlob();
+          if (colorBlob) {
+            const fd = new FormData();
+            fd.append("file", colorBlob, "crop.jpg");
+            fd.append("lang", lang);
+            fd.append("detect_suits", "true");
+
+            const res = await fetch("/api/ocr/scan", {
+              method: "POST",
+              body: fd,
+            });
+            const data = await res.json().catch(() => null);
+            if (res.ok && data?.ok) {
+              const cleaned = cleanOcrTextForLanguage(data.text || "", lang);
+              setRawText(cleaned);
+              setParsed(parseSanguoshaOcrText(cleaned));
+              setLastUsedEngine("python-vietocr");
+              setPythonOnline(true);
+              setProgress(100);
+              setStatusMsg(
+                `Hoàn tất bằng VietOCR + PaddleOCR (${
+                  data.durationMs ? `${(data.durationMs / 1000).toFixed(1)}s` : "xong"
+                })!`
+              );
+              return;
+            }
+          }
+        } catch {
+          // Fall through cleanly to browser Tesseract
+        }
+        setStatusMsg(
+          "Python OCR chưa sẵn sàng — tự chuyển sang OCR trình duyệt (Tesseract)..."
+        );
+      } else {
+        setStatusMsg(
+          `Đang tải gói ngôn ngữ "${lang}" (lần đầu tải ~10-20MB, sau đó lưu cache)...`
+        );
+      }
+
+      // 2. Free 0-Quota Browser Tesseract.js Fallback
       const { createWorker, PSM } = await import("tesseract.js");
       const worker = await createWorker(lang, 1, {
         logger: (m) => {
           if (m.status === "recognizing text") {
-            setStatusMsg("Đang nhận diện văn bản trên thẻ bài...");
+            setStatusMsg("Đang nhận diện văn bản trên thẻ bài (Tesseract)...");
             setProgress(Math.round(m.progress * 100));
           } else if (m.status) {
             setStatusMsg(`Đang chuẩn bị (${m.status})...`);
@@ -344,8 +444,9 @@ export function OcrStudio({
       const cleaned = cleanOcrTextForLanguage(text, lang);
       setRawText(cleaned);
       setParsed(parseSanguoshaOcrText(cleaned));
+      setLastUsedEngine("browser-tesseract");
       setProgress(100);
-      setStatusMsg("Hoàn tất nhận diện!");
+      setStatusMsg("Hoàn tất nhận diện (Tesseract trình duyệt)!");
     } catch (err) {
       setError(
         err instanceof Error
@@ -443,28 +544,78 @@ export function OcrStudio({
           </button>
         </div>
 
-        {/* Language Selector Pills (impossible to miss!) */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t gold-border">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-gold)] mr-1">
-            Ngôn ngữ trên ảnh:
-          </span>
-          {OCR_LANGUAGES.map((l) => {
-            const active = lang === l.value;
-            return (
+        {/* Language Selector Pills + Engine Switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t gold-border">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-gold)] mr-1">
+              Ngôn ngữ trên ảnh:
+            </span>
+            {OCR_LANGUAGES.map((l) => {
+              const active = lang === l.value;
+              return (
+                <button
+                  key={l.value}
+                  type="button"
+                  onClick={() => setLang(l.value)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)] shadow-sm"
+                      : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+                  }`}
+                >
+                  {l.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              className="inline-flex rounded-lg border gold-border bg-[var(--bg-canvas)] p-0.5 text-[11px]"
+              title="VietOCR Pro chạy trên server Python (tự fallback về Tesseract trình duyệt nếu server ngủ/chưa cài)"
+            >
               <button
-                key={l.value}
                 type="button"
-                onClick={() => setLang(l.value)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                  active
-                    ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)] shadow-sm"
-                    : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+                onClick={() => setEngineMode("auto")}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
+                  engineMode === "auto"
+                    ? "bg-emerald-500 text-neutral-950"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
-                {l.label}
+                <Cpu className="h-3 w-3" />
+                VietOCR Pro
+                {pythonOnline === true && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-neutral-950" />
+                )}
               </button>
-            );
-          })}
+              <button
+                type="button"
+                onClick={() => setEngineMode("browser")}
+                className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
+                  engineMode === "browser"
+                    ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                Trình duyệt
+              </button>
+            </div>
+
+            {lastUsedEngine && (
+              <span
+                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                  lastUsedEngine === "python-vietocr"
+                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                    : "gold-border text-[var(--text-secondary)]"
+                }`}
+              >
+                {lastUsedEngine === "python-vietocr"
+                  ? "Đã quét: VietOCR + PaddleOCR"
+                  : "Đã quét: Tesseract trình duyệt"}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -525,7 +676,7 @@ export function OcrStudio({
                   Kéo thả ảnh lá bài vào đây, chọn tệp hoặc nhấn Ctrl+V
                 </p>
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                  Nhớ chọn đúng ngôn ngữ trên ảnh (Tiếng Việt / Trung Giản thể / Trung Phồn thể) ở thanh trên nhé!
+                  Chọn đúng ngôn ngữ trên ảnh (Tiếng Việt / Tiếng Trung) ở thanh trên.
                 </p>
               </div>
             ) : (

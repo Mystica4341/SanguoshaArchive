@@ -26,6 +26,18 @@ const imageSchema = z.object({
   is_primary: z.boolean().default(false),
 });
 
+export const imageProposalNoteSchema = z.object({
+  image_id: z.string().min(1),
+  image_label: z.string().trim().default("Ảnh lá bài"),
+  note: z.string().trim().min(1, "Nội dung ghi chú lỗi ảnh không được để trống").max(500),
+});
+
+export const imageNoteOnlyProposalSchema = z.object({
+  mode: z.literal("image_note_only"),
+  image_notes: z.array(imageProposalNoteSchema).min(1, "Vui lòng nhập ghi chú lỗi cho ảnh"),
+  summary: z.string().trim().max(500).nullable().optional(),
+});
+
 export const cardPayloadSchema = z.object({
   card_type: z
     .enum(["general", "basic", "scroll", "equipment", "command"])
@@ -55,5 +67,6 @@ export const cardPayloadSchema = z.object({
     })
     .passthrough()
     .optional(),
+  image_notes: z.array(imageProposalNoteSchema).optional(),
   summary: z.string().trim().nullable().optional(),
 });

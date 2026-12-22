@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  AlertTriangle,
   ImagePlus,
   Loader2,
   Sparkles,
@@ -11,12 +12,26 @@ import {
   Wand2,
   X,
   Zap,
+  ZoomIn,
 } from "lucide-react";
 import type { CardImage } from "@/types/database";
 import type { AutoOcrQuality } from "@/lib/card-auto-ocr";
 import { CardArtworkFrame } from "../CardArtworkFrame";
+import { ImageZoomLightbox } from "../ImageZoomLightbox";
+
+const IMAGE_ISSUE_QUICK_NOTES = [
+  "Ảnh sai máu",
+  "Sai chữ / kỹ năng",
+  "Ảnh mờ / vỡ nét",
+  "Sai thế lực / khung",
+  "Sai mã thẻ / STT",
+];
 
 interface CardImagesSectionProps {
+  cardName?: string;
+  isProposalMode?: boolean;
+  imageNotes?: Record<string, string>;
+  onChangeImageNote?: (imageId: string, note: string) => void;
   images: CardImage[];
   setImages: React.Dispatch<React.SetStateAction<CardImage[]>>;
   uploadingImg: boolean;
@@ -46,6 +61,10 @@ interface CardImagesSectionProps {
 }
 
 export function CardImagesSection({
+  cardName = "Ảnh lá bài",
+  isProposalMode = false,
+  imageNotes = {},
+  onChangeImageNote,
   images,
   setImages,
   uploadingImg,
@@ -74,6 +93,18 @@ export function CardImagesSection({
   onRunAutoFillForImage,
 }: CardImagesSectionProps) {
   const [isDraggingImg, setIsDraggingImg] = useState(false);
+  const [zoomIndex, setZoomIndex] = useState<number | null>(null);
+
+  const appendQuickNote = (imageId: string, chip: string) => {
+    if (!onChangeImageNote) return;
+    const current = (imageNotes[imageId] ?? "").trim();
+    if (!current) {
+      onChangeImageNote(imageId, chip);
+      return;
+    }
+    if (current.toLowerCase().includes(chip.toLowerCase())) return;
+    onChangeImageNote(imageId, `${current}; ${chip}`);
+  };
 
   const handleDropImages = (e: React.DragEvent<HTMLElement>) => {
     e.preventDefault();
@@ -343,83 +374,167 @@ export function CardImagesSection({
       </div>
 
       {images.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 pt-2">
-          {images.map((img) => (
-            <div
-              key={img.id}
-              className={`relative overflow-hidden rounded-xl border ${
-                img.is_primary
-                  ? "border-[var(--accent-gold)] ring-2 ring-[var(--accent-gold)]/30"
-                  : "gold-border"
-              }`}
-            >
-              <CardArtworkFrame
-                src={img.url}
-                alt={img.label}
-                targetWidth={480}
-                lazy
+        <div
+          className={`grid gap-3 pt-2 ${
+            isProposalMode
+              ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+              : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4"
+          }`}
+        >
+          {images.map((img, idx) => {
+            const noteVal = imageNotes[img.id] ?? "";
+            return (
+              <div
+                key={img.id}
+                className={`relative overflow-hidden rounded-xl border ${
+                  noteVal.trim()
+                    ? "border-rose-400/70 ring-2 ring-rose-500/25"
+                    : img.is_primary
+                    ? "border-[var(--accent-gold)] ring-2 ring-[var(--accent-gold)]/30"
+                    : "gold-border"
+                }`}
               >
-                {img.url.startsWith("blob:") && (
-                  <span
-                    className="absolute left-1.5 top-1.5 z-10 rounded diy-solid px-1.5 py-0.5 text-[9px] font-bold uppercase shadow"
-                    title="Ảnh chỉ lưu tạm trên trình duyệt, chỉ đẩy lên Cloudinary khi bạn bấm Lưu"
-                  >
-                    Chờ lưu
-                  </span>
-                )}
-              </CardArtworkFrame>
-              <div className="p-2 bg-[var(--bg-canvas)] space-y-1.5">
-                <input
-                  type="text"
-                  value={img.label}
-                  onChange={(e) =>
-                    setImages((prev) =>
-                      prev.map((item) =>
-                        item.id === img.id
-                          ? { ...item, label: e.target.value }
-                          : item
-                      )
-                    )
-                  }
-                  className="w-full rounded border gold-border bg-transparent px-1.5 py-0.5 text-[11px]"
-                />
-                <button
-                  type="button"
-                  disabled={autoScanning}
-                  onClick={() => onRunAutoFillForImage(img)}
-                  className="w-full inline-flex items-center justify-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-1 text-[10px] font-semibold text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-50 cursor-pointer"
-                  title="Chạy OCR tự động từ ảnh này để điền lại các ô trong form"
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setZoomIndex(idx)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setZoomIndex(idx);
+                    }
+                  }}
+                  title="Bấm để phóng to & soi chi tiết ảnh này"
+                  className="group relative block w-full cursor-zoom-in text-left focus:outline-none"
                 >
-                  <Wand2 className="h-3 w-3" />
-                  Quét &amp; tự điền form
-                </button>
-                <div className="flex items-center justify-between gap-1">
+                  <CardArtworkFrame
+                    src={img.url}
+                    alt={img.label}
+                    targetWidth={480}
+                    lazy
+                  >
+                    {img.url.startsWith("blob:") && (
+                      <span
+                        className="absolute left-1.5 top-1.5 z-10 rounded diy-solid px-1.5 py-0.5 text-[9px] font-bold uppercase shadow"
+                        title="Ảnh chỉ lưu tạm trên trình duyệt, chỉ đẩy lên Cloudinary khi bạn bấm Lưu"
+                      >
+                        Chờ lưu
+                      </span>
+                    )}
+                    <span className="pointer-events-none absolute right-1.5 top-1.5 z-10 inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/75 px-2 py-0.5 text-[10px] font-semibold text-white shadow-md backdrop-blur-sm opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                      <ZoomIn className="h-3 w-3 text-[#bb86fc]" />
+                      Zoom
+                    </span>
+                  </CardArtworkFrame>
+                </div>
+
+                <div className="p-2 bg-[var(--bg-canvas)] space-y-1.5">
+                  <input
+                    type="text"
+                    value={img.label}
+                    onChange={(e) =>
+                      setImages((prev) =>
+                        prev.map((item) =>
+                          item.id === img.id
+                            ? { ...item, label: e.target.value }
+                            : item
+                        )
+                      )
+                    }
+                    className="w-full rounded border gold-border bg-transparent px-1.5 py-0.5 text-[11px]"
+                  />
+
+                  {isProposalMode && onChangeImageNote && (
+                    <div className="rounded-lg border border-rose-500/35 bg-rose-500/[0.06] p-2 space-y-1.5">
+                      <label className="flex items-center gap-1 text-[10px] font-semibold text-rose-300">
+                        <AlertTriangle className="h-3 w-3 shrink-0" />
+                        Ghi chú lỗi ảnh gửi Admin (tùy chọn):
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={noteVal}
+                        onChange={(e) =>
+                          onChangeImageNote(img.id, e.target.value)
+                        }
+                        placeholder="vd: Ảnh này sai máu (trên ảnh 2 máu nhưng đúng là 1.5 máu)..."
+                        className="w-full rounded-md border border-rose-500/30 bg-[var(--bg-surface)] px-2 py-1 text-[11px] focus:border-rose-400 focus:outline-none"
+                      />
+                      <div className="flex flex-wrap gap-1">
+                        {IMAGE_ISSUE_QUICK_NOTES.map((chip) => (
+                          <button
+                            key={chip}
+                            type="button"
+                            onClick={() => appendQuickNote(img.id, chip)}
+                            className="rounded-full border border-rose-400/30 bg-rose-500/10 px-2 py-0.5 text-[10px] text-rose-200 hover:bg-rose-500/20 cursor-pointer transition-colors"
+                          >
+                            + {chip}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   <button
                     type="button"
-                    onClick={() => onSetPrimaryImage(img.id)}
-                    className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer ${
-                      img.is_primary
-                        ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
-                        : "border gold-border text-[var(--text-secondary)]"
-                    }`}
+                    disabled={autoScanning}
+                    onClick={() => onRunAutoFillForImage(img)}
+                    className="w-full inline-flex items-center justify-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-1 text-[10px] font-semibold text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-50 cursor-pointer"
+                    title="Chạy OCR tự động từ ảnh này để điền lại các ô trong form"
                   >
-                    <Star className="h-3 w-3" />
-                    {img.is_primary ? "Ảnh chính" : "Đặt chính"}
+                    <Wand2 className="h-3 w-3" />
+                    Quét &amp; tự điền form
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onRemoveImage(img.id)}
-                    className="text-red-400 hover:text-red-300 p-1 cursor-pointer"
-                    title="Xóa ảnh"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="flex items-center justify-between gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onSetPrimaryImage(img.id)}
+                      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                        img.is_primary
+                          ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)]"
+                          : "border gold-border text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      <Star className="h-3 w-3" />
+                      {img.is_primary ? "Ảnh chính" : "Đặt chính"}
+                    </button>
+                    <div className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setZoomIndex(idx)}
+                        className="text-[var(--text-secondary)] hover:text-[var(--accent-gold)] p-1 cursor-pointer"
+                        title="Phóng to ảnh này"
+                      >
+                        <ZoomIn className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onRemoveImage(img.id)}
+                        className="text-red-400 hover:text-red-300 p-1 cursor-pointer"
+                        title="Xóa ảnh"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
+
+      <ImageZoomLightbox
+        open={zoomIndex !== null && images.length > 0}
+        images={images.map((img) => ({
+          id: img.id,
+          url: img.url,
+          label: img.label,
+        }))}
+        initialIndex={zoomIndex ?? 0}
+        title={cardName}
+        subtitle="Xem phóng to ảnh trực tiếp trong trình chỉnh sửa"
+        onClose={() => setZoomIndex(null)}
+      />
     </section>
   );
 }

@@ -368,23 +368,19 @@ export function CompareClient({
 
   return (
     <div className="space-y-6">
-      <section className="surface-card rounded-2xl p-6">
-        <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-gold)]/30 bg-[var(--accent-gold-soft)] px-3 py-1 text-xs font-medium text-[var(--accent-gold)]">
-          <GitCompare className="h-3.5 w-3.5" />
-          Đối chiếu Biến thể &amp; Kỹ năng
+      <section className="surface-card rounded-2xl px-5 py-4 space-y-3">
+        <div className="flex items-center gap-2.5">
+          <GitCompare className="h-5 w-5 text-[var(--accent-gold)] shrink-0" />
+          <h1 className="font-serif-title text-xl sm:text-2xl font-bold tracking-tight">
+            So sánh
+          </h1>
         </div>
-        <h1 className="font-serif-title mt-2 text-2xl sm:text-3xl font-bold">
-          So Sánh Biến Thể Tướng
-        </h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Đặt 2 phiên bản cạnh nhau (vd: Tiêu Chuẩn vs Giới Hạn Đột Phá vs Quốc Chiến vs DIY) để tự động làm nổi bật điểm khác biệt về Máu, Thế lực và Kỹ năng.
-        </p>
 
         {/* Quick Variant Groups */}
         {variantGroups.length > 0 && (
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-[var(--text-secondary)]">
-              Biến thể có sẵn:
+              Biến thể:
             </span>
             {variantGroups.map((group) => (
               <button
@@ -396,7 +392,7 @@ export function CompareClient({
                 }}
                 className="rounded-full border gold-border bg-[var(--bg-canvas)] px-3 py-1 text-xs font-medium hover:border-[var(--accent-gold)] hover:text-[var(--accent-gold)] cursor-pointer transition-colors"
               >
-                {group[0].name} ({group.length} bản)
+                {group[0].name} ({group.length})
               </button>
             ))}
           </div>

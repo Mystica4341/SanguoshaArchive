@@ -253,28 +253,22 @@ export function ArchiveBrowser({
 
   const heroMeta = {
     guozhan: {
-      badge: "Chế độ Quốc Chiến • Chính thức & DIY",
       icon: Swords,
-      title: "Kho Tướng Quốc Chiến",
-      desc: "Phân loại đầy đủ theo 5 Thế lực (hỗ trợ song thế lực), các Pack Quân Hình (Trận, Thế, Quyền, Biến, Tung Hoành...) và Pack DIY Quốc Chiến.",
+      title: "Quốc Chiến",
       newCardHref: "/cards/new?mode=guozhan",
-      newCardLabel: "Thêm tướng Quốc Chiến",
+      newCardLabel: "Thêm tướng",
     },
-    "standard": {
-      badge: "Chế độ Vương Triều • Chính thức & DIY",
+    standard: {
       icon: Crown,
-      title: "Kho Tướng Vương Triều",
-      desc: "Tra cứu tướng bản Tiêu Chuẩn, Giới Hạn Đột Phá, Tam Phân Quy Tấn và các Pack DIY Vương Triều theo 5 Thế lực & số thứ tự.",
+      title: "Vương Triều",
       newCardHref: "/cards/new?mode=standard",
-      newCardLabel: "Thêm tướng Vương Triều",
+      newCardLabel: "Thêm tướng",
     },
     diy: {
-      badge: "Tổng hợp DIY Cộng Đồng • Quốc Chiến & Vương Triều",
       icon: Sparkles,
-      title: "Kho Thẻ Bài DIY",
-      desc: "Toàn bộ các lá bài tự thiết kế do cộng đồng đóng góp, phân tách theo Quốc Chiến / Vương Triều, 5 Thế lực mặc định và Pack DIY.",
+      title: "DIY",
       newCardHref: "/cards/new?diy=1",
-      newCardLabel: "Thêm bài DIY",
+      newCardLabel: "Thêm bài",
     },
   }[mode];
 
@@ -288,46 +282,38 @@ export function ArchiveBrowser({
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner */}
-      <section className="relative overflow-hidden rounded-2xl surface-card p-6 sm:p-7">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-gold)]/30 bg-[var(--accent-gold-soft)] px-3 py-1 text-xs font-medium text-[var(--accent-gold)]">
-              <HeroIcon className="h-3.5 w-3.5" />
-              {heroMeta.badge}
-            </div>
-            <h1 className="font-serif-title mt-2.5 text-2xl sm:text-3xl font-bold tracking-tight">
-              {heroMeta.title}
-            </h1>
-            <p className="mt-1 max-w-2xl text-sm text-[var(--text-secondary)]">
-              {heroMeta.desc}
-            </p>
-          </div>
+      {/* Minimal Header */}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl surface-card px-5 py-4">
+        <div className="flex items-center gap-2.5">
+          <HeroIcon className="h-5 w-5 text-[var(--accent-gold)] shrink-0" />
+          <h1 className="font-serif-title text-xl sm:text-2xl font-bold tracking-tight">
+            {heroMeta.title}
+          </h1>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={heroMeta.newCardHref}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-4 py-2 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90 transition-opacity"
-            >
-              <Plus className="h-4 w-4" />
-              {heroMeta.newCardLabel}
-            </Link>
-            <Link
-              href="/ocr"
-              className="inline-flex items-center gap-1.5 rounded-lg border gold-border px-3.5 py-2 text-xs font-medium hover:bg-[var(--accent-gold-soft)] transition-colors"
-            >
-              <ScanText className="h-4 w-4 text-[var(--accent-gold)]" />
-              Scan OCR
-            </Link>
-            <a
-              href="/api/export"
-              className="inline-flex items-center gap-1.5 rounded-lg border gold-border px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors"
-              title="Xuất toàn bộ kho bài sang tệp JSON"
-            >
-              <Download className="h-3.5 w-3.5" />
-              JSON
-            </a>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={heroMeta.newCardHref}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-gold)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-on-primary)] hover:opacity-90 transition-opacity"
+          >
+            <Plus className="h-4 w-4" />
+            {heroMeta.newCardLabel}
+          </Link>
+          <Link
+            href="/ocr"
+            className="inline-flex items-center gap-1.5 rounded-lg border gold-border px-3 py-2 text-xs font-medium hover:bg-[var(--accent-gold-soft)] transition-colors"
+          >
+            <ScanText className="h-4 w-4 text-[var(--accent-gold)]" />
+            OCR
+          </Link>
+          <a
+            href="/api/export"
+            className="inline-flex items-center gap-1.5 rounded-lg border gold-border px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors"
+            title="Xuất toàn bộ kho bài sang tệp JSON"
+          >
+            <Download className="h-3.5 w-3.5" />
+            JSON
+          </a>
         </div>
       </section>
 

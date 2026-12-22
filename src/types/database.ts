@@ -150,6 +150,12 @@ export interface CardChangelog {
 
 export type ProposalStatus = "pending" | "approved" | "rejected";
 
+export interface ImageProposalNote {
+  image_id: string;
+  image_label: string;
+  note: string;
+}
+
 export interface CardEditProposal {
   id: string;
   card_id: string;
@@ -160,7 +166,9 @@ export interface CardEditProposal {
   status: ProposalStatus;
   summary: string | null;
   diff: ChangeLogDiffItem[];
-  proposed_data: Partial<Card>;
+  proposed_data: Partial<Card> & {
+    image_notes?: ImageProposalNote[];
+  };
   reviewer_id: string | null;
   reviewer_name: string | null;
   review_note: string | null;

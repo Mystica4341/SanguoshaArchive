@@ -101,7 +101,7 @@ export function CardForm({
           className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20 cursor-pointer"
         >
           <ScanText className="h-4 w-4" />
-          {f.showOcr ? "Đóng công cụ OCR" : "Quét OCR điền nhanh (0 Quota)"}
+          {f.showOcr ? "Đóng OCR" : "OCR"}
         </button>
       </div>
 
@@ -180,6 +180,10 @@ export function CardForm({
 
       <form onSubmit={f.handleSubmit} className="space-y-6">
         <CardImagesSection
+          cardName={f.name || initialCard?.name || "Ảnh lá bài"}
+          isProposalMode={f.isProposalMode}
+          imageNotes={f.imageNotes}
+          onChangeImageNote={f.setImageNote}
           images={f.images}
           setImages={f.setImages}
           uploadingImg={f.uploadingImg}

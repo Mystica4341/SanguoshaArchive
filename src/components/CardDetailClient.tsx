@@ -20,6 +20,7 @@ import type {
   CardChangelog,
   CardComment,
   CardEditProposal,
+  CardImage,
   CardWithRelations,
   Profile,
   SkillTaxonomyItem,
@@ -32,9 +33,13 @@ import {
 import { OCR_TRANSFER_STORAGE_KEY, OcrStudio } from "./OcrStudio";
 import type { ParsedOcrResult } from "@/lib/ocr-parser";
 import { ImageZoomLightbox } from "./ImageZoomLightbox";
-import { CardImageGallery } from "./card-detail/CardImageGallery";
+import {
+  CardImageGallery,
+  type PendingImageIssueBadgeItem,
+} from "./card-detail/CardImageGallery";
 import { CardInfoPanel } from "./card-detail/CardInfoPanel";
 import { CardQrModal } from "./card-detail/CardQrModal";
+import { ImageReportModal } from "./card-detail/ImageReportModal";
 import { CardVariantsSection } from "./card-detail/CardVariantsSection";
 import { CardCommentsAndLogTabs } from "./card-detail/CardCommentsAndLogTabs";
 
@@ -67,7 +72,11 @@ export function CardDetailClient({
   );
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [reportImageTarget, setReportImageTarget] = useState<CardImage | null>(
+    null
+  );
   const [showOcrModal, setShowOcrModal] = useState(false);
+  const tabsAnchorRef = useRef<HTMLDivElement>(null);
 
   const [isVerified, setIsVerified] = useState(
     Boolean(card.extra_metadata?.is_verified)
@@ -127,9 +136,11 @@ export function CardDetailClient({
   lightboxOpenRef.current = lightboxOpen;
   const qrModalOpenRef = useRef(qrModalOpen);
   qrModalOpenRef.current = qrModalOpen;
+  const reportModalOpenRef = useRef(Boolean(reportImageTarget));
+  reportModalOpenRef.current = Boolean(reportImageTarget);
 
   // Browser Back button handler:
-  // - If Zoom Lightbox or QR Modal is open -> close it first and keep guard active.
+  // - If Zoom Lightbox, QR Modal, or Image Report Modal is open -> close it first and keep guard active.
   // - Otherwise -> jump straight to the card's primary mode home (/ or /standard)
   //   instead of getting trapped bouncing back into /edit, /propose, /new, or variants.
   useEffect(() => {
@@ -152,9 +163,14 @@ export function CardDetailClient({
     const handlePopState = () => {
       if (navigatingHome) return;
 
-      if (lightboxOpenRef.current || qrModalOpenRef.current) {
+      if (
+        lightboxOpenRef.current ||
+        qrModalOpenRef.current ||
+        reportModalOpenRef.current
+      ) {
         if (lightboxOpenRef.current) setLightboxOpen(false);
         if (qrModalOpenRef.current) setQrModalOpen(false);
+        if (reportModalOpenRef.current) setReportImageTarget(null);
         const st = (window.history.state ?? {}) as Record<string, unknown>;
         window.history.pushState(
           { ...st, sgsCardGuard: card.slug },
@@ -177,6 +193,44 @@ export function CardDetailClient({
   const isAdmin = profile?.role === "admin";
   const canDirectEdit =
     isAdmin || Boolean(profile && card.is_diy && card.created_by === profile.id);
+
+  // Collect all pending image issue notes so the card image frame shows a live warning badge
+  // until Admin approves or rejects the proposal.
+  const pendingImageNotes: PendingImageIssueBadgeItem[] = [];
+  for (const prop of proposals) {
+    if (prop.status !== "pending") continue;
+    const pName = prop.proposer?.display_name || prop.proposer_name || "Thành viên";
+    const structured = prop.proposed_data?.image_notes;
+    if (Array.isArray(structured) && structured.length > 0) {
+      for (const item of structured) {
+        if (!item?.image_id || !item?.note?.trim()) continue;
+        pendingImageNotes.push({
+          proposalId: prop.id,
+          imageId: item.image_id,
+          imageLabel: item.image_label || "Ảnh lá bài",
+          note: item.note.trim(),
+          proposerName: pName,
+        });
+      }
+    } else {
+      for (const d of prop.diff ?? []) {
+        if (d.field.startsWith("image_note:")) {
+          pendingImageNotes.push({
+            proposalId: prop.id,
+            imageId: d.field.slice("image_note:".length),
+            imageLabel: d.label.replace(/^Báo lỗi ảnh\s*\(?|\)?$/g, "") || "Ảnh lá bài",
+            note: d.newValue,
+            proposerName: pName,
+          });
+        }
+      }
+    }
+  }
+
+  const jumpToProposalsTab = () => {
+    setActiveTab("proposals");
+    tabsAnchorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const handleApplyOcrToEdit = (parsed: ParsedOcrResult) => {
     window.sessionStorage.setItem(
@@ -298,7 +352,7 @@ export function CardDetailClient({
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20 cursor-pointer"
           >
             <ScanText className="h-3.5 w-3.5" />
-            OCR lá bài này
+            OCR
           </button>
 
           <Link
@@ -416,14 +470,9 @@ export function CardDetailClient({
       {showOcrModal && (
         <section className="rounded-2xl border border-emerald-500/40 bg-[var(--bg-elevated)]/70 p-4 sm:p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-bold text-emerald-400">
-                OCR tích hợp — Quét trực tiếp từ ảnh lá bài {card.name}
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Quét trực tiếp trên trình duyệt; sau khi quét có thể nhấn &ldquo;Áp dụng vào Form lá bài&rdquo; để điền sẵn.
-              </p>
-            </div>
+            <h2 className="text-sm font-bold text-emerald-400">
+              OCR — {card.name}
+            </h2>
             <button
               type="button"
               onClick={() => setShowOcrModal(false)}
@@ -449,6 +498,10 @@ export function CardDetailClient({
           onOpenLightbox={() => setLightboxOpen(true)}
           isAdmin={isAdmin}
           canDirectEdit={canDirectEdit}
+          isLoggedIn={Boolean(profile)}
+          pendingImageNotes={pendingImageNotes}
+          onOpenReportImage={(img) => setReportImageTarget(img)}
+          onJumpToProposals={jumpToProposalsTab}
         />
 
         <div className="lg:col-span-8 space-y-5">
@@ -465,7 +518,8 @@ export function CardDetailClient({
       </div>
 
       {/* Bottom Tabs: Proposals, Comments & Change Log */}
-      <CardCommentsAndLogTabs
+      <div ref={tabsAnchorRef}>
+        <CardCommentsAndLogTabs
         card={card}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -486,6 +540,7 @@ export function CardDetailClient({
         onRollback={handleRollback}
         rollingBackId={rollingBackId}
       />
+      </div>
 
       {/* Interactive Zoom Lightbox Modal (Full Resolution) */}
       <ImageZoomLightbox
@@ -515,6 +570,19 @@ export function CardDetailClient({
         open={qrModalOpen}
         card={card}
         onClose={() => setQrModalOpen(false)}
+      />
+
+      <ImageReportModal
+        open={Boolean(reportImageTarget)}
+        cardId={card.id}
+        cardName={card.name}
+        image={reportImageTarget}
+        onClose={() => setReportImageTarget(null)}
+        onSubmitted={(newProp) => {
+          setProposals((prev) => [newProp, ...prev]);
+          setShowProposedBanner(true);
+          router.refresh();
+        }}
       />
     </div>
   );

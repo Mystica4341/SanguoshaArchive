@@ -3,8 +3,14 @@
 import type { CardSkill, HpMode } from "@/types/database";
 import { resolveGeneralNameFromOcr } from "./sanguosha-generals";
 import { applyAllSpellFixes } from "./skill-spellcheck";
+import {
+  type DetectedSuitBox,
+  detectSuitIconsInCrop,
+  reconstructTextWithSuits,
+} from "./card-suit-ocr";
 
 export type AutoOcrQuality = "best" | "fast";
+export type AutoOcrEnginePreference = "auto" | "browser";
 
 export interface AutoExtractedCard {
   gameMode?: "guozhan" | "standard";
@@ -23,6 +29,8 @@ export interface AutoExtractedCard {
   companionNames?: string[];
   skills: CardSkill[];
   detectedPositionHpNote?: string;
+  usedEngine?: "python-vietocr" | "browser-tesseract";
+  fallbackReason?: string;
 }
 
 type ProgressCallback = (step: string, percent: number) => void;
@@ -53,7 +61,7 @@ const SKILL_TAG_DETECTORS: Array<{ re: RegExp; tag: string }> = [
 ];
 
 const SKILL_FREQ_DETECTORS: Array<{ re: RegExp; freq: string }> = [
-  { re: /mỗi\s*lượt\s*(?:1|một)\s*hạng\s*mục\s*(?:1|một)\s*lần/i, freq: "Mỗi lượt 1 hạng mục 1 lần" },
+  { re: /mỗi\s*(?:lượt\s*(?:1|một)\s*hạng\s*mục\s*(?:1|một)\s*lần|hạng\s*mục\s*giới\s*hạn\s*(?:1|một)\s*lần\s*(?:1|một)\s*lượt)/i, freq: "Mỗi lượt 1 hạng mục 1 lần" },
   { re: /giai\s*đoạn\s*ra\s*bài\s*(?:1|một)\s*lần|出牌阶段限一次/i, freq: "Giai đoạn ra bài 1 lần" },
   { re: /mỗi\s*người\s*chơi\s*(?:1|một)\s*lần(?:\s*(?:1|một)\s*lượt)?/i, freq: "Mỗi người chơi 1 lần" },
   { re: /mỗi\s*lượt\s*(?:1|một)\s*lần|每回合限一次/i, freq: "Mỗi lượt 1 lần" },
@@ -1566,6 +1574,8 @@ function cropCleanSkillPillCanvas(
 
 /**
  * Smooth min(R,G,B) anti-aliased grayscale skill description cropper:
+ * - Detects all 4 playing-card suit icons (♥ ♦ ♣ ♠) directly from color pixels BEFORE grayscale conversion,
+ *   wiping their masks so Tesseract never outputs `®` or drops them.
  * - Turns Black, Red (»Phi Ảnh«), Blue (Tỏa Định Kỹ), AND Green (Mỗi lượt 1 lần)
  *   equally dark & smooth on pure white paper (zero jagged hard-binarization holes!).
  * - Masks ONLY the top-left pill chevron tip (`>`), keeping line 2+ left margin intact.
@@ -1574,7 +1584,7 @@ function cropCleanSkillDescCanvas(
   img: HTMLImageElement,
   band: { descStart: number; yEnd: number; pillHeight: number; isDerivative: boolean },
   gameMode: "guozhan" | "standard"
-): HTMLCanvasElement {
+): { canvas: HTMLCanvasElement; suits: DetectedSuitBox[] } {
   const xStart = gameMode === "standard" ? 0.202 : 0.184;
   const xEnd = gameMode === "standard" ? 0.946 : 0.896;
   const sx = Math.round(xStart * img.naturalWidth);
@@ -1596,7 +1606,7 @@ function cropCleanSkillDescCanvas(
   out.width = nw + padX * 2;
   out.height = nh + padY * 2;
   const ctx = out.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return out;
+  if (!ctx) return { canvas: out, suits: [] };
 
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, out.width, out.height);
@@ -1618,14 +1628,28 @@ function cropCleanSkillDescCanvas(
     Math.round(band.pillHeight * img.naturalHeight * scale * 1.28)
   );
 
+  // Detect ♥ ♦ ♣ ♠ from original color pixels & wipe their masks before grayscale OCR
+  const { suits, eraseMask } = detectSuitIconsInCrop(
+    d,
+    nw,
+    nh,
+    chevronW,
+    chevronH,
+    img.naturalWidth * scale,
+    img.naturalHeight * scale,
+    padX,
+    padY
+  );
+
   const low = 15;
   const high = 180;
   const span = high - low;
 
   for (let y = 0; y < nh; y++) {
     for (let x = 0; x < nw; x++) {
-      const i = (y * nw + x) * 4;
-      if (y < chevronH && x < chevronW) {
+      const idx = y * nw + x;
+      const i = idx * 4;
+      if ((y < chevronH && x < chevronW) || eraseMask[idx]) {
         d[i] = d[i + 1] = d[i + 2] = 255;
         d[i + 3] = 255;
         continue;
@@ -1643,7 +1667,7 @@ function cropCleanSkillDescCanvas(
   }
 
   ctx.putImageData(imgData, padX, padY);
-  return out;
+  return { canvas: out, suits };
 }
 
 function hasCompanionBanner(img: HTMLImageElement): boolean {
@@ -1740,6 +1764,10 @@ function cleanSkillDescription(text: string): string {
     .replace(/\r\n/g, "\n")
     // Normalize OCR noise around the half yin-yang icon inside `(-◐)` -> `(-0.5 Âm Dương Ngư)`
     .replace(/\(\s*[-–—][^)\n]{0,5}\)/g, "(-0.5 Âm Dương Ngư)")
+    // Strip stray right-frame ornament artifacts at line ends (e.g. `>>`, `ŸŠ`, `` ` ``)
+    .replace(/[ \t]+(?:>>+|<<+|ŸŠ|-¬|`+|”)[ \t]*(?=\n|$)/g, "")
+    // Normalize bullet hyphens at line start to clean Sanguosha bullet `• `
+    .replace(/(^|\n)[ \t]*[-–—][ \t]+(?=[A-ZÀ-Ỹ])/gu, "$1• ")
     .replace(/\n+(?![•\-])/g, " ")
     .replace(/[ \t]{2,}/g, " ")
     .trim();
@@ -1759,14 +1787,17 @@ function cleanSkillDescription(text: string): string {
     [/\bĐhủ\s+Tướng\s+Kỹ\b/gi, "Chủ Tướng Kỹ"],
     [/\bPhú\s+Tướng\s+Kỹ\b/gi, "Phó Tướng Kỹ"],
     [/\bTrận\s+Pháp\s+Ky\b/gi, "Trận Pháp Kỹ"],
-    [/\b(?:0lai|ữlai|Giai)\s+(?:doạn|đoạn)\b/gi, "Giai đoạn"],
+    [/\b(?:0lai|ữlai|Gai|Giai)\s+(?:doạn|đoạn)\b/gi, "Giai đoạn"],
     [/\bgiai\s+doạn\b/g, "giai đoạn"],
+    [/\brabài\b/gi, "ra bài"],
+    [/\bláchất\b/gi, "lá chất"],
+    [/,([a-zà-ỹđ])/gi, ", $1"],
     [/\b(?:3au|S9au)\s+khi\b/gi, "Sau khi"],
     [
       /\b(?:sau|Sau)\s+(?:dó|dú|úó|ứó|ửó)\b/g,
       (m) => (m[0] === "S" ? "Sau đó" : "sau đó"),
     ],
-    [/\b(lá|Lá)\s+(?:dó|dú|úó|ứó|ửó)\b/g, "$1 đó"],
+    [/\b(lá|Lá|thương|tướng|\[Sát\])\s+(?:dó|dú|úó|ứó|ửó)\b/g, "$1 đó"],
     [/\b(?:hạn|ban)\s+(?:có|cú|tú)\s+(?:thể|thế|thô)\b/gi, "bạn có thể"],
     [/\bbạn\s+(?:cú|tú|có)\s+(?:thế|thô)\b/gi, "bạn có thể"],
     [/\bbạn\s+(?:cú|tú)\s+thể\b/gi, "bạn có thể"],
@@ -1775,8 +1806,8 @@ function cleanSkillDescription(text: string): string {
     [/\bcú\s+kỹ\s+năng\b/gi, "có kỹ năng"],
     [/\bcú\s+lượt\b/gi, "có lượt"],
     [
-      /\b(?:hạn|ban)\s+(?:nhận|gây|giảm|hủy|rút|tính|lệnh|mở|úp|đang|dang)\b/gi,
-      (m) => m.replace(/^(?:hạn|ban)/i, "bạn"),
+      /\b(?:hạn|ban|han)\s+(?:nhận|gây|giảm|hủy|rút|tính|lệnh|mở|úp|đang|dang|đã|dã|đem|dem)\b/gi,
+      (m) => m.replace(/^(?:hạn|ban|han)/i, "bạn"),
     ],
     [
       /\b(?:của|lên|với|cho|đến|từ|là|thay|≤|<)\s+(?:ban|hạn)\b/gi,
@@ -1799,11 +1830,25 @@ function cleanSkillDescription(text: string): string {
     [/\blân\s+(?:đầu|thầu)\s+tiên\b/gi, "lần đầu tiên"],
     [/\blần\s+thầu\s+tiên\b/gi, "lần đầu tiên"],
     [/\bMỗi\s+vùng\s+(?:chơi|chưi)\b/gi, "Mỗi vòng chơi"],
+    [/\b(?:trong|của)\s+vùng\s+chơi\b/gi, (m) => m.replace(/vùng/i, "vòng")],
     [/\bra\s+hài\b/gi, "ra bài"],
     [/\bnhận\s+hài\b/gi, "nhận bài"],
+    [/\bmất\s+hài\b/gi, "mất bài"],
     [/\bmắt\s+bài\b/gi, "mất bài"],
     [/\b(?:[Dd]ẩm|[Tt]ẩm|Cầm|Dâm)\s+Nang\b/g, "Cẩm Nang"],
     [/\b(?:ứem|ửem|dem)\s+(1\s+lá|lá|tùy)\b/gi, "đem $1"],
+    [/\bcó\s+thể\s+em\s+lá\b/gi, "có thể đem lá"],
+    [/\btrổ\s+thành\b/gi, "trở thành"],
+    [/\b(?:có\s+thể|tự)\s+(?:hú|hủ|hỏ)\s+(\d+)/gi, (m) => m.replace(/(?:hú|hủ|hỏ)/i, "bỏ")],
+    [/\bđã\s+(?:hú|hủ|hỏ)\b/gi, "đã bỏ"],
+    [/\bdễ\s+chuyên\b/gi, "để chuyển"],
+    [/\bđể\s+chuyên\b/gi, "để chuyển"],
+    [/\bdể\s+(chặn|lệnh|chuyển|thu|rút|bỏ)\b/gi, "để $1"],
+    [/\btối\s+ửa\b/gi, "tối đa"],
+    [/\bthu\s+lầy\b/gi, "thu lấy"],
+    [/\bTư\s+mất\b/g, "Tự mất"],
+    [/\blà\s+sú\s+sinh\s+lực\b/gi, "là số sinh lực"],
+    [/\bSát\s+thương\s+tử\s+lá\b/gi, "Sát thương từ lá"],
     [/\b(?:dặt|đặt)\s+(?:vàn\)?|vàu)\b/gi, "đặt vào"],
     [/\bcòn\s+trông\b/gi, "còn trống"],
     [/\bcủa\s+(?:ho|hp|hn)\b/gi, "của họ"],
@@ -1830,6 +1875,7 @@ function cleanSkillDescription(text: string): string {
     [/\brứt\s+1\s+lá\b/gi, "rút 1 lá"],
     [/\btrử\s+thành\b/gi, "trở thành"],
     [/\btự\s+mát\s+1\s+sinh\s+lực\b/gi, "tự mất 1 sinh lực"],
+    [/\bđã\s+mát\b/gi, "đã mất"],
     [/\bhoäc\b/gi, "hoặc"],
     [/\bphát\s+động\s+hiệu\s+quá\b/gi, "phát động hiệu quả"],
   ];
@@ -1852,14 +1898,52 @@ function cleanSkillDescription(text: string): string {
 }
 
 /**
- * Smart Zone-Based Browser OCR Extractor for Sanguosha Cards (100% Free, 0 Quota).
- * Uses a persistent cached Tesseract worker pool + UI frame yields so repeated scans are fast & smooth.
+ * Compress source image cleanly to JPEG 92% (max 1500px edge, ~200KB vs 3MB PNG)
+ * before sending to /api/ocr/auto-fill so uploads are 5-10x faster and never hit 4.5MB Vercel limits.
+ */
+async function sourceToImageBlob(source: File | string): Promise<Blob> {
+  try {
+    const img = await loadImageElement(source);
+    const maxEdge = 1500;
+    const scale = Math.min(
+      1,
+      maxEdge / Math.max(img.naturalWidth || 1, img.naturalHeight || 1)
+    );
+    const w = Math.max(16, Math.round(img.naturalWidth * scale));
+    const h = Math.max(16, Math.round(img.naturalHeight * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      const jpegBlob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), "image/jpeg", 0.92)
+      );
+      if (jpegBlob && jpegBlob.size > 0) return jpegBlob;
+    }
+  } catch {
+    // Fallback to raw blob
+  }
+  if (typeof source !== "string") return source;
+  const res = await fetch(source);
+  if (!res.ok) throw new Error("Không tải được ảnh nguồn cho Python OCR.");
+  return await res.blob();
+}
+
+/**
+ * Smart Zone-Based Card OCR Extractor:
+ * 1) Tries self-hosted Python OCR Server (VietOCR + PaddleOCR, ~99% accuracy) via `/api/ocr/auto-fill`.
+ * 2) Automatically falls back to 100% free Browser OCR (Tesseract.js + 4-Suit CV) if offline/unconfigured.
  */
 export async function extractCardFromImage(
   source: File | string,
   options: {
     lang?: "vie" | "chi_sim";
     quality?: AutoOcrQuality;
+    enginePreference?: AutoOcrEnginePreference;
     customTags?: string[];
     customFrequencies?: string[];
     extraKnownNames?: Array<{ name: string; factions?: string[] }>;
@@ -1868,10 +1952,90 @@ export async function extractCardFromImage(
 ): Promise<AutoExtractedCard> {
   const lang = options.lang ?? "vie";
   const quality: AutoOcrQuality = options.quality ?? "best";
+  const enginePreference: AutoOcrEnginePreference =
+    options.enginePreference ?? "auto";
   const customTags = options.customTags ?? [];
   const customFrequencies = options.customFrequencies ?? [];
   const extraKnownNames = options.extraKnownNames ?? [];
   const progress = options.onProgress ?? (() => {});
+
+  let fallbackReason: string | undefined;
+
+  // Step 0: Try Self-Hosted Python OCR (VietOCR + PaddleOCR) first when enginePreference === "auto"
+  if (enginePreference !== "browser") {
+    try {
+      progress("Đang gửi ảnh tới Python OCR Server (VietOCR + PaddleOCR)...", 18);
+      const blob = await sourceToImageBlob(source);
+      const formData = new FormData();
+      formData.append("file", blob, "card.png");
+      formData.append("lang", lang);
+      formData.append("custom_tags", JSON.stringify(customTags));
+      formData.append("custom_frequencies", JSON.stringify(customFrequencies));
+
+      const res = await fetch("/api/ocr/auto-fill", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json().catch(() => null);
+
+      if (res.ok && data?.ok && data?.extracted) {
+        progress("Đang chuẩn hóa tên tướng & chính tả Tam Quốc Sát...", 90);
+        const ext = data.extracted as AutoExtractedCard;
+
+        // Polish general name against known Sanguosha dictionary (still keeps unknown DIY names intact)
+        if (ext.name) {
+          const detectedFactions = [
+            ext.factionSlug,
+            ext.secondaryFactionSlug,
+          ].filter((f): f is string => Boolean(f));
+          const resolved = resolveGeneralNameFromOcr({
+            candidates: [ext.name],
+            detectedWordCount: ext.name.trim().split(/\s+/).length,
+            factionSlugs: detectedFactions,
+            extraKnownNames,
+          });
+          if (resolved && resolved.score >= 0.8) {
+            ext.name = resolved.name;
+          }
+        }
+
+        // Apply high-confidence Sanguosha standard phrase & formatting polish
+        if (Array.isArray(ext.skills)) {
+          ext.skills = ext.skills.map((sk) => ({
+            ...sk,
+            description: applyAllSpellFixes(
+              sk.description ?? "",
+              0.88,
+              "description"
+            ).text,
+          }));
+        }
+
+        progress("Hoàn tất tự động điền bằng VietOCR Pro!", 100);
+        return {
+          ...ext,
+          usedEngine: "python-vietocr",
+        };
+      }
+
+      if (data?.fallback) {
+        fallbackReason =
+          typeof data.error === "string"
+            ? data.error
+            : "Python OCR Server chưa sẵn sàng";
+        progress(
+          "Python OCR chưa sẵn sàng — tự chuyển sang OCR trình duyệt (Tesseract)...",
+          12
+        );
+      }
+    } catch {
+      fallbackReason = "Không kết nối được Python OCR Server";
+      progress(
+        "Python OCR ngoại tuyến — tự chuyển sang OCR trình duyệt (Tesseract)...",
+        12
+      );
+    }
+  }
 
   const workerKey = `${lang}:${quality}`;
   return runSerializedOnWorkerKey(workerKey, async () => {
@@ -2196,24 +2360,28 @@ export async function extractCardFromImage(
             band,
             effectiveGameMode
           );
-          const skillDescCanvas = cropCleanSkillDescCanvas(
-            img,
-            band,
-            effectiveGameMode
-          );
+          const { canvas: skillDescCanvas, suits: detectedSuits } =
+            cropCleanSkillDescCanvas(img, band, effectiveGameMode);
 
           await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE });
           const nameOcr = await worker.recognize(skillNameCanvas);
 
           await yieldToUi();
           await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
-          const descOcr = await worker.recognize(skillDescCanvas);
+          const descOcr =
+            detectedSuits.length > 0
+              ? await worker.recognize(skillDescCanvas, {}, { blocks: true })
+              : await worker.recognize(skillDescCanvas);
 
           const skName =
             cleanViLine(nameOcr.data.text)
               .replace(/^[^A-Za-zÀ-Ỹà-ỹ]+|[^A-Za-zÀ-Ỹà-ỹ]+$/g, "") ||
             `Kỹ năng ${i + 1}`;
-          const skDesc = cleanSkillDescription(descOcr.data.text);
+          const rawDescWithSuits =
+            detectedSuits.length > 0
+              ? reconstructTextWithSuits(descOcr.data, detectedSuits)
+              : descOcr.data.text;
+          const skDesc = cleanSkillDescription(rawDescWithSuits);
 
           if (skDesc.length > 3 || skName.length > 1) {
             const tags = detectSkillTags(skDesc, customTags);
@@ -2286,7 +2454,11 @@ export async function extractCardFromImage(
       }
 
       progress("Hoàn tất tự động điền thông tin lá bài!", 100);
-      return result;
+      return {
+        ...result,
+        usedEngine: "browser-tesseract",
+        fallbackReason,
+      };
     } catch (err) {
       // Evict broken worker so next scan starts cleanly
       evictSharedOcrWorker(lang, quality);

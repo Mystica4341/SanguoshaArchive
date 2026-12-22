@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -50,6 +50,9 @@ export function AdminDashboard({
     useState<SkillTaxonomyItem[]>(initialSkillTaxonomy);
   const [users, setUsers] = useState<Profile[]>([]);
   const [webhookUrl, setWebhookUrl] = useState("");
+  const [ocrServiceUrl, setOcrServiceUrl] = useState("");
+  const [ocrHasSecret, setOcrHasSecret] = useState(false);
+  const [ocrEnvFallbackUrl, setOcrEnvFallbackUrl] = useState("");
   const [pendingProposalsCount, setPendingProposalsCount] = useState(0);
 
   const [message, setMessage] = useState<{
@@ -62,6 +65,15 @@ export function AdminDashboard({
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.discord_webhook_url) setWebhookUrl(d.discord_webhook_url);
+        if (typeof d?.ocr_service_url === "string") {
+          setOcrServiceUrl(d.ocr_service_url);
+        }
+        if (typeof d?.ocr_service_has_secret === "boolean") {
+          setOcrHasSecret(d.ocr_service_has_secret);
+        }
+        if (typeof d?.ocr_env_fallback_url === "string") {
+          setOcrEnvFallbackUrl(d.ocr_env_fallback_url);
+        }
       })
       .catch(() => {});
 
@@ -115,19 +127,15 @@ export function AdminDashboard({
 
   return (
     <div className="space-y-6">
-      <section className="surface-card rounded-2xl p-6">
-        <div className="inline-flex items-center gap-2 rounded-full border border-purple-500/40 bg-purple-500/10 px-3 py-1 text-xs font-semibold text-purple-400">
-          <Shield className="h-3.5 w-3.5" />
-          Khu vực Quản trị (Admin)
+      <section className="surface-card rounded-2xl px-5 py-4 space-y-4">
+        <div className="flex items-center gap-2.5">
+          <Shield className="h-5 w-5 text-purple-400 shrink-0" />
+          <h1 className="font-serif-title text-xl sm:text-2xl font-bold tracking-tight">
+            Quản trị
+          </h1>
         </div>
-        <h1 className="font-serif-title mt-2 text-2xl sm:text-3xl font-bold">
-          Quản trị Hệ thống Archive
-        </h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Duyệt đề xuất chỉnh sửa từ cộng đồng, quản lý tài khoản &amp; khóa vi phạm, danh sách Tag / Tần suất kỹ năng động, Pack, Thế lực, Backup JSON và Discord Webhook.
-        </p>
 
-        <div className="mt-5 flex flex-wrap gap-2 border-t gold-border pt-4">
+        <div className="flex flex-wrap gap-2 border-t gold-border pt-3.5">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.id;
@@ -212,6 +220,11 @@ export function AdminDashboard({
         <AdminSettingsTab
           webhookUrl={webhookUrl}
           setWebhookUrl={setWebhookUrl}
+          ocrServiceUrl={ocrServiceUrl}
+          setOcrServiceUrl={setOcrServiceUrl}
+          ocrHasSecret={ocrHasSecret}
+          setOcrHasSecret={setOcrHasSecret}
+          ocrEnvFallbackUrl={ocrEnvFallbackUrl}
           onFlash={flash}
         />
       )}

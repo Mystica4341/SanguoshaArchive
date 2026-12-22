@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { requireActiveUser } from "@/lib/auth-guard";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { cardPayloadSchema } from "@/lib/card-schema";
+import {
+  cardPayloadSchema,
+  imageNoteOnlyProposalSchema,
+} from "@/lib/card-schema";
 import { computeCardDiff, extractCardSnapshot } from "@/lib/diff";
 import { normalizeName } from "@/lib/utils";
 import { sendDiscordWebhookNotification } from "@/lib/discord";
@@ -10,7 +13,9 @@ import type {
   Card,
   CardEditProposal,
   CardImage,
+  ChangeLogDiffItem,
   Faction,
+  ImageProposalNote,
   Pack,
 } from "@/types/database";
 
@@ -90,13 +95,6 @@ export async function POST(
 
   try {
     const body = await request.json();
-    const parsed = cardPayloadSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Dữ liệu đề xuất không hợp lệ." },
-        { status: 400 }
-      );
-    }
 
     const { data: existingData, error: fetchError } = await supabase
       .from("cards")
@@ -112,6 +110,127 @@ export async function POST(
     }
 
     const existing = existingData as Card;
+
+    // Fast path: Quick "Báo lỗi ảnh" report from Card Detail (image notes only, no card field changes)
+    if (body && body.mode === "image_note_only") {
+      const quickParsed = imageNoteOnlyProposalSchema.safeParse(body);
+      if (!quickParsed.success) {
+        return NextResponse.json(
+          {
+            error:
+              quickParsed.error.issues[0]?.message ||
+              "Vui lòng nhập ghi chú lỗi ảnh hợp lệ.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const existingImgMap = new Map<string, CardImage>(
+        (existing.images ?? []).map((img) => [img.id, img])
+      );
+      const cleanedNotes: ImageProposalNote[] = quickParsed.data.image_notes.map(
+        (n) => ({
+          image_id: n.image_id,
+          image_label:
+            existingImgMap.get(n.image_id)?.label ||
+            n.image_label ||
+            "Ảnh lá bài",
+          note: n.note.trim(),
+        })
+      );
+
+      const imageDiffs: ChangeLogDiffItem[] = cleanedNotes.map((n) => ({
+        field: `image_note:${n.image_id}`,
+        label: `Báo lỗi ảnh (${n.image_label})`,
+        oldValue: "(Ảnh hiện tại)",
+        newValue: n.note,
+      }));
+
+      const summaryText =
+        quickParsed.data.summary?.trim() ||
+        `Báo lỗi ảnh: ${cleanedNotes
+          .map((n) => `${n.image_label} — ${n.note}`)
+          .join("; ")}`;
+
+      const { data: created, error: insertError } = await supabase
+        .from("card_edit_proposals")
+        .insert({
+          card_id: existing.id,
+          proposer_id: user.id,
+          proposer_name: profile.display_name,
+          proposer_avatar_url: profile.avatar_url ?? null,
+          proposer_role: profile.role,
+          status: "pending",
+          summary: summaryText,
+          diff: imageDiffs,
+          proposed_data: { image_notes: cleanedNotes },
+        })
+        .select(
+          `
+          *,
+          proposer:profiles!card_edit_proposals_proposer_id_fkey(id, display_name, avatar_url, role)
+        `
+        )
+        .single();
+
+      if (insertError || !created) {
+        return NextResponse.json(
+          {
+            error:
+              insertError?.message ||
+              "Không thể gửi báo lỗi ảnh cho Admin.",
+          },
+          { status: 500 }
+        );
+      }
+
+      const { data: packRow } = await supabase
+        .from("packs")
+        .select("name")
+        .eq("id", existing.pack_id)
+        .single();
+
+      await supabase.from("notifications").insert({
+        type: "proposal_new",
+        title: `Báo lỗi ảnh: ${existing.name}${existing.is_diy ? " [DIY]" : ""}`,
+        message: `${profile.display_name} ghi chú lỗi ảnh: ${cleanedNotes
+          .map((n) => `[${n.image_label}] ${n.note}`)
+          .join("; ")}`,
+        card_id: existing.id,
+        card_slug: existing.slug,
+        actor_id: user.id,
+        actor_name: profile.display_name,
+      });
+
+      await sendDiscordWebhookNotification({
+        action: "proposal_new",
+        cardName: existing.name,
+        cardSlug: existing.slug,
+        packName: (packRow as { name?: string } | null)?.name,
+        isDiy: existing.is_diy,
+        editorName: profile.display_name,
+        proposerName: profile.display_name,
+        summary: summaryText,
+        diffs: imageDiffs,
+      });
+
+      return NextResponse.json({
+        proposal: sanitizeProposalForClient(
+          created as unknown as CardEditProposal
+        ),
+        cardSlug: existing.slug,
+        diffs: imageDiffs,
+      });
+    }
+
+    const parsed = cardPayloadSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Dữ liệu đề xuất không hợp lệ." },
+        { status: 400 }
+      );
+    }
+
     const data = parsed.data;
 
     // Resolve existing proxy image URLs back to their real stored url & public_id
@@ -170,17 +289,47 @@ export async function POST(
       extra_metadata: data.extra_metadata ?? existing.extra_metadata ?? {},
     });
 
-    const diffs = computeCardDiff(existing, proposedPayload, {
+    const cleanedImageNotes: ImageProposalNote[] = (data.image_notes ?? [])
+      .map((n) => ({
+        image_id: n.image_id,
+        image_label:
+          existingImgMap.get(n.image_id)?.label ||
+          n.image_label ||
+          "Ảnh lá bài",
+        note: n.note.trim(),
+      }))
+      .filter((n) => n.note.length > 0);
+
+    const cardDiffs = computeCardDiff(existing, proposedPayload, {
       factions: factionsMap,
       packs: packsMap,
     });
 
+    const imageNoteDiffs: ChangeLogDiffItem[] = cleanedImageNotes.map((n) => ({
+      field: `image_note:${n.image_id}`,
+      label: `Báo lỗi ảnh (${n.image_label})`,
+      oldValue: "(Ảnh hiện tại)",
+      newValue: n.note,
+    }));
+
+    const diffs = [...cardDiffs, ...imageNoteDiffs];
+
     if (diffs.length === 0) {
       return NextResponse.json(
-        { error: "Không phát hiện thay đổi nào so với bản hiện tại." },
+        {
+          error:
+            "Không phát hiện thay đổi nào (hoặc chưa có ghi chú lỗi ảnh) so với bản hiện tại.",
+        },
         { status: 400 }
       );
     }
+
+    const storedProposedData =
+      cardDiffs.length === 0 && cleanedImageNotes.length > 0
+        ? { image_notes: cleanedImageNotes }
+        : cleanedImageNotes.length > 0
+        ? { ...proposedPayload, image_notes: cleanedImageNotes }
+        : proposedPayload;
 
     const changedLabels = diffs.map((d) => d.label).join(", ");
     const summaryText = data.summary?.trim() || `Đề xuất sửa: ${changedLabels}`;
@@ -196,7 +345,7 @@ export async function POST(
         status: "pending",
         summary: summaryText,
         diff: diffs,
-        proposed_data: proposedPayload,
+        proposed_data: storedProposedData,
       })
       .select(
         `

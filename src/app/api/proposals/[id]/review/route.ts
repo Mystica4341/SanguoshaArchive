@@ -106,13 +106,22 @@ export async function POST(
       ((packsRes.data as Pack[]) ?? []).map((p) => [p.id, p])
     );
 
-    const proposedData = (proposal.proposed_data ?? {}) as Partial<Card>;
+    const proposedData = (proposal.proposed_data ?? {}) as Partial<Card> & {
+      image_notes?: Array<{ image_id: string; image_label: string; note: string }>;
+    };
+    const isImageNoteOnlyProposal =
+      !proposedData.name &&
+      !proposedData.faction_id &&
+      ((proposedData.image_notes?.length ?? 0) > 0 ||
+        (proposal.diff ?? []).every((d) => d.field.startsWith("image_note:")));
     const existingPublicIds = new Set(
       (existingCard.images ?? [])
         .map((img) => img.public_id)
         .filter((pid): pid is string => Boolean(pid))
     );
-    const proposedImages = (proposedData.images ?? []) as CardImage[];
+    const proposedImages = (
+      proposedData.images ?? existingCard.images ?? []
+    ) as CardImage[];
     const proposedPublicIds = new Set(
       proposedImages
         .map((img) => img.public_id)
@@ -168,6 +177,52 @@ export async function POST(
       });
 
       return NextResponse.json({ ok: true, status: "rejected" });
+    }
+
+    // APPROVE: If image-note-only proposal, resolve without overwriting card data!
+    if (isImageNoteOnlyProposal) {
+      await supabase
+        .from("card_edit_proposals")
+        .update({
+          status: "approved",
+          reviewer_id: user.id,
+          reviewer_name: profile.display_name,
+          review_note: reviewNote,
+          reviewed_at: nowIso,
+        })
+        .eq("id", proposal.id);
+
+      const summaryMsg =
+        proposal.summary || "Đã kiểm tra & xử lý ghi chú lỗi ảnh";
+
+      await supabase.from("notifications").insert({
+        type: "proposal_approved",
+        title: `Đã xử lý báo lỗi ảnh: ${existingCard.name}${existingCard.is_diy ? " [DIY]" : ""}`,
+        message: `${profile.display_name} đã đánh dấu xử lý báo lỗi ảnh của ${proposal.proposer_name}${reviewNote ? ` — "${reviewNote}"` : ""}`,
+        card_id: existingCard.id,
+        card_slug: existingCard.slug,
+        actor_id: user.id,
+        actor_name: profile.display_name,
+      });
+
+      await sendDiscordWebhookNotification({
+        action: "proposal_approved",
+        cardName: existingCard.name,
+        cardSlug: existingCard.slug,
+        packName: packsMap.get(existingCard.pack_id)?.name,
+        isDiy: existingCard.is_diy,
+        editorName: profile.display_name,
+        proposerName: proposal.proposer_name,
+        summary: reviewNote ? `${summaryMsg} (${reviewNote})` : summaryMsg,
+        diffs: proposal.diff,
+      });
+
+      return NextResponse.json({
+        ok: true,
+        status: "approved",
+        card: existingCard,
+        diffs: proposal.diff,
+      });
     }
 
     // APPROVE: Apply proposed_data onto the live card
@@ -232,7 +287,13 @@ export async function POST(
       factions: factionsMap,
       packs: packsMap,
     });
-    const effectiveDiffs = freshDiffs.length > 0 ? freshDiffs : proposal.diff;
+    const preservedImageNoteDiffs = (proposal.diff ?? []).filter((d) =>
+      d.field.startsWith("image_note:")
+    );
+    const effectiveDiffs =
+      freshDiffs.length > 0
+        ? [...freshDiffs, ...preservedImageNoteDiffs]
+        : proposal.diff;
 
     const { data: updatedCardData, error: updateErr } = await supabase
       .from("cards")

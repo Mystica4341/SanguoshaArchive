@@ -3,8 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
+  Edit3,
   GitPullRequest,
   Loader2,
   Trash2,
@@ -208,10 +210,62 @@ export function CardProposalsTab({
                   </p>
                 )}
 
-                {/* Field-by-field Rich Word Diff */}
-                {prop.diff && prop.diff.length > 0 && (
-                  <RichDiffViewer diffs={prop.diff} idPrefix={prop.id} />
-                )}
+                {/* Image Issue Notes Callout (if any) */}
+                {(() => {
+                  const imageNoteItems =
+                    prop.proposed_data?.image_notes &&
+                    prop.proposed_data.image_notes.length > 0
+                      ? prop.proposed_data.image_notes
+                      : (prop.diff ?? [])
+                          .filter((d) => d.field.startsWith("image_note:"))
+                          .map((d) => ({
+                            image_id: d.field.slice("image_note:".length),
+                            image_label:
+                              d.label.replace(/^Báo lỗi ảnh\s*\(?|\)?$/g, "") ||
+                              "Ảnh lá bài",
+                            note: d.newValue,
+                          }));
+                  const regularDiffs = (prop.diff ?? []).filter(
+                    (d) => !d.field.startsWith("image_note:")
+                  );
+                  return (
+                    <>
+                      {imageNoteItems.length > 0 && (
+                        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 space-y-1.5 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 font-bold text-rose-300">
+                              <AlertTriangle className="h-3.5 w-3.5 text-rose-400 shrink-0" />
+                              Ghi chú báo lỗi ảnh ({imageNoteItems.length})
+                            </span>
+                            {prop.status === "pending" && canReview && (
+                              <Link
+                                href={`/cards/${cardSlug}/edit`}
+                                className="inline-flex items-center gap-1 rounded-md border border-rose-400/40 bg-rose-500/15 px-2 py-0.5 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/25"
+                              >
+                                <Edit3 className="h-3 w-3" />
+                                Mở trang Sửa để thay ảnh
+                              </Link>
+                            )}
+                          </div>
+                          <ul className="space-y-1 text-rose-100/95">
+                            {imageNoteItems.map((n, idx) => (
+                              <li key={`${prop.id}-imgnote-${idx}`}>
+                                <span className="font-semibold text-rose-300">
+                                  [{n.image_label}]
+                                </span>{" "}
+                                {n.note}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {regularDiffs.length > 0 && (
+                        <RichDiffViewer diffs={regularDiffs} idPrefix={prop.id} />
+                      )}
+                    </>
+                  );
+                })()}
 
                 {/* Reviewer info for completed proposals */}
                 {prop.status !== "pending" && prop.reviewer_name && (
@@ -259,7 +313,11 @@ export function CardProposalsTab({
                       ) : (
                         <CheckCircle2 className="h-3.5 w-3.5" />
                       )}
-                      Duyệt &amp; Áp dụng
+                      {(prop.diff ?? []).every((d) =>
+                        d.field.startsWith("image_note:")
+                      )
+                        ? "Đánh dấu đã xử lý"
+                        : "Duyệt & Áp dụng"}
                     </button>
                     <button
                       type="button"

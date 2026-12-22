@@ -1,0 +1,6 @@
+setuptools<81
+numpy<2
+torchvision
+opencv-python-headless
+rapidocr-onnxruntime
+vietocr==0.3.13

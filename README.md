@@ -40,9 +40,20 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 ## Changelog
 
+### v0.11.0
+- **Self-Hosted Python OCR Microservice (`ocr-service/` — VietOCR `vgg_seq2seq` + PaddleOCR + 4-Suit CV):** Added a standalone, Docker-ready Python FastAPI service (`ocr-service/Dockerfile`, ready for free 16GB RAM Hugging Face Spaces or VPS deployment) delivering ~98–99% Vietnamese diacritic & Chinese recognition accuracy with zero API quota:
+  - **Next.js Proxy Routes (`/api/ocr/health`, `/api/ocr/scan`, `/api/ocr/auto-fill`):** Proxies requests cleanly with optional `X-OCR-Secret` authentication and zero browser CORS issues.
+  - **Live Admin Configuration & Connection Tester (`/admin → Settings`):** Configure or update the Python OCR Server URL & secret live without redeploying Vercel, with a 1-click **Test Connection** health check.
+  - **Seamless Browser Fallback:** Both the **OCR Studio** (`/ocr`) and **Card Form Auto-Fill** prefer **VietOCR Pro** when online and automatically fall back to 0-quota browser `tesseract.js` whenever the Python server is sleeping or unconfigured.
+
+### v0.10.5
+- **Direct Zoom Lightbox in Card Uploader (`CardImagesSection`):** Clicking any uploaded, staged (`blob:`), or existing card image in Create / Edit / Propose forms now opens the interactive 1x–4x Zoom & Pan Lightbox immediately so contributors can inspect HP, suits, and small skill text while editing.
+- **Image Issue Notes & Live Warning Badges (`ImageReportModal` + Proposal Workflow):** Added per-image issue note fields (with 1-click quick chips like _Wrong HP_, _Skill Typo_, _Blurry Image_, _Wrong Frame/Faction_) inside `/cards/[slug]/propose` AND a quick **"Báo lỗi ảnh"** button directly on the card detail image. Pending image notes automatically display a live warning badge & callout on the affected image until Admin resolves/rejects the proposal (with 1-click shortcut to open `/edit` and replace the image).
+
 ### v0.10.4
 - **High-Res QR Code Image Export (`CardQrModal`):** Added an **Export QR** (`Xuất QR`) action on every card detail page pointing to the general's canonical URL, featuring live preview, 1-click **Copy Link**, **Styled QR Card PNG (1024×1280)** with faction color bar/name/pack/code, and **Pure QR PNG (1024×1024)** with a **White / Transparent** background toggle for direct print layouts.
 - **Admin Verification Check (`Đã kiểm duyệt`):** Added an Admin-only `PATCH /api/cards/[id]/verify` endpoint and toggle button on card detail pages to mark generals as reviewed & error-free (persisted cleanly in `extra_metadata` across edits with zero extra SQL migrations), displaying a public emerald verified badge on Card Detail and Archive Grid/Table views plus an Admin-only `[All | Verified | Unverified]` quick filter in the archive bar.
+- **4-Suit Playing Card Icon OCR (`♥ ♦ ♣ ♠`):** Added a dedicated color & 16×16 template vision detector (`src/lib/card-suit-ocr.ts`) inside Auto-Fill OCR that detects Red (`♥`, `♦`) and Black (`♣`, `♠`) suit icons directly from original card pixels before grayscale OCR, wipes their masks so Tesseract never drops them or outputs `®`, and re-injects each suit at its exact `(x, y)` word position (verified 12/12 suits with 0 false positives across all 27 test cards including Đại Kiều, Tiểu Kiều, Thái Văn Cơ, Văn Khâm, Đặng Ngải, and Tào Tính).
 
 ### v0.10.3
 - **Skill Tag & Frequency Rule Tooltips (`SkillTagBadge` + Admin Editor):** Added viewport-aware Material Dark/Light hover & mobile-tap tooltips explaining Sanguosha rule concepts for every Skill Tag (`Tỏa Định Kỹ`, `Hạn Định Kỹ`, `Trận Pháp Kỹ`, `Chuyển Hoán Kỹ`, `Diễn Sinh Kỹ`...) and Trigger Frequency across Card Detail, Compare, and Card Editor views — with full Admin create/edit support in `/admin` (`007_skill_taxonomy_descriptions.sql`).

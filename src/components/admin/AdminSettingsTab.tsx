@@ -1,8 +1,10 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import {
+  CheckCircle2,
   Cloud,
+  Cpu,
   Download,
   Loader2,
   RefreshCw,
@@ -10,20 +12,42 @@ import {
   Trash2,
   Upload,
   Webhook,
+  Wifi,
+  XCircle,
 } from "lucide-react";
 
 interface AdminSettingsTabProps {
   webhookUrl: string;
   setWebhookUrl: (v: string) => void;
+  ocrServiceUrl: string;
+  setOcrServiceUrl: (v: string) => void;
+  ocrHasSecret: boolean;
+  setOcrHasSecret: (v: boolean) => void;
+  ocrEnvFallbackUrl: string;
   onFlash: (type: "ok" | "err", text: string) => void;
 }
 
 export function AdminSettingsTab({
   webhookUrl,
   setWebhookUrl,
+  ocrServiceUrl,
+  setOcrServiceUrl,
+  ocrHasSecret,
+  setOcrHasSecret,
+  ocrEnvFallbackUrl,
   onFlash,
 }: AdminSettingsTabProps) {
   const [importing, setImporting] = useState(false);
+  const [ocrSecretInput, setOcrSecretInput] = useState("");
+  const [savingOcr, setSavingOcr] = useState(false);
+  const [testingOcr, setTestingOcr] = useState(false);
+  const [ocrHealth, setOcrHealth] = useState<{
+    configured: boolean;
+    online: boolean;
+    engine?: string;
+    model?: string;
+    error?: string;
+  } | null>(null);
   const [scanningOrphans, setScanningOrphans] = useState(false);
   const [cleaningOrphans, setCleaningOrphans] = useState(false);
   const [orphanReport, setOrphanReport] = useState<{
@@ -37,6 +61,72 @@ export function AdminSettingsTab({
       created_at: string;
     }>;
   } | null>(null);
+
+  const handleSaveOcrService = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingOcr(true);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ocr_service_url: ocrServiceUrl,
+          ...(ocrSecretInput.trim()
+            ? { ocr_service_secret: ocrSecretInput.trim() }
+            : {}),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Lưu cấu hình OCR thất bại.");
+      if (ocrSecretInput.trim()) {
+        setOcrHasSecret(true);
+        setOcrSecretInput("");
+      }
+      onFlash(
+        "ok",
+        ocrServiceUrl.trim()
+          ? "Đã lưu URL Python OCR Server (VietOCR + PaddleOCR)!"
+          : "Đã xóa URL Python OCR Server — hệ thống sẽ dùng OCR trình duyệt (Tesseract)."
+      );
+      setOcrHealth(null);
+    } catch (err) {
+      onFlash(
+        "err",
+        err instanceof Error ? err.message : "Lưu cấu hình OCR thất bại."
+      );
+    } finally {
+      setSavingOcr(false);
+    }
+  };
+
+  const handleTestOcrHealth = async () => {
+    setTestingOcr(true);
+    try {
+      const res = await fetch("/api/ocr/health", { cache: "no-store" });
+      const data = await res.json();
+      setOcrHealth(data);
+      if (data.online) {
+        onFlash(
+          "ok",
+          `Kết nối Python OCR Server thành công (${data.engine || "VietOCR + PaddleOCR"})!`
+        );
+      } else if (!data.configured) {
+        onFlash(
+          "err",
+          "Chưa có URL Python OCR Server (hãy dán URL Hugging Face Space / VPS và bấm Lưu trước)."
+        );
+      } else {
+        onFlash(
+          "err",
+          `Python OCR Server chưa phản hồi: ${data.error || "Offline"}`
+        );
+      }
+    } catch {
+      onFlash("err", "Không thể kiểm tra trạng thái Python OCR Server.");
+    } finally {
+      setTestingOcr(false);
+    }
+  };
 
   const handleSaveWebhook = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -173,7 +263,7 @@ export function AdminSettingsTab({
         <div className="flex items-center gap-2">
           <Webhook className="h-4 w-4 text-[var(--accent-gold)]" />
           <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
-            Discord Webhook Thông báo Wiki
+            Discord Webhook
           </h2>
         </div>
         <p className="text-xs text-[var(--text-secondary)]">
@@ -195,6 +285,120 @@ export function AdminSettingsTab({
             Lưu
           </button>
         </form>
+      </section>
+
+      {/* Self-Hosted Python OCR Server (VietOCR + PaddleOCR) */}
+      <section className="surface-card rounded-2xl p-5 space-y-4 lg:col-span-2">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <Cpu className="h-4 w-4 text-emerald-400" />
+              <h2 className="font-serif-title text-base font-bold text-emerald-400">
+                Python OCR Server (VietOCR + PaddleOCR)
+              </h2>
+            </div>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              Kết nối server tự host trong thư mục{" "}
+              <code className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-[11px]">
+                ocr-service/
+              </code>{" "}
+              (deploy miễn phí trên Hugging Face Spaces 16GB RAM hoặc VPS). Khi server ngủ/chưa cài, web tự động lùi về Tesseract trên trình duyệt.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={testingOcr}
+            onClick={handleTestOcrHealth}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50 cursor-pointer"
+          >
+            {testingOcr ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Wifi className="h-3.5 w-3.5" />
+            )}
+            Test kết nối
+          </button>
+        </div>
+
+        <form
+          onSubmit={handleSaveOcrService}
+          className="grid grid-cols-1 gap-3 md:grid-cols-12"
+        >
+          <div className="md:col-span-7">
+            <label className="mb-1 block text-[11px] font-medium text-[var(--text-secondary)]">
+              URL Python OCR Server (Hugging Face Space / VPS)
+            </label>
+            <input
+              type="url"
+              value={ocrServiceUrl}
+              onChange={(e) => setOcrServiceUrl(e.target.value)}
+              placeholder={
+                ocrEnvFallbackUrl
+                  ? `Đang dùng .env: ${ocrEnvFallbackUrl}`
+                  : "https://<username>-sanguosha-ocr.hf.space"
+              }
+              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs focus:border-emerald-400 focus:outline-none"
+            />
+          </div>
+
+          <div className="md:col-span-3">
+            <label className="mb-1 block text-[11px] font-medium text-[var(--text-secondary)]">
+              X-OCR-Secret {ocrHasSecret ? "(đã lưu — để trống nếu giữ cũ)" : "(tùy chọn)"}
+            </label>
+            <input
+              type="password"
+              value={ocrSecretInput}
+              onChange={(e) => setOcrSecretInput(e.target.value)}
+              placeholder={ocrHasSecret ? "••••••••" : "Để trống nếu công khai"}
+              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs focus:border-emerald-400 focus:outline-none"
+            />
+          </div>
+
+          <div className="md:col-span-2 flex items-end">
+            <button
+              type="submit"
+              disabled={savingOcr}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-neutral-950 hover:bg-emerald-400 disabled:opacity-50 cursor-pointer"
+            >
+              {savingOcr ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              Lưu OCR
+            </button>
+          </div>
+        </form>
+
+        {ocrHealth && (
+          <div
+            className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+              ocrHealth.online
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                : "border-rose-500/40 bg-rose-500/10 text-rose-300"
+            }`}
+          >
+            {ocrHealth.online ? (
+              <>
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                <span>
+                  Online • Engine: <strong>{ocrHealth.engine}</strong> (
+                  {ocrHealth.model || "vgg_seq2seq"}) — Sẵn sàng quét tiếng Việt &amp; tiếng Trung
+                </span>
+              </>
+            ) : (
+              <>
+                <XCircle className="h-4 w-4 shrink-0 text-rose-400" />
+                <span>
+                  {ocrHealth.configured
+                    ? `Không kết nối được server (${ocrHealth.error || "Offline"}) — Web sẽ tự fallback về Tesseract trên trình duyệt.`
+                    : "Chưa cấu hình URL Python OCR Server — Web đang dùng Tesseract trên trình duyệt."}
+                </span>
+              </>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="surface-card rounded-2xl p-5 space-y-4 lg:col-span-2">

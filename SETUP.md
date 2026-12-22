@@ -99,4 +99,14 @@ npm run dev:clean
 2. Import the repository at [vercel.com](https://vercel.com).
 3. Add all environment variables from `.env.local` in Vercel Project Settings (update `NEXT_PUBLIC_SITE_URL` to your Vercel domain).
 4. Add `https://your-domain.vercel.app/auth/callback` to Supabase **Authentication → URL Configuration → Redirect URLs**.
-5. Deploy — no Python services or external OCR servers required.
+5. Deploy — works immediately with built-in 0-quota Browser OCR (`tesseract.js`).
+
+## 6. Optional: Upgrade to ~99% Accuracy Python OCR (VietOCR + PaddleOCR — 100% Free on Hugging Face Spaces)
+
+For dramatically higher Vietnamese diacritic & Chinese card accuracy with zero API quota:
+
+1. Open [huggingface.co/spaces](https://huggingface.co/spaces) → **Create new Space** → select **Gradio (Blank)** (free!) and **CPU basic (2 vCPU · 16 GB RAM — Free)**.
+2. Upload the contents of [`ocr-service/`](./ocr-service/README.md) (`README.md`, `app.py`, `requirements.txt`, `packages.txt`, and `ocr_core/`) to your Space.
+3. *(Optional)* Add a secret `OCR_SERVICE_SECRET` in Space Settings so only your Next.js app can call it.
+4. Once the Space shows **Running**, copy its direct URL (`https://<username>-<space-name>.hf.space`) and paste it into **Admin → Settings → Python OCR Server** (or set `OCR_SERVICE_URL` in Vercel environment variables), then click **Test Connection**.
+5. If the Python server is sleeping or not configured, Sanguosha Archive automatically falls back to browser `tesseract.js`.

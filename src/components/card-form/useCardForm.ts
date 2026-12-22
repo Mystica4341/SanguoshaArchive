@@ -179,6 +179,7 @@ export function useCardForm({
   );
   const [skillsExternalNonce, setSkillsExternalNonce] = useState(0);
   const [images, setImages] = useState<CardImage[]>(initialCard?.images ?? []);
+  const [imageNotes, setImageNotes] = useState<Record<string, string>>({});
   const [summary, setSummary] = useState("");
 
   const [uploadingImg, setUploadingImg] = useState(false);
@@ -359,6 +360,9 @@ export function useCardForm({
       setName(extracted.name);
       filledItems.push(`Tên "${extracted.name}"`);
     }
+    if (extracted.nameZh) {
+      setNameZh(extracted.nameZh);
+    }
     if (extracted.title) setTitle(extracted.title);
 
     if (extracted.hpMode === "position") {
@@ -405,13 +409,17 @@ export function useCardForm({
       filledItems.push(`Châu Liên: ${extracted.companionNames.join(", ")}`);
     }
 
+    const engineBadge =
+      extracted.usedEngine === "python-vietocr"
+        ? "[VietOCR Pro]"
+        : "[Tesseract Trình duyệt]";
     const extraNote = extracted.detectedPositionHpNote
       ? ` — ${extracted.detectedPositionHpNote}`
       : "";
     setAutoFillNotice(
       filledItems.length > 0
-        ? `Đã tự động điền: ${filledItems.join(" • ")}${extraNote}`
-        : "Đã quét ảnh xong nhưng chưa trích xuất đủ trường; bạn có thể kiểm tra và sửa thủ công."
+        ? `${engineBadge} Đã tự động điền: ${filledItems.join(" • ")}${extraNote}`
+        : `${engineBadge} Đã quét ảnh xong nhưng chưa trích xuất đủ trường; bạn có thể kiểm tra và sửa thủ công.`
     );
   };
 
@@ -521,6 +529,10 @@ export function useCardForm({
     setImages((prev) =>
       prev.map((img) => ({ ...img, is_primary: img.id === id }))
     );
+  };
+
+  const setImageNote = (imageId: string, note: string) => {
+    setImageNotes((prev) => ({ ...prev, [imageId]: note }));
   };
 
   const removeImage = (id: string) => {
@@ -635,6 +647,16 @@ export function useCardForm({
       setUploadingImg(false);
       setUploadProgressText("");
 
+      const imageNotePayload = isProposalMode
+        ? finalImages
+            .map((img) => ({
+              image_id: img.id,
+              image_label: img.label || "Ảnh lá bài",
+              note: (imageNotes[img.id] ?? "").trim(),
+            }))
+            .filter((n) => n.note.length > 0)
+        : undefined;
+
       const payload = {
         card_type: "general",
         is_diy: isDiy,
@@ -663,6 +685,9 @@ export function useCardForm({
           companion_ids: companionIds,
           companion_fallback_names: companionFallbackNames,
         },
+        ...(imageNotePayload && imageNotePayload.length > 0
+          ? { image_notes: imageNotePayload }
+          : {}),
         summary: summary.trim() || null,
       };
 
@@ -771,6 +796,8 @@ export function useCardForm({
     skillsExternalNonce,
     images,
     setImages,
+    imageNotes,
+    setImageNote,
     summary,
     setSummary,
     uploadingImg,
