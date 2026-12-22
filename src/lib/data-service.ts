@@ -27,6 +27,7 @@ import type {
   CardImage,
   CardWithRelations,
   Faction,
+  ImageProposalNote,
   Pack,
   SkillTaxonomyItem,
 } from "@/types/database";
@@ -107,6 +108,40 @@ export async function getSkillTaxonomy(): Promise<SkillTaxonomyItem[]> {
     return getDefaultSkillTaxonomy();
   }
   return data as SkillTaxonomyItem[];
+}
+
+export async function getPendingImageReportsByCard(): Promise<
+  Record<string, ImageProposalNote[]>
+> {
+  if (!isSupabaseConfigured()) {
+    return {};
+  }
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return {};
+
+  const { data, error } = await supabase
+    .from("card_edit_proposals")
+    .select("card_id, proposed_data")
+    .eq("status", "pending")
+    .limit(500);
+
+  if (error || !data) return {};
+
+  const map: Record<string, ImageProposalNote[]> = {};
+  for (const row of data as Array<{
+    card_id: string;
+    proposed_data?: { image_notes?: ImageProposalNote[] } | null;
+  }>) {
+    const notes = row.proposed_data?.image_notes;
+    if (!Array.isArray(notes) || notes.length === 0) continue;
+    const validNotes = notes.filter(
+      (n) => n && typeof n.note === "string" && n.note.trim().length > 0
+    );
+    if (validNotes.length === 0) continue;
+    if (!map[row.card_id]) map[row.card_id] = [];
+    map[row.card_id].push(...validNotes);
+  }
+  return map;
 }
 
 export async function getFactions(): Promise<Faction[]> {

@@ -179,8 +179,8 @@ export function SkillTagBadge({
 
   const sizeClass =
     size === "xs"
-      ? "rounded px-2 py-0.5 text-xs"
-      : "rounded-full px-2.5 py-0.5 text-xs sm:text-sm";
+      ? "rounded px-1.5 py-0.5 text-[11px]"
+      : "rounded-full px-2.5 py-0.5 text-xs";
 
   return (
     <SkillTagTooltip

@@ -17,6 +17,7 @@ import type {
   Pack,
   Profile,
 } from "@/types/database";
+import type { CardErrorItem } from "@/lib/card-error-types";
 import {
   getEffectiveGameMode,
   naturalCompare,
@@ -34,6 +35,7 @@ interface ArchiveBrowserProps {
   factions: Faction[];
   initialPacks: Pack[];
   profile: Profile | null;
+  cardErrorsMap?: Record<string, CardErrorItem[]>;
 }
 
 export function ArchiveBrowser({
@@ -42,6 +44,7 @@ export function ArchiveBrowser({
   factions,
   initialPacks,
   profile,
+  cardErrorsMap = {},
 }: ArchiveBrowserProps) {
   const router = useRouter();
   const [packs, setPacks] = useState<Pack[]>(initialPacks);
@@ -53,6 +56,7 @@ export function ArchiveBrowser({
   const [verifiedFilter, setVerifiedFilter] = useState<
     "all" | "verified" | "unverified"
   >("all");
+  const [onlyErrors, setOnlyErrors] = useState(false);
   const [selectedFactionId, setSelectedFactionId] = useState<string>("all");
   const [selectedPackId, setSelectedPackId] = useState<string>("all");
   const [search, setSearch] = useState("");
@@ -137,6 +141,14 @@ export function ArchiveBrowser({
     return { verified, unverified };
   }, [scopedCards]);
 
+  const errorCardsCount = useMemo(() => {
+    let count = 0;
+    for (const c of scopedCards) {
+      if ((cardErrorsMap[c.id]?.length ?? 0) > 0) count += 1;
+    }
+    return count;
+  }, [scopedCards, cardErrorsMap]);
+
   const factionCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const c of scopedCards) {
@@ -155,6 +167,9 @@ export function ArchiveBrowser({
     const rawLower = search.trim().toLowerCase();
 
     const list = scopedCards.filter((card) => {
+      if (onlyErrors && (cardErrorsMap[card.id]?.length ?? 0) === 0) {
+        return false;
+      }
       if (profile?.role === "admin") {
         if (verifiedFilter === "verified" && !card.extra_metadata?.is_verified) {
           return false;
@@ -216,6 +231,8 @@ export function ArchiveBrowser({
     return list;
   }, [
     scopedCards,
+    onlyErrors,
+    cardErrorsMap,
     profile?.role,
     verifiedFilter,
     selectedFactionId,
@@ -335,6 +352,9 @@ export function ArchiveBrowser({
         verifiedFilter={verifiedFilter}
         setVerifiedFilter={setVerifiedFilter}
         verifiedCounts={verifiedCounts}
+        onlyErrors={onlyErrors}
+        setOnlyErrors={setOnlyErrors}
+        errorCardsCount={errorCardsCount}
         selectedFactionId={selectedFactionId}
         setSelectedFactionId={setSelectedFactionId}
         selectedPackId={selectedPackId}
@@ -364,6 +384,7 @@ export function ArchiveBrowser({
           diyFilter !== "all" ||
           diyModeFilter !== "all" ||
           verifiedFilter !== "all" ||
+          onlyErrors ||
           search) && (
           <button
             type="button"
@@ -373,6 +394,7 @@ export function ArchiveBrowser({
               setDiyFilter("all");
               setDiyModeFilter("all");
               setVerifiedFilter("all");
+              setOnlyErrors(false);
               setSearch("");
             }}
             className="text-[var(--accent-gold)] hover:underline cursor-pointer"
@@ -400,9 +422,16 @@ export function ArchiveBrowser({
           </Link>
         </div>
       ) : viewMode === "grid" ? (
-        <ArchiveCardGrid cards={filteredCards} onZoomCard={setZoomCard} />
+        <ArchiveCardGrid
+          cards={filteredCards}
+          onZoomCard={setZoomCard}
+          cardErrorsMap={cardErrorsMap}
+        />
       ) : (
-        <ArchiveCardTable cards={filteredCards} />
+        <ArchiveCardTable
+          cards={filteredCards}
+          cardErrorsMap={cardErrorsMap}
+        />
       )}
 
       <PackEditorModal

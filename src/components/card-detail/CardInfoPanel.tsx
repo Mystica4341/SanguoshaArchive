@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BadgeCheck, Heart, Link2, Sparkles } from "lucide-react";
+import { AlertTriangle, BadgeCheck, Heart, Link2, Sparkles } from "lucide-react";
 import type { CardWithRelations, SkillTaxonomyItem } from "@/types/database";
 import {
   formatDateVi,
@@ -121,7 +121,7 @@ export function CardInfoPanel({
       </div>
 
       {/* Quick Stats Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t gold-border text-xs">
+      <div className="grid grid-cols-2 gap-3 pt-2 border-t gold-border text-xs">
         <div className="rounded-xl surface-elevated p-3">
           <span className="text-[var(--text-secondary)] block">
             {card.extra_metadata?.hp_mode === "position"
@@ -142,78 +142,6 @@ export function CardInfoPanel({
           <span className="mt-1 block text-sm font-semibold">
             {GENDER_LABELS[card.gender] ?? "Không rõ"}
           </span>
-        </div>
-        <div className="rounded-xl border border-[var(--accent-secondary)]/50 bg-[var(--accent-secondary-soft)]/50 p-3.5 col-span-2 ring-1 ring-[var(--accent-secondary)]/15">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent-secondary)]">
-            <Link2 className="h-3.5 w-3.5 shrink-0" />
-            Châu Liên (Quốc Chiến)
-          </span>
-          {(() => {
-            const linkedNamesLower = new Set(
-              companionCards.map((c) => c.name.trim().toLowerCase())
-            );
-            const fallbackList = (
-              card.extra_metadata?.companion_fallback_names?.length
-                ? card.extra_metadata.companion_fallback_names
-                : companionCards.length === 0 && card.companion
-                ? card.companion
-                    .split(",")
-                    .map((s) => s.trim())
-                    .filter(Boolean)
-                : []
-            ).filter((n) => !linkedNamesLower.has(n.toLowerCase()));
-
-            if (companionCards.length === 0 && fallbackList.length === 0) {
-              return (
-                <span className="mt-1 block text-sm font-semibold text-[var(--text-secondary)]">
-                  —
-                </span>
-              );
-            }
-
-            return (
-              <div className="mt-2 flex flex-wrap gap-2">
-                {companionCards.map((comp) => {
-                  const cImg = getPrimaryImage(comp.images);
-                  return (
-                    <Link
-                      key={comp.id}
-                      href={`/cards/${comp.slug}`}
-                      className="inline-flex items-center gap-2 rounded-xl border border-[var(--accent-secondary)]/55 bg-[var(--bg-surface)] pl-1.5 pr-3 py-1 text-sm font-bold shadow-sm hover:border-[var(--accent-secondary)] hover:bg-[var(--accent-secondary-soft)] transition-colors"
-                      title={`${comp.name} — ${comp.pack?.name} (${comp.faction?.name})`}
-                    >
-                      {cImg ? (
-                        <img
-                          src={cImg.url}
-                          alt={comp.name}
-                          className="h-6 w-5 rounded object-cover"
-                        />
-                      ) : (
-                        <span
-                          className="ml-1 h-2.5 w-2.5 rounded-full"
-                          style={{ backgroundColor: comp.faction?.color_hex }}
-                        />
-                      )}
-                      <span className="text-[var(--accent-secondary)]">
-                        {comp.name}
-                      </span>
-                      <span className="text-[11px] font-normal text-[var(--text-secondary)]">
-                        ({comp.pack?.name})
-                      </span>
-                    </Link>
-                  );
-                })}
-                {fallbackList.map((fname) => (
-                  <span
-                    key={fname}
-                    className="inline-flex items-center rounded-xl border border-dashed border-[var(--accent-secondary)]/55 bg-[var(--bg-surface)] px-3 py-1 text-sm font-semibold"
-                  >
-                    {fname}
-                  </span>
-                ))}
-              </div>
-            );
-          })()}
         </div>
       </div>
 
@@ -251,6 +179,18 @@ export function CardInfoPanel({
                   {sk.frequency &&
                     (() => {
                       const fItem = freqItemMap.get(sk.frequency);
+                      const isMissingFreq = freqItemMap.size > 0 && !fItem;
+                      if (isMissingFreq) {
+                        return (
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full border border-rose-500/70 bg-rose-500/20 px-2.5 py-0.5 text-xs sm:text-sm font-bold text-rose-300"
+                            title={`Tần suất "${sk.frequency}" không còn tồn tại trong Admin — hãy bấm Sửa để chọn lại!`}
+                          >
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                            MISSING: {sk.frequency}
+                          </span>
+                        );
+                      }
                       const fDesc =
                         fItem && fItem.description !== undefined
                           ? fItem.description
@@ -267,6 +207,19 @@ export function CardInfoPanel({
                     })()}
                   {sk.tags?.map((tag) => {
                     const tItem = tagItemMap.get(tag);
+                    const isMissingTag = tagItemMap.size > 0 && !tItem;
+                    if (isMissingTag) {
+                      return (
+                        <span
+                          key={tag}
+                          className="inline-flex items-center gap-1 rounded-full border border-rose-500/70 bg-rose-500/20 px-2.5 py-0.5 text-xs sm:text-sm font-bold text-rose-300"
+                          title={`Tag "${tag}" không còn tồn tại trong Admin — hãy bấm Sửa để cập nhật!`}
+                        >
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                          MISSING: {tag}
+                        </span>
+                      );
+                    }
                     const tColor =
                       tItem?.color_hex ?? SKILL_TAG_DEFAULT_COLORS[tag] ?? null;
                     const tDesc =
@@ -291,6 +244,80 @@ export function CardInfoPanel({
             ))}
           </div>
         )}
+      </div>
+
+      {/* Châu Liên (Quốc Chiến) — placed below skills */}
+      <div className="rounded-xl border border-[var(--accent-secondary)]/50 bg-[var(--accent-secondary-soft)]/50 p-4 ring-1 ring-[var(--accent-secondary)]/15">
+        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--accent-secondary)]">
+          <Link2 className="h-3.5 w-3.5 shrink-0" />
+          Châu Liên (Quốc Chiến)
+        </span>
+        {(() => {
+          const linkedNamesLower = new Set(
+            companionCards.map((c) => c.name.trim().toLowerCase())
+          );
+          const fallbackList = (
+            card.extra_metadata?.companion_fallback_names?.length
+              ? card.extra_metadata.companion_fallback_names
+              : companionCards.length === 0 && card.companion
+              ? card.companion
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+              : []
+          ).filter((n) => !linkedNamesLower.has(n.toLowerCase()));
+
+          if (companionCards.length === 0 && fallbackList.length === 0) {
+            return (
+              <span className="mt-1.5 block text-sm font-semibold text-[var(--text-secondary)]">
+                —
+              </span>
+            );
+          }
+
+          return (
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {companionCards.map((comp) => {
+                const cImg = getPrimaryImage(comp.images);
+                return (
+                  <Link
+                    key={comp.id}
+                    href={`/cards/${comp.slug}`}
+                    className="inline-flex items-center gap-2 rounded-xl border border-[var(--accent-secondary)]/55 bg-[var(--bg-surface)] pl-1.5 pr-3 py-1 text-sm font-bold shadow-sm hover:border-[var(--accent-secondary)] hover:bg-[var(--accent-secondary-soft)] transition-colors"
+                    title={`${comp.name} — ${comp.pack?.name} (${comp.faction?.name})`}
+                  >
+                    {cImg ? (
+                      <img
+                        src={cImg.url}
+                        alt={comp.name}
+                        className="h-6 w-5 rounded object-cover"
+                      />
+                    ) : (
+                      <span
+                        className="ml-1 h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: comp.faction?.color_hex }}
+                      />
+                    )}
+                    <span className="text-[var(--accent-secondary)]">
+                      {comp.name}
+                    </span>
+                    <span className="text-[11px] font-normal text-[var(--text-secondary)]">
+                      ({comp.pack?.name})
+                    </span>
+                  </Link>
+                );
+              })}
+              {fallbackList.map((fname) => (
+                <span
+                  key={fname}
+                  className="inline-flex items-center rounded-xl border border-dashed border-[var(--accent-secondary)]/55 bg-[var(--bg-surface)] px-3 py-1 text-sm font-semibold"
+                >
+                  {fname}
+                </span>
+              ))}
+            </div>
+          );
+        })()}
       </div>
 
       {/* FAQ / Notes */}

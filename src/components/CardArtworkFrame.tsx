@@ -103,12 +103,12 @@ export function CardArtworkFrame({
             {fallbackGlyph || alt.slice(0, 1)}
           </span>
           {fallbackTitle && (
-            <span className="mt-2.5 font-serif-title text-xl font-bold">
+            <span className="mt-3 font-serif-title text-2xl font-bold tracking-tight">
               {fallbackTitle}
             </span>
           )}
           {fallbackSubtitle && (
-            <span className="mt-0.5 text-xs text-[var(--text-secondary)]">
+            <span className="mt-1 text-sm text-[var(--text-secondary)]">
               {fallbackSubtitle}
             </span>
           )}

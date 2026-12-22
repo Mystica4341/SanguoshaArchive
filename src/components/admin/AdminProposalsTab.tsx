@@ -104,17 +104,17 @@ export function AdminProposalsTab({
     <section className="surface-card rounded-2xl p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-serif-title text-xl font-bold text-sky-400 flex items-center gap-2">
+          <h2 className="font-serif-title text-base font-bold text-sky-400 flex items-center gap-2">
             <GitPullRequest className="h-4 w-4" />
             Hàng đợi Đề xuất chỉnh sửa ({proposals.length})
           </h2>
-          <p className="text-sm text-[var(--text-secondary)]">
+          <p className="text-xs text-[var(--text-secondary)]">
             Xem nhanh diff Cũ → Mới, người đề xuất (Tên &amp; Avatar) và duyệt trực tiếp tại đây.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border gold-border bg-[var(--bg-canvas)] p-0.5 text-sm">
+          <div className="inline-flex rounded-lg border gold-border bg-[var(--bg-canvas)] p-0.5 text-xs">
             {(
               [
                 { id: "pending", label: "Chờ duyệt" },
@@ -141,7 +141,7 @@ export function AdminProposalsTab({
           <button
             type="button"
             onClick={() => loadProposals(statusFilter)}
-            className="inline-flex items-center gap-1 rounded-lg border gold-border px-2.5 py-1.5 text-sm hover:bg-[var(--bg-elevated)] cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-lg border gold-border px-2.5 py-1.5 text-xs hover:bg-[var(--bg-elevated)] cursor-pointer"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
@@ -152,12 +152,12 @@ export function AdminProposalsTab({
       </div>
 
       {loading ? (
-        <div className="py-10 text-center text-sm text-[var(--text-secondary)]">
+        <div className="py-10 text-center text-xs text-[var(--text-secondary)]">
           <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-sky-400" />
           Đang tải danh sách đề xuất...
         </div>
       ) : proposals.length === 0 ? (
-        <div className="rounded-xl border border-dashed gold-border py-10 text-center text-sm text-[var(--text-secondary)]">
+        <div className="rounded-xl border border-dashed gold-border py-10 text-center text-xs text-[var(--text-secondary)]">
           {statusFilter === "pending"
             ? "Không có đề xuất chỉnh sửa nào đang chờ duyệt."
             : "Không có đề xuất nào trong mục này."}
@@ -188,7 +188,7 @@ export function AdminProposalsTab({
                       <div className="flex flex-wrap items-center gap-2">
                         <Link
                           href={`/cards/${prop.card.slug}?tab=proposals`}
-                          className="inline-flex items-center gap-1.5 font-serif-title text-xl font-bold text-[var(--accent-gold)] hover:underline"
+                          className="inline-flex items-center gap-1.5 font-serif-title text-base font-bold text-[var(--accent-gold)] hover:underline"
                         >
                           {prop.card.name}
                           <ExternalLink className="h-3.5 w-3.5" />
@@ -216,7 +216,7 @@ export function AdminProposalsTab({
                       </div>
                     )}
 
-                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
                       <UserAvatar
                         name={proposerName}
                         avatarUrl={proposerAvatar}
@@ -236,17 +236,17 @@ export function AdminProposalsTab({
                   </div>
 
                   {prop.status === "pending" ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/40 bg-sky-500/15 px-2.5 py-0.5 text-sm font-semibold text-sky-300">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/40 bg-sky-500/15 px-2.5 py-0.5 text-xs font-semibold text-sky-300">
                       <Clock className="h-3 w-3" />
                       Chờ duyệt
                     </span>
                   ) : prop.status === "approved" ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-sm font-semibold text-emerald-300">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
                       <CheckCircle2 className="h-3 w-3" />
                       Đã duyệt
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-red-400/40 bg-red-500/15 px-2.5 py-0.5 text-sm font-semibold text-red-300">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-red-400/40 bg-red-500/15 px-2.5 py-0.5 text-xs font-semibold text-red-300">
                       <XCircle className="h-3 w-3" />
                       Đã từ chối
                     </span>
@@ -254,7 +254,7 @@ export function AdminProposalsTab({
                 </div>
 
                 {prop.summary && (
-                  <p className="text-sm italic text-[var(--text-secondary)]">
+                  <p className="text-xs italic text-[var(--text-secondary)]">
                     Lý do: &ldquo;{prop.summary}&rdquo;
                   </p>
                 )}
@@ -279,7 +279,7 @@ export function AdminProposalsTab({
                   return (
                     <>
                       {imageNoteItems.length > 0 && (
-                        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 space-y-1.5 text-sm">
+                        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 space-y-1.5 text-xs">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 font-bold text-rose-300">
                               <AlertTriangle className="h-3.5 w-3.5 text-rose-400 shrink-0" />
@@ -288,7 +288,7 @@ export function AdminProposalsTab({
                             {prop.status === "pending" && prop.card?.slug && (
                               <Link
                                 href={`/cards/${prop.card.slug}/edit`}
-                                className="inline-flex items-center gap-1 rounded-md border border-rose-400/40 bg-rose-500/15 px-2 py-0.5 text-sm font-semibold text-rose-200 hover:bg-rose-500/25"
+                                className="inline-flex items-center gap-1 rounded-md border border-rose-400/40 bg-rose-500/15 px-2 py-0.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/25"
                               >
                                 <Edit3 className="h-3 w-3" />
                                 Mở trang Sửa để thay ảnh
@@ -316,7 +316,7 @@ export function AdminProposalsTab({
                 })()}
 
                 {prop.status !== "pending" && prop.reviewer_name && (
-                  <p className="border-t gold-border pt-2 text-sm text-[var(--text-secondary)]">
+                  <p className="border-t gold-border pt-2 text-xs text-[var(--text-secondary)]">
                     {prop.status === "approved" ? "Duyệt bởi" : "Từ chối bởi"}{" "}
                     <strong className="text-[var(--text-primary)]">
                       {prop.reviewer?.display_name || prop.reviewer_name}
@@ -337,13 +337,13 @@ export function AdminProposalsTab({
                         }))
                       }
                       placeholder="Ghi chú duyệt / lý do từ chối (tùy chọn)..."
-                      className="flex-1 min-w-[200px] rounded-lg border gold-border bg-[var(--bg-surface)] px-3 py-1.5 text-sm focus:border-[var(--accent-gold)] focus:outline-none"
+                      className="flex-1 min-w-[200px] rounded-lg border gold-border bg-[var(--bg-surface)] px-3 py-1.5 text-xs focus:border-[var(--accent-gold)] focus:outline-none"
                     />
                     <button
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleReview(prop, "approve")}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-sm font-semibold text-neutral-950 hover:bg-emerald-400 disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-neutral-950 hover:bg-emerald-400 disabled:opacity-50 cursor-pointer"
                     >
                       {isBusy ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -360,7 +360,7 @@ export function AdminProposalsTab({
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleReview(prop, "reject")}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-sm font-semibold text-red-400 hover:bg-red-500/20 disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/20 disabled:opacity-50 cursor-pointer"
                     >
                       <XCircle className="h-3.5 w-3.5" />
                       Từ chối

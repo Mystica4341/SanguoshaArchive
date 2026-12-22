@@ -55,8 +55,8 @@
 }
 
 html {
-  /* +2 notches crisp readable typography uniformly across all pages */
-  font-size: 18px;
+  /* +1 notch balanced readable typography across all pages */
+  font-size: 17px;
 }
 
 body {

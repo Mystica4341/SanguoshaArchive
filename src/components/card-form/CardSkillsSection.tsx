@@ -335,6 +335,12 @@ export function CardSkillsSection({
             fixableCount: 0,
             warningCount: 0,
           };
+          const isMissingFreq =
+            Boolean(skill.frequency) &&
+            !dynamicFrequencies.some((f) => f.name === skill.frequency);
+          const missingTags = skill.tags.filter(
+            (t) => !dynamicTags.some((dt) => dt.name === t)
+          );
           return (
             <div
               key={skill.id}
@@ -423,10 +429,23 @@ export function CardSkillsSection({
                       frequency: e.target.value || null,
                     })
                   }
-                  className="rounded-lg border border-emerald-500/30 bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium focus:border-emerald-400 focus:outline-none"
-                  title="Tần suất / Giới hạn phát động"
+                  className={`rounded-lg border bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium focus:outline-none ${
+                    isMissingFreq
+                      ? "border-rose-500 text-rose-300 focus:border-rose-400"
+                      : "border-emerald-500/30 focus:border-emerald-400"
+                  }`}
+                  title={
+                    isMissingFreq
+                      ? `Tần suất "${skill.frequency}" đã bị xóa khỏi Admin — hãy chọn lại tần suất mới!`
+                      : "Tần suất / Giới hạn phát động"
+                  }
                 >
                   <option value="">Tần suất: Không giới hạn / Không chọn</option>
+                  {isMissingFreq && skill.frequency && (
+                    <option value={skill.frequency}>
+                      ⚠ MISSING: {skill.frequency}
+                    </option>
+                  )}
                   {dynamicFrequencies.map((freq) => (
                     <option key={freq.id} value={freq.name}>
                       {freq.name}
@@ -434,6 +453,31 @@ export function CardSkillsSection({
                   ))}
                 </select>
               </div>
+
+              {(isMissingFreq || missingTags.length > 0) && (
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-rose-500/50 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+                  <span className="font-semibold">
+                    Phát hiện mục đã bị xóa khỏi Admin (MISSING):
+                  </span>
+                  {isMissingFreq && (
+                    <span className="rounded bg-rose-500/25 px-2 py-0.5 font-bold">
+                      Tần suất: {skill.frequency}
+                    </span>
+                  )}
+                  {missingTags.map((mt) => (
+                    <button
+                      key={mt}
+                      type="button"
+                      onClick={() => toggleSkillTag(idx, mt)}
+                      title="Bấm để gỡ tag đã bị xóa này"
+                      className="inline-flex items-center gap-1 rounded bg-rose-500/25 px-2 py-0.5 font-bold hover:bg-rose-500/40 cursor-pointer"
+                    >
+                      Tag: {mt} ×
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Tags */}
               <div className="flex flex-wrap items-center gap-2">

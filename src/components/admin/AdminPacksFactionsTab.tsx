@@ -204,7 +204,7 @@ export function AdminPacksFactionsTab({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Packs */}
         <section className="surface-card rounded-2xl p-5 space-y-4">
-          <h2 className="font-serif-title text-xl font-bold text-[var(--accent-gold)]">
+          <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
             Quản lý Pack ({packs.length})
           </h2>
 
@@ -215,14 +215,14 @@ export function AdminPacksFactionsTab({
               value={packName}
               onChange={(e) => setPackName(e.target.value)}
               placeholder="Tên Pack mới..."
-              className="col-span-4 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1.5 text-sm"
+              className="col-span-4 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs"
             />
             <select
               value={packGameMode}
               onChange={(e) =>
                 setPackGameMode(e.target.value as "guozhan" | "standard")
               }
-              className="col-span-3 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2 py-1.5 text-sm"
+              className="col-span-3 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2 py-1.5 text-xs"
             >
               <option value="guozhan">Quốc Chiến</option>
               <option value="standard">Vương Triều</option>
@@ -232,9 +232,9 @@ export function AdminPacksFactionsTab({
               value={packPrefix}
               onChange={(e) => setPackPrefix(e.target.value)}
               placeholder="Tiền tố"
-              className="col-span-2 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2 py-1.5 text-sm"
+              className="col-span-2 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2 py-1.5 text-xs"
             />
-            <label className="col-span-2 flex items-center justify-center gap-1 text-sm cursor-pointer">
+            <label className="col-span-2 flex items-center justify-center gap-1 text-xs cursor-pointer">
               <input
                 type="checkbox"
                 checked={packIsDiy}
@@ -244,7 +244,7 @@ export function AdminPacksFactionsTab({
             </label>
             <button
               type="submit"
-              className="col-span-1 inline-flex items-center justify-center rounded-lg bg-[var(--accent-gold)] text-[var(--accent-on-primary)] font-semibold text-sm cursor-pointer"
+              className="col-span-1 inline-flex items-center justify-center rounded-lg bg-[var(--accent-gold)] text-[var(--accent-on-primary)] font-semibold text-xs cursor-pointer"
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -254,7 +254,7 @@ export function AdminPacksFactionsTab({
             {packs.map((p) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
+                className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
               >
                 <div className="min-w-0">
                   <span className="font-semibold">{p.name}</span>
@@ -301,7 +301,7 @@ export function AdminPacksFactionsTab({
 
         {/* Factions */}
         <section className="surface-card rounded-2xl p-5 space-y-4">
-          <h2 className="font-serif-title text-xl font-bold text-[var(--accent-gold)]">
+          <h2 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
             Quản lý Thế lực ({factions.length})
           </h2>
 
@@ -315,7 +315,7 @@ export function AdminPacksFactionsTab({
               value={facName}
               onChange={(e) => setFacName(e.target.value)}
               placeholder="Tên thế lực (vd: Thần)"
-              className="col-span-4 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1.5 text-sm"
+              className="col-span-4 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs"
             />
             <input
               type="text"
@@ -323,14 +323,14 @@ export function AdminPacksFactionsTab({
               onChange={(e) => setFacSlug(e.target.value)}
               placeholder="Slug (vd: god, ye)"
               title="Mã slug viết thường dùng tạo mã thẻ tự động (bỏ trống sẽ tự tạo)"
-              className="col-span-3 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1.5 text-sm font-mono"
+              className="col-span-3 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-mono"
             />
             <input
               type="text"
               value={facZh}
               onChange={(e) => setFacZh(e.target.value)}
               placeholder="Hán (神)"
-              className="col-span-2 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1.5 text-sm"
+              className="col-span-2 rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs"
             />
             <input
               type="color"
@@ -340,7 +340,7 @@ export function AdminPacksFactionsTab({
             />
             <button
               type="submit"
-              className="col-span-1 inline-flex items-center justify-center rounded-lg bg-[var(--accent-gold)] text-[var(--accent-on-primary)] font-semibold text-sm cursor-pointer"
+              className="col-span-1 inline-flex items-center justify-center rounded-lg bg-[var(--accent-gold)] text-[var(--accent-on-primary)] font-semibold text-xs cursor-pointer"
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -350,11 +350,11 @@ export function AdminPacksFactionsTab({
             {factions.map((f) => (
               <div
                 key={f.id}
-                className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
+                className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
               >
                 <div className="flex items-center gap-2">
                   <span
-                    className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-sm font-semibold text-white"
+                    className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold text-white"
                     style={{ backgroundColor: f.color_hex }}
                   >
                     {f.name_zh && (
@@ -394,7 +394,7 @@ export function AdminPacksFactionsTab({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="surface-card w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h3 className="font-serif-title text-xl font-bold text-[var(--accent-gold)]">
+              <h3 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
                 Sửa Pack: {editingPack.name}
               </h3>
               <button
@@ -412,7 +412,7 @@ export function AdminPacksFactionsTab({
                 value={editPackName}
                 onChange={(e) => setEditPackName(e.target.value)}
                 placeholder="Tên Pack"
-                className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm"
+                className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs"
               />
               <div className="grid grid-cols-2 gap-2">
                 <select
@@ -420,7 +420,7 @@ export function AdminPacksFactionsTab({
                   onChange={(e) =>
                     setEditPackMode(e.target.value as "guozhan" | "standard")
                   }
-                  className="rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-2 text-sm"
+                  className="rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-2 text-xs"
                 >
                   <option value="guozhan">Quốc Chiến</option>
                   <option value="standard">Vương Triều</option>
@@ -428,7 +428,7 @@ export function AdminPacksFactionsTab({
                 <select
                   value={editPackIsDiy ? "diy" : "official"}
                   onChange={(e) => setEditPackIsDiy(e.target.value === "diy")}
-                  className="rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-2 text-sm"
+                  className="rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-2 text-xs"
                 >
                   <option value="official">Chính thức</option>
                   <option value="diy">DIY</option>
@@ -440,27 +440,27 @@ export function AdminPacksFactionsTab({
                   value={editPackPrefix}
                   onChange={(e) => setEditPackPrefix(e.target.value)}
                   placeholder="Mã tiền tố"
-                  className="rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-2 text-sm font-mono"
+                  className="rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-2 text-xs font-mono"
                 />
                 <input
                   type="number"
                   value={editPackSort}
                   onChange={(e) => setEditPackSort(e.target.value)}
                   placeholder="Thứ tự sắp xếp"
-                  className="rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-2 text-sm"
+                  className="rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-2 text-xs"
                 />
               </div>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setEditingPack(null)}
-                  className="rounded-lg border gold-border px-3 py-1.5 text-sm cursor-pointer"
+                  className="rounded-lg border gold-border px-3 py-1.5 text-xs cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[var(--accent-gold)] px-4 py-1.5 text-sm font-semibold text-[var(--accent-on-primary)] cursor-pointer"
+                  className="rounded-lg bg-[var(--accent-gold)] px-4 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] cursor-pointer"
                 >
                   Lưu Pack
                 </button>
@@ -474,7 +474,7 @@ export function AdminPacksFactionsTab({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="surface-card w-full max-w-sm rounded-2xl p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h3 className="font-serif-title text-xl font-bold text-[var(--accent-gold)]">
+              <h3 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
                 Sửa Thế lực: {editingFaction.name}
               </h3>
               <button
@@ -487,7 +487,7 @@ export function AdminPacksFactionsTab({
             </div>
             <form onSubmit={handleSaveFactionEdit} className="space-y-3">
               <div>
-                <label className="mb-1 block text-sm font-medium text-[var(--text-secondary)]">
+                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
                   Tên thế lực
                 </label>
                 <input
@@ -496,12 +496,12 @@ export function AdminPacksFactionsTab({
                   value={editFacName}
                   onChange={(e) => setEditFacName(e.target.value)}
                   placeholder="Tên thế lực"
-                  className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm"
+                  className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-sm font-medium text-[var(--text-secondary)]">
+                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
                   Slug (dùng tạo mã thẻ tự động, vd: wei, ye, god)
                 </label>
                 <input
@@ -510,7 +510,7 @@ export function AdminPacksFactionsTab({
                   value={editFacSlug}
                   onChange={(e) => setEditFacSlug(e.target.value)}
                   placeholder="vd: ye"
-                  className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-xs font-mono"
                 />
                 {slugify(editFacSlug) && (
                   <p className="mt-1 text-xs text-[var(--text-secondary)]">
@@ -537,7 +537,7 @@ export function AdminPacksFactionsTab({
                   value={editFacZh}
                   onChange={(e) => setEditFacZh(e.target.value)}
                   placeholder="Chữ Hán"
-                  className="rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-2 text-sm"
+                  className="rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-2 text-xs"
                 />
                 <input
                   type="color"
@@ -550,20 +550,20 @@ export function AdminPacksFactionsTab({
                   value={editFacSort}
                   onChange={(e) => setEditFacSort(e.target.value)}
                   placeholder="Thứ tự"
-                  className="rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-2 text-sm"
+                  className="rounded-lg border gold-border bg-[var(--bg-canvas)] px-2.5 py-2 text-xs"
                 />
               </div>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setEditingFaction(null)}
-                  className="rounded-lg border gold-border px-3 py-1.5 text-sm cursor-pointer"
+                  className="rounded-lg border gold-border px-3 py-1.5 text-xs cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[var(--accent-gold)] px-4 py-1.5 text-sm font-semibold text-[var(--accent-on-primary)] cursor-pointer"
+                  className="rounded-lg bg-[var(--accent-gold)] px-4 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] cursor-pointer"
                 >
                   Lưu Thế lực
                 </button>

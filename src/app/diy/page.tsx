@@ -1,5 +1,12 @@
 import { ArchiveBrowser } from "@/components/ArchiveBrowser";
-import { getCards, getFactions, getPacks } from "@/lib/data-service";
+import { buildCardErrorsMap } from "@/lib/card-errors";
+import {
+  getCards,
+  getFactions,
+  getPacks,
+  getPendingImageReportsByCard,
+  getSkillTaxonomy,
+} from "@/lib/data-service";
 import { getCurrentUserWithProfile } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -9,12 +16,27 @@ export const metadata = {
 };
 
 export default async function DiyArchivePage() {
-  const [factions, packs, cards, { profile }] = await Promise.all([
+  const [
+    factions,
+    packs,
+    cards,
+    skillTaxonomy,
+    pendingImageReports,
+    { profile },
+  ] = await Promise.all([
     getFactions(),
     getPacks({ isDiy: true }),
     getCards({ isDiy: true }),
+    getSkillTaxonomy(),
+    getPendingImageReportsByCard(),
     getCurrentUserWithProfile(),
   ]);
+
+  const cardErrorsMap = buildCardErrorsMap(
+    cards,
+    skillTaxonomy,
+    pendingImageReports
+  );
 
   return (
     <ArchiveBrowser
@@ -23,6 +45,7 @@ export default async function DiyArchivePage() {
       factions={factions}
       initialPacks={packs}
       profile={profile}
+      cardErrorsMap={cardErrorsMap}
     />
   );
 }

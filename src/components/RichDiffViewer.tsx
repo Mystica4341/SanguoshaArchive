@@ -104,7 +104,7 @@ function DiffFieldBlock({
   const displayRows = visibleRows.length > 0 ? visibleRows : rows;
 
   return (
-    <div className="rounded-lg border gold-border bg-[var(--bg-surface)] p-3.5 text-sm space-y-2.5">
+    <div className="rounded-lg border gold-border bg-[var(--bg-surface)] p-3.5 text-xs space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-bold text-[var(--accent-gold)]">
           {diff.label}

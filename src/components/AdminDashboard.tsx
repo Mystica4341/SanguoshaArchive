@@ -127,15 +127,15 @@ export function AdminDashboard({
 
   return (
     <div className="space-y-6">
-      <section className="surface-card rounded-2xl px-6 py-5 space-y-4">
-        <div className="flex items-center gap-3">
-          <Shield className="h-6 w-6 text-purple-400 shrink-0" />
-          <h1 className="font-serif-title text-2xl sm:text-3xl font-bold tracking-tight">
+      <section className="surface-card rounded-2xl px-5 py-4 space-y-4">
+        <div className="flex items-center gap-2.5">
+          <Shield className="h-5 w-5 text-purple-400 shrink-0" />
+          <h1 className="font-serif-title text-xl sm:text-2xl font-bold tracking-tight">
             Quản trị
           </h1>
         </div>
 
-        <div className="flex flex-wrap gap-2.5 border-t gold-border pt-4">
+        <div className="flex flex-wrap gap-2 border-t gold-border pt-3.5">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.id;
@@ -144,17 +144,17 @@ export function AdminDashboard({
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                   active
                     ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)] shadow-sm"
                     : "border gold-border text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-3.5 w-3.5" />
                 {t.label}
                 {typeof t.badge === "number" && t.badge > 0 && (
                   <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-bold ${
+                    className={`rounded-full px-1.5 py-0.2 text-[11px] font-bold ${
                       active
                         ? "bg-neutral-950 text-sky-400"
                         : "bg-sky-500 text-neutral-950"
@@ -171,7 +171,7 @@ export function AdminDashboard({
 
       {message && (
         <div
-          className={`flex items-center gap-2.5 rounded-xl border p-4 text-sm font-medium ${
+          className={`flex items-center gap-2 rounded-xl border p-3.5 text-xs font-medium ${
             message.type === "ok"
               ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
               : "border-red-500/40 bg-red-500/10 text-red-400"

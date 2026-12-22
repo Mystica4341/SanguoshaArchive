@@ -745,18 +745,6 @@ export function checkSkillText(
       reason: string;
     }> = [
       {
-        re: /=>|>=/g,
-        replace: () => "≥",
-        confidence: 0.96,
-        reason: 'Chuẩn hóa ký tự so sánh sang "≥"',
-      },
-      {
-        re: /<=/g,
-        replace: () => "≤",
-        confidence: 0.96,
-        reason: 'Chuẩn hóa ký tự so sánh sang "≤"',
-      },
-      {
         re: /hiệu\s+ứng\s+cường\s+hóa/gi,
         replace: () => "Hiệu quả Ứng Biến",
         confidence: 0.95,
@@ -963,7 +951,8 @@ export function checkSkillText(
       if (!part) continue;
       if (isRangeOccupied(occupied, partStart, partEnd)) continue;
 
-      if (/^[+\-≤≥<>]?\d+(?:[.,\-]\d+)?%?$/.test(part)) continue;
+      if (/^[+\-–—=<>≤≥≠!•·~×*→←↑↓]+$/.test(part)) continue;
+      if (/^[+\-≤≥<>=]?\d+(?:[.,\-]\d+)?%?$/.test(part)) continue;
       if (/^[+\-]?[XYZ]$/i.test(part)) continue;
       if (/^[♠♥♣♦]+$/.test(part)) continue;
       if (ALLOWED_TOKEN_SET.has(part.toLowerCase())) continue;
@@ -1062,7 +1051,7 @@ export function checkSkillText(
   const warningCount = issues.length - fixableCount;
   const result: SpellCheckResult = { issues, fixableCount, warningCount };
 
-  if (spellResultCache.size >= 80) {
+  if (spellResultCache.size >= 600) {
     const oldest = spellResultCache.keys().next().value;
     if (oldest) spellResultCache.delete(oldest);
   }

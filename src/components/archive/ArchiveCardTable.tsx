@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { BadgeCheck } from "lucide-react";
+import { AlertTriangle, BadgeCheck } from "lucide-react";
 import type { CardWithRelations } from "@/types/database";
+import {
+  formatCardErrorBadgeLabel,
+  type CardErrorItem,
+} from "@/lib/card-error-types";
 import {
   formatHp,
   GAME_MODE_LABELS,
@@ -12,9 +16,13 @@ import { FactionBadge } from "../FactionBadge";
 
 interface ArchiveCardTableProps {
   cards: CardWithRelations[];
+  cardErrorsMap?: Record<string, CardErrorItem[]>;
 }
 
-export function ArchiveCardTable({ cards }: ArchiveCardTableProps) {
+export function ArchiveCardTable({
+  cards,
+  cardErrorsMap = {},
+}: ArchiveCardTableProps) {
   return (
     <div className="surface-card overflow-x-auto rounded-2xl">
       <table className="w-full text-left text-sm">
@@ -29,11 +37,23 @@ export function ArchiveCardTable({ cards }: ArchiveCardTableProps) {
           </tr>
         </thead>
         <tbody className="divide-y divide-[var(--border-subtle)]">
-          {cards.map((card) => (
-            <tr
-              key={card.id}
-              className="hover:bg-[var(--accent-gold-soft)]/40 transition-colors"
-            >
+          {cards.map((card) => {
+            const cardErrors = cardErrorsMap[card.id] ?? [];
+            const hasErrors = cardErrors.length > 0;
+            const errorBadgeLabel = formatCardErrorBadgeLabel(cardErrors);
+            const errorTooltip = cardErrors
+              .map((e) => `• ${e.message}`)
+              .join("\n");
+
+            return (
+              <tr
+                key={card.id}
+                className={`transition-colors ${
+                  hasErrors
+                    ? "bg-rose-500/[0.06] hover:bg-rose-500/[0.12]"
+                    : "hover:bg-[var(--accent-gold-soft)]/40"
+                }`}
+              >
               <td className="px-4 py-3 whitespace-nowrap">
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-semibold text-[var(--accent-gold)]">
@@ -88,6 +108,15 @@ export function ArchiveCardTable({ cards }: ArchiveCardTableProps) {
                       <BadgeCheck className="h-4 w-4" />
                     </span>
                   )}
+                  {hasErrors && (
+                    <span
+                      className="inline-flex shrink-0 items-center gap-1 rounded border border-rose-500/60 bg-rose-600/90 px-1.5 py-0.5 text-[11px] font-bold text-white"
+                      title={errorTooltip}
+                    >
+                      <AlertTriangle className="h-3 w-3 shrink-0" />
+                      {errorBadgeLabel}
+                    </span>
+                  )}
                 </Link>
                 {card.title && (
                   <div className="text-xs text-[var(--text-secondary)]">
@@ -117,7 +146,8 @@ export function ArchiveCardTable({ cards }: ArchiveCardTableProps) {
                 </div>
               </td>
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>
