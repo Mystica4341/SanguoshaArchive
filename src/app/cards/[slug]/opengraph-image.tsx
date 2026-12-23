@@ -21,7 +21,7 @@ import {
 } from "@/lib/utils";
 
 export const runtime = "nodejs";
-export const revalidate = 600;
+export const dynamic = "force-dynamic";
 export const alt = "Thẻ tướng Tam Quốc Sát Archive";
 export const size = OG_SIZE;
 export const contentType = "image/png";
@@ -76,7 +76,8 @@ export default async function CardOpenGraphImage({
           width: "100%",
           height: "100%",
           display: "flex",
-          background: `radial-gradient(circle at 20% 50%, ${primaryColor}33, transparent 54%), ${OG_THEME.bg}`,
+          backgroundColor: OG_THEME.bg,
+          backgroundImage: `radial-gradient(circle at 20% 50%, ${primaryColor}33, transparent 54%)`,
           color: OG_THEME.textPrimary,
           fontFamily: "Roboto",
           position: "relative",
@@ -91,9 +92,13 @@ export default async function CardOpenGraphImage({
             left: 0,
             right: 0,
             height: 8,
-            background: secondaryColor
-              ? `linear-gradient(90deg, ${primaryColor} 0%, ${primaryColor} 50%, ${secondaryColor} 50%, ${secondaryColor} 100%)`
-              : primaryColor,
+            display: "flex",
+            backgroundColor: primaryColor,
+            ...(secondaryColor
+              ? {
+                  backgroundImage: `linear-gradient(90deg, ${primaryColor} 0%, ${primaryColor} 50%, ${secondaryColor} 50%, ${secondaryColor} 100%)`,
+                }
+              : {}),
           }}
         />
 
@@ -175,7 +180,7 @@ export default async function CardOpenGraphImage({
                       style={{
                         padding: "6px 16px",
                         borderRadius: 999,
-                        background: "rgba(244,63,94,0.18)",
+                        backgroundColor: "rgba(244,63,94,0.18)",
                         border: "1px solid rgba(244,63,94,0.45)",
                         color: "#fb7185",
                         fontSize: 22,
@@ -223,7 +228,7 @@ export default async function CardOpenGraphImage({
                           gap: 4,
                           padding: "12px 16px",
                           borderRadius: 12,
-                          background: OG_THEME.cardSoftBg,
+                          backgroundColor: OG_THEME.cardSoftBg,
                           border: `1px solid ${OG_THEME.borderSubtle}`,
                         }}
                       >

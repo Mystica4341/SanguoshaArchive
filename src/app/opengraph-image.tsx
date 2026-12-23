@@ -15,7 +15,7 @@ import {
 import type { CardImage } from "@/types/database";
 
 export const runtime = "nodejs";
-export const revalidate = 1800;
+export const dynamic = "force-dynamic";
 export const alt = "Tam Quốc Sát Archive — Kho Lưu Trữ & Wiki Thẻ Bài";
 export const size = OG_SIZE;
 export const contentType = "image/png";
@@ -136,7 +136,9 @@ export default async function OpenGraphImage() {
           height: "100%",
           display: "flex",
           flexDirection: "column",
-          background: `radial-gradient(circle at 82% 28%, rgba(187,134,252,0.22), transparent 52%), radial-gradient(circle at 18% 85%, rgba(3,218,198,0.14), transparent 45%), ${OG_THEME.bg}`,
+          backgroundColor: OG_THEME.bg,
+          backgroundImage:
+            "radial-gradient(circle at 82% 28%, rgba(187,134,252,0.22), transparent 52%), radial-gradient(circle at 18% 85%, rgba(3,218,198,0.14), transparent 45%)",
           color: OG_THEME.textPrimary,
           fontFamily: "Roboto",
           position: "relative",
@@ -151,7 +153,7 @@ export default async function OpenGraphImage() {
             justifyContent: "space-between",
             padding: "20px 48px",
             borderBottom: `1px solid ${OG_THEME.borderSubtle}`,
-            background: OG_THEME.navbarBg,
+            backgroundColor: OG_THEME.navbarBg,
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
@@ -160,7 +162,7 @@ export default async function OpenGraphImage() {
                 width: 40,
                 height: 40,
                 borderRadius: 10,
-                background: OG_THEME.primarySoft,
+                backgroundColor: OG_THEME.primarySoft,
                 border: `1px solid ${OG_THEME.primaryBorder}`,
                 display: "flex",
                 alignItems: "center",
@@ -193,11 +195,14 @@ export default async function OpenGraphImage() {
               <div
                 key={tab}
                 style={{
+                  display: "flex",
+                  alignItems: "center",
                   padding: "7px 14px",
                   borderRadius: 8,
                   fontSize: 14,
                   fontWeight: idx === 0 ? 700 : 400,
-                  background: idx === 0 ? OG_THEME.primarySoft : "transparent",
+                  backgroundColor:
+                    idx === 0 ? OG_THEME.primarySoft : "transparent",
                   color: idx === 0 ? OG_THEME.primary : "#b8b8ca",
                   border:
                     idx === 0
@@ -255,6 +260,7 @@ export default async function OpenGraphImage() {
 
             <div
               style={{
+                display: "flex",
                 fontSize: 20,
                 lineHeight: 1.48,
                 color: OG_THEME.textSecondary,
@@ -303,7 +309,7 @@ export default async function OpenGraphImage() {
                       gap: 5,
                       padding: "6px 10px",
                       borderRadius: 8,
-                      background: `${fac.color_hex}28`,
+                      backgroundColor: `${fac.color_hex}28`,
                       border: `1px solid ${fac.color_hex}88`,
                       fontSize: 14,
                       fontWeight: 700,
@@ -315,7 +321,7 @@ export default async function OpenGraphImage() {
                         width: 8,
                         height: 8,
                         borderRadius: 999,
-                        background: fac.color_hex,
+                        backgroundColor: fac.color_hex,
                       }}
                     />
                     <span>{fac.name}</span>

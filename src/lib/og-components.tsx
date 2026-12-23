@@ -33,22 +33,22 @@ export function OgBadge({
 }) {
   const palette: Record<string, CSSProperties> = {
     primary: {
-      background: OG_THEME.primarySoft,
+      backgroundColor: OG_THEME.primarySoft,
       border: `1px solid ${OG_THEME.primaryBorder}`,
       color: OG_THEME.primary,
     },
     secondary: {
-      background: OG_THEME.secondarySoft,
+      backgroundColor: OG_THEME.secondarySoft,
       border: `1px solid ${OG_THEME.secondaryBorder}`,
       color: OG_THEME.secondary,
     },
     neutral: {
-      background: OG_THEME.cardSoftBg,
+      backgroundColor: OG_THEME.cardSoftBg,
       border: `1px solid ${OG_THEME.borderSubtle}`,
       color: "#d4d4e4",
     },
     solid: {
-      background: solidColor ?? OG_THEME.primary,
+      backgroundColor: solidColor ?? OG_THEME.primary,
       border: `1px solid ${solidColor ?? OG_THEME.primary}`,
       color: "#ffffff",
     },
@@ -103,7 +103,7 @@ export function OgPortraitCard({
         overflow: "hidden",
         display: "flex",
         flexDirection: "column",
-        background: OG_THEME.surface,
+        backgroundColor: OG_THEME.surface,
         border: `2px solid ${factionColor}bb`,
         boxShadow: "0 22px 48px rgba(0, 0, 0, 0.66)",
         flexShrink: 0,
@@ -130,7 +130,8 @@ export function OgPortraitCard({
             alignItems: "center",
             justifyContent: "center",
             padding: isLarge ? 24 : 16,
-            background: `radial-gradient(circle at top, ${factionColor}45, ${OG_THEME.surfaceDeep} 75%)`,
+            backgroundColor: OG_THEME.surfaceDeep,
+            backgroundImage: `radial-gradient(circle at top, ${factionColor}45, transparent 75%)`,
           }}
         >
           <span
@@ -211,7 +212,7 @@ export function OgFallbackScreen({
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        background: OG_THEME.bg,
+        backgroundColor: OG_THEME.bg,
         color: OG_THEME.textPrimary,
         fontFamily: "Roboto",
         gap: 12,
