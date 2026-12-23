@@ -20,6 +20,7 @@ import {
   SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS,
 } from "./utils";
 import { MAX_CARD_CHANGELOGS } from "./changelog-retention";
+import { buildCardErrorsMap } from "./card-errors";
 import type {
   CardChangelog,
   CardComment,
@@ -30,9 +31,24 @@ import type {
   Faction,
   ImageProposalNote,
   Pack,
+  Profile,
   SkillTaxonomyItem,
 } from "@/types/database";
+import type { CardErrorItem } from "./card-error-types";
 import type { SkillCandidateCard } from "./skill-links";
+
+export const CARD_RELATIONS_SELECT = `
+  *,
+  faction:factions!cards_faction_id_fkey(*),
+  secondary_faction:factions!cards_secondary_faction_id_fkey(*),
+  pack:packs!cards_pack_id_fkey(*)
+`;
+
+export const CARD_DETAIL_RELATIONS_SELECT = `
+  ${CARD_RELATIONS_SELECT},
+  creator:profiles!cards_created_by_fkey(id, display_name, avatar_url, role),
+  updater:profiles!cards_updated_by_fkey(id, display_name, avatar_url, role)
+`;
 
 /**
  * Rewrite every card image URL to the server-side proxy endpoint.
@@ -304,16 +320,7 @@ export async function getCards(
     if (!supabase) {
       cards = [...DEMO_CARDS];
     } else {
-      let query = supabase
-        .from("cards")
-        .select(
-          `
-          *,
-          faction:factions!cards_faction_id_fkey(*),
-          secondary_faction:factions!cards_secondary_faction_id_fkey(*),
-          pack:packs!cards_pack_id_fkey(*)
-        `
-        );
+      let query = supabase.from("cards").select(CARD_RELATIONS_SELECT);
 
       if (typeof options.isDiy === "boolean") {
         query = query.eq("is_diy", options.isDiy);
@@ -478,16 +485,7 @@ export async function getCardDetailBySlug(slug: string): Promise<{
 
   const { data: cardData, error } = await supabase
     .from("cards")
-    .select(
-      `
-      *,
-      faction:factions!cards_faction_id_fkey(*),
-      secondary_faction:factions!cards_secondary_faction_id_fkey(*),
-      pack:packs!cards_pack_id_fkey(*),
-      creator:profiles!cards_created_by_fkey(id, display_name, avatar_url, role),
-      updater:profiles!cards_updated_by_fkey(id, display_name, avatar_url, role)
-    `
-    )
+    .select(CARD_DETAIL_RELATIONS_SELECT)
     .eq("slug", slug)
     .maybeSingle();
 
@@ -507,12 +505,7 @@ export async function getCardDetailBySlug(slug: string): Promise<{
     (cid) => typeof cid === "string" && cid !== card.id
   );
 
-  const companionSelect = `
-    *,
-    faction:factions!cards_faction_id_fkey(*),
-    secondary_faction:factions!cards_secondary_faction_id_fkey(*),
-    pack:packs!cards_pack_id_fkey(*)
-  `;
+  const companionSelect = CARD_RELATIONS_SELECT;
 
   const [variantsRes, directCompRes, reverseCompRes, logsRes, commentsRes, proposalsRes] =
     await Promise.all([
@@ -587,4 +580,67 @@ export async function getCardDetailBySlug(slug: string): Promise<{
       (proposalsRes.error ? [] : (proposalsRes.data as unknown as CardEditProposal[])) ?? []
     ),
   };
+}
+
+/**
+ * Loads raw card data (with real source image URLs) for server-only Open Graph image
+ * rendering where the watermark is baked before output. Never expose directly to client.
+ */
+export async function getRawCardBySlugForOg(
+  slug: string
+): Promise<CardWithRelations | null> {
+  if (!isSupabaseConfigured()) {
+    return DEMO_CARDS.find((c) => c.slug === slug) ?? null;
+  }
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) return null;
+
+  const { data, error } = await supabase
+    .from("cards")
+    .select(CARD_RELATIONS_SELECT)
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  return data as unknown as CardWithRelations;
+}
+
+/**
+ * Unified server loader shared by Quốc Chiến (`/`), Vương Triều (`/standard`), and DIY (`/diy`).
+ */
+export async function loadArchivePageData(
+  mode: "guozhan" | "standard" | "diy"
+): Promise<{
+  factions: Faction[];
+  packs: Pack[];
+  cards: CardWithRelations[];
+  profile: Profile | null;
+  cardErrorsMap: Record<string, CardErrorItem[]>;
+}> {
+  const filterOpts =
+    mode === "diy" ? { isDiy: true } : { gameMode: mode };
+
+  const [
+    factions,
+    packs,
+    cards,
+    skillTaxonomy,
+    pendingImageReports,
+    { profile },
+  ] = await Promise.all([
+    getFactions(),
+    getPacks(filterOpts),
+    getCards(filterOpts),
+    getSkillTaxonomy(),
+    getPendingImageReportsByCard(),
+    getCurrentUserWithProfile(),
+  ]);
+
+  const cardErrorsMap = buildCardErrorsMap(
+    cards,
+    skillTaxonomy,
+    pendingImageReports
+  );
+
+  return { factions, packs, cards, profile, cardErrorsMap };
 }

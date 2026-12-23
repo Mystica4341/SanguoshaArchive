@@ -7,6 +7,7 @@ import { Footer } from "@/components/Footer";
 import { getCurrentUserWithProfile } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { formatDateVi, isProfileBanned } from "@/lib/utils";
+import { getSiteUrl } from "@/lib/og-utils";
 
 const roboto = Roboto({
   subsets: ["latin", "vietnamese"],
@@ -14,10 +15,26 @@ const roboto = Roboto({
   variable: "--font-sans",
 });
 
+const SITE_TITLE = "Tam Quốc Sát Archive — Kho Lưu Trữ & Wiki Thẻ Bài";
+const SITE_DESC =
+  "Thư viện lưu trữ, phân loại thế lực & pack, so sánh biến thể tướng, wiki cộng đồng và công cụ OCR cho thẻ bài Tam Quốc Sát.";
+
 export const metadata: Metadata = {
-  title: "Tam Quốc Sát Archive — Kho Lưu Trữ & Wiki Thẻ Bài",
-  description:
-    "Thư viện lưu trữ, phân loại thế lực & pack, so sánh biến thể tướng, wiki cộng đồng và công cụ OCR cho thẻ bài Tam Quốc Sát.",
+  metadataBase: new URL(getSiteUrl()),
+  title: SITE_TITLE,
+  description: SITE_DESC,
+  openGraph: {
+    type: "website",
+    locale: "vi_VN",
+    siteName: "Tam Quốc Sát Archive",
+    title: SITE_TITLE,
+    description: SITE_DESC,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESC,
+  },
 };
 
 export default async function RootLayout({

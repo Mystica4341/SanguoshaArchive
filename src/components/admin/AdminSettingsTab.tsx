@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  BookOpen,
   CheckCircle2,
   Cloud,
   Cpu,
   Download,
+  Eye,
+  EyeOff,
   Loader2,
   RefreshCw,
   Save,
@@ -50,6 +53,69 @@ export function AdminSettingsTab({
   } | null>(null);
   const [scanningOrphans, setScanningOrphans] = useState(false);
   const [cleaningOrphans, setCleaningOrphans] = useState(false);
+  const [maintContent, setMaintContent] = useState("");
+  const [maintSource, setMaintSource] = useState<"db" | "local" | "empty">(
+    "empty"
+  );
+  const [maintUpdatedAt, setMaintUpdatedAt] = useState<string | null>(null);
+  const [maintLoading, setMaintLoading] = useState(true);
+  const [maintSaving, setMaintSaving] = useState(false);
+  const [maintOpen, setMaintOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/maintenance", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setMaintContent(typeof data.content === "string" ? data.content : "");
+        setMaintSource(data.source ?? "empty");
+        setMaintUpdatedAt(data.updated_at ?? null);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setMaintLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSaveMaintenance = async (overrideContent?: string) => {
+    const nextText = overrideContent ?? maintContent;
+    setMaintSaving(true);
+    try {
+      const res = await fetch("/api/admin/maintenance", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: nextText }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Lưu sổ tay bảo trì thất bại.");
+      setMaintContent(nextText);
+      setMaintSource("db");
+      setMaintUpdatedAt(data.updated_at ?? new Date().toISOString());
+      onFlash("ok", "Đã lưu MAINTENANCE.md lên DB (chỉ Admin xem & tải được)!");
+    } catch (err) {
+      onFlash(
+        "err",
+        err instanceof Error ? err.message : "Lưu sổ tay bảo trì thất bại."
+      );
+    } finally {
+      setMaintSaving(false);
+    }
+  };
+
+  const handleUploadMaintenanceFile = async (file?: File | null) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      setMaintContent(text);
+      await handleSaveMaintenance(text);
+    } catch {
+      onFlash("err", "Không đọc được tệp Markdown đã chọn.");
+    }
+  };
   const [orphanReport, setOrphanReport] = useState<{
     totalInFolder: number;
     referencedCount: number;
@@ -509,6 +575,126 @@ export function AdminSettingsTab({
               </div>
             )}
           </div>
+        )}
+      </section>
+
+      {/* Admin-only Private Maintenance Handbook (MAINTENANCE.md stored in Supabase, gitignored) */}
+      <section className="surface-card rounded-2xl p-5 space-y-4 lg:col-span-2">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <BookOpen className="h-4 w-4 text-sky-400" />
+              <h2 className="font-serif-title text-base font-bold text-sky-400">
+                Sổ tay Bảo trì (MAINTENANCE.md)
+              </h2>
+            </div>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              Lưu riêng trong DB (không đẩy lên Git, chỉ Admin truy cập được) để bạn xem, sửa nhanh hoặc tải về máy bất cứ lúc nào.
+              {maintSource === "local" && (
+                <span className="ml-1.5 font-semibold text-amber-300">
+                  Đang đọc bản local — bấm &ldquo;Lưu lên DB&rdquo; để đồng bộ lên Vercel!
+                </span>
+              )}
+              {maintSource === "db" && maintUpdatedAt && (
+                <span className="ml-1.5 text-emerald-400">
+                  • Đã lưu trên DB
+                </span>
+              )}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {maintContent && (
+              <a
+                href="/api/admin/maintenance?download=1"
+                download="MAINTENANCE.md"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/45 bg-sky-500/15 px-3.5 py-2 text-xs font-semibold text-sky-300 hover:bg-sky-500/25"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Tải MAINTENANCE.md
+              </a>
+            )}
+            <label className="inline-flex items-center gap-1.5 rounded-lg border gold-border px-3.5 py-2 text-xs font-semibold hover:bg-[var(--bg-elevated)] cursor-pointer">
+              <Upload className="h-3.5 w-3.5 text-[var(--accent-gold)]" />
+              Tải lên (.md)
+              <input
+                type="file"
+                accept=".md,text/markdown,text/plain"
+                disabled={maintSaving}
+                className="hidden"
+                onChange={(e) => {
+                  void handleUploadMaintenanceFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => setMaintOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-lg border gold-border px-3.5 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              {maintOpen ? (
+                <>
+                  <EyeOff className="h-3.5 w-3.5" />
+                  Ẩn nội dung
+                </>
+              ) : (
+                <>
+                  <Eye className="h-3.5 w-3.5" />
+                  Xem / Sửa
+                </>
+              )}
+            </button>
+            {maintSource === "local" && maintContent && (
+              <button
+                type="button"
+                disabled={maintSaving}
+                onClick={() => void handleSaveMaintenance()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3.5 py-2 text-xs font-semibold text-neutral-950 hover:bg-sky-400 disabled:opacity-50 cursor-pointer"
+              >
+                {maintSaving ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Save className="h-3.5 w-3.5" />
+                )}
+                Lưu lên DB
+              </button>
+            )}
+          </div>
+        </div>
+
+        {maintLoading ? (
+          <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Đang tải sổ tay bảo trì...
+          </div>
+        ) : (
+          maintOpen && (
+            <div className="space-y-3 pt-2 border-t gold-border">
+              <textarea
+                rows={16}
+                value={maintContent}
+                onChange={(e) => setMaintContent(e.target.value)}
+                placeholder="Dán nội dung hoặc tải tệp MAINTENANCE.md lên đây..."
+                className="w-full rounded-xl border gold-border bg-[var(--bg-canvas)] p-3.5 font-mono text-xs leading-relaxed focus:border-sky-400 focus:outline-none"
+              />
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={maintSaving}
+                  onClick={() => void handleSaveMaintenance()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-neutral-950 hover:bg-sky-400 disabled:opacity-50 cursor-pointer"
+                >
+                  {maintSaving ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  Lưu lên DB
+                </button>
+              </div>
+            </div>
+          )
         )}
       </section>
     </div>

@@ -1,6 +1,4 @@
 import { NextResponse } from "next/server";
-import path from "node:path";
-import fs from "node:fs/promises";
 import sharp from "sharp";
 import {
   createServerSupabaseClient,
@@ -8,19 +6,13 @@ import {
 } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { DEMO_CARDS } from "@/lib/demo-data";
+import {
+  bakeWatermarkIntoImage,
+  buildCloudinarySizedUrl,
+} from "@/lib/server-image-watermark";
 import type { CardImage } from "@/types/database";
 
 export const runtime = "nodejs";
-
-let cachedWatermarkRaw: Buffer | null = null;
-const watermarkByBoxCache = new Map<string, Buffer>();
-
-async function getWatermarkRaw(): Promise<Buffer> {
-  if (cachedWatermarkRaw) return cachedWatermarkRaw;
-  const wmPath = path.join(process.cwd(), "public", "watermark.png");
-  cachedWatermarkRaw = await fs.readFile(wmPath);
-  return cachedWatermarkRaw;
-}
 
 /**
  * Bucket requested width into fixed sizes so CDN & watermark buffers achieve
@@ -35,129 +27,6 @@ function normalizeTargetWidth(raw: string | null): number | null {
   if (parsed <= 1100) return 1000;
   if (parsed <= 1700) return 1600;
   return null;
-}
-
-/**
- * If the image is hosted on Cloudinary, inject an on-the-fly resize transform
- * (`f_auto,q_auto:best,w_<w>,c_limit`, or `q_auto:low` for 32px LQIP) so our
- * server downloads a tiny payload instead of a multi-megabyte original.
- */
-function buildCloudinarySizedUrl(url: string, width: number | null): string {
-  if (!width) return url;
-  if (!url.includes("res.cloudinary.com/") || !url.includes("/image/upload/")) {
-    return url;
-  }
-  const q = width <= 48 ? "q_auto:low" : "q_auto:best";
-  return url.replace(
-    "/image/upload/",
-    `/image/upload/f_auto,${q},w_${width},c_limit/`
-  );
-}
-
-/**
- * Cache semi-transparent resized watermark PNGs per bounding box so Sharp
- * never repeats pixel-by-pixel alpha manipulation on subsequent requests.
- */
-async function getPreparedWatermark(
-  targetW: number,
-  targetH: number
-): Promise<Buffer> {
-  // Quantize to 20px steps to keep cache tiny while matching aspect ratios cleanly
-  const qW = Math.max(120, Math.round(targetW / 20) * 20);
-  const qH = Math.max(120, Math.round(targetH / 20) * 20);
-  const key = `${qW}x${qH}`;
-
-  const cached = watermarkByBoxCache.get(key);
-  if (cached) return cached;
-
-  const wmRaw = await getWatermarkRaw();
-  const wmResized = await sharp(wmRaw)
-    .resize(qW, qH, {
-      fit: "inside",
-      withoutEnlargement: false,
-    })
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-
-  const wmPixels = wmResized.data;
-  const opacity = 0.55;
-  for (let i = 3; i < wmPixels.length; i += 4) {
-    wmPixels[i] = Math.round(wmPixels[i] * opacity);
-  }
-
-  const wmSemiTransparent = await sharp(wmPixels, {
-    raw: {
-      width: wmResized.info.width,
-      height: wmResized.info.height,
-      channels: 4,
-    },
-  })
-    .png({ compressionLevel: 6 })
-    .toBuffer();
-
-  if (watermarkByBoxCache.size >= 32) {
-    const oldestKey = watermarkByBoxCache.keys().next().value;
-    if (oldestKey) watermarkByBoxCache.delete(oldestKey);
-  }
-  watermarkByBoxCache.set(key, wmSemiTransparent);
-  return wmSemiTransparent;
-}
-
-/**
- * Resize (if non-Cloudinary) and bake watermark.png across the center of the card image
- * at 55% opacity. Outputs ultra-crisp WebP for web viewing, or high-quality JPEG for downloads.
- */
-async function bakeWatermarkIntoImage(
-  sourceBuffer: Buffer,
-  options: { targetWidth: number | null; forDownload: boolean }
-): Promise<{ buffer: Buffer; contentType: string; ext: string }> {
-  let pipeline = sharp(sourceBuffer).rotate();
-  const meta = await pipeline.metadata();
-  let width = meta.width ?? 1200;
-  let height = meta.height ?? 1640;
-
-  if (options.targetWidth && width > options.targetWidth) {
-    const scale = options.targetWidth / width;
-    width = options.targetWidth;
-    height = Math.max(1, Math.round(height * scale));
-    pipeline = pipeline.resize(width, height, {
-      fit: "inside",
-      withoutEnlargement: true,
-    });
-  }
-
-  const wmBuffer = await getPreparedWatermark(
-    Math.round(width * 0.92),
-    Math.round(height * 0.92)
-  );
-
-  const composited = pipeline.composite([
-    {
-      input: wmBuffer,
-      gravity: "center",
-    },
-  ]);
-
-  if (options.forDownload) {
-    const buffer = await composited
-      .jpeg({ quality: 92, mozjpeg: true })
-      .toBuffer();
-    return {
-      buffer,
-      contentType: "image/jpeg",
-      ext: "jpg",
-    };
-  }
-
-  const buffer = await composited
-    .webp({ quality: 88, effort: 4 })
-    .toBuffer();
-  return {
-    buffer,
-    contentType: "image/webp",
-    ext: "webp",
-  };
 }
 
 export async function GET(

@@ -826,23 +826,6 @@ export function checkSkillText(
         });
       }
     }
-
-    // Editorial review warning ("cho" vs "lên" on card use / damage)
-    const choVsLenRe =
-      /(?:sử\s+dụng\s+\[[^\]]+\]|gây\s+(?:\d+|X)\s+Sát\s+thương(?:\s+(?:Hỏa|Lôi))?)\s+(cho)\b/gi;
-    let clm: RegExpExecArray | null;
-    while ((clm = choVsLenRe.exec(text)) !== null) {
-      const choOffset = clm.index + clm[0].length - clm[1].length;
-      addIssue({
-        start: choOffset,
-        end: choOffset + clm[1].length,
-        original: clm[1],
-        suggestion: null,
-        kind: "format",
-        confidence: 0.7,
-        reason: 'Xem xét đổi "cho" → "lên" khi dùng bài hoặc gây Sát thương',
-      });
-    }
   }
 
   // ==================== PASS 3: Formatting, Spacing & Bracket Integrity ====================

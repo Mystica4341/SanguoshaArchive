@@ -12,6 +12,9 @@
 /coverage
 /test-ocr
 
+# local personal docs
+/MAINTENANCE.md
+
 # next.js
 /.next/
 /.next-verify/
