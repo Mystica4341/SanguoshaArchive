@@ -9,8 +9,10 @@ import {
   type ResolvedSkillRef,
 } from "@/lib/skill-link-types";
 import {
+  formatCardCode,
   formatDateVi,
   formatHp,
+  formatPackNumber,
   GENDER_LABELS,
   getPrimaryImage,
   SKILL_TAG_DEFAULT_COLORS,
@@ -117,12 +119,12 @@ export function CardInfoPanel({
         )}
         {card.card_code && (
           <span className="rounded-md border gold-border px-2.5 py-1 font-mono text-xs">
-            {card.card_code}
+            {formatCardCode(card.card_code)}
           </span>
         )}
         {card.pack_number && (
           <span className="rounded-md border gold-border px-2.5 py-1 font-mono text-xs text-[var(--text-secondary)]">
-            STT #{card.pack_number}
+            STT #{formatPackNumber(card.pack_number)}
           </span>
         )}
         {effectiveVerified && (

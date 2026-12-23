@@ -407,20 +407,32 @@ def recognize_chinese_full_boxes(
 def _segment_horizontal_lines_cv(gray: np.ndarray) -> List[Tuple[int, int, int, int]]:
     """
     Robust valley-based horizontal text-line segmenter for Sanguosha skill boxes & crops.
-    Uses peak-relative ink density (ignores stray border dots & descender/accent touches)
-    so multi-line Vietnamese paragraphs NEVER collapse into a single tall block for VietOCR!
+    Uses local morphological background subtraction so translucent dark artwork shadows
+    (like Tào Hồng's armor behind the skill box) NEVER merge multiple text lines into
+    one tall block, and caps single-line height so stacked lines are always cleanly split!
     """
     h, w = gray.shape[:2]
     if h < 8 or w < 8:
         return []
 
     margin_x = min(10, w // 20)
-    inner = gray[:, margin_x : max(margin_x + 4, w - margin_x)]
+    # Local morphological closing estimates the smooth background under text strokes (<0.5ms)
+    k_size = max(15, min(27, (min(h, w) // 5) | 1))
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_size, k_size))
+    local_bg = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, kernel)
+    contrast = cv2.subtract(local_bg, gray)
 
-    bg_lum = float(np.percentile(inner, 88))
-    ink_thresh = min(165.0, max(95.0, bg_lum * 0.68))
-    ink_inner = (inner < ink_thresh).astype(np.uint8)
-    ink_full = (gray < ink_thresh).astype(np.uint8)
+    # True text strokes stand out against local background (contrast >= 42) AND are reasonably dark
+    bg_lum = float(np.percentile(gray[:, margin_x : max(margin_x + 4, w - margin_x)], 88))
+    abs_thresh = min(180.0, max(105.0, bg_lum * 0.78))
+    ink_full = ((contrast >= 40) & (gray < abs_thresh)).astype(np.uint8)
+    # Fallback for tiny / flat-contrast crops (e.g. tight binary strips)
+    if int(ink_full.sum()) < 20:
+        fallback_t = min(165.0, max(95.0, bg_lum * 0.68))
+        ink_full = (gray < fallback_t).astype(np.uint8)
+
+    ink_inner = ink_full[:, margin_x : max(margin_x + 4, w - margin_x)]
+    inner_w = max(1, ink_inner.shape[1])
 
     row_counts = ink_inner.sum(axis=1).astype(np.float32)
     if h >= 5:
@@ -430,11 +442,23 @@ def _segment_horizontal_lines_cv(gray: np.ndarray) -> List[Tuple[int, int, int, 
     else:
         row_smooth = row_counts
 
+    # Suppress any stray solid horizontal frame bar at the very top/bottom edge (e.g. Tào Nhân banner border)
+    for edge_y in range(min(14, h // 4)):
+        if row_counts[edge_y] > inner_w * 0.78:
+            row_smooth[edge_y] = 0.0
+            ink_full[edge_y, :] = 0
+            ink_inner[edge_y, :] = 0
+    for edge_y in range(max(0, h - min(14, h // 4)), h):
+        if row_counts[edge_y] > inner_w * 0.78:
+            row_smooth[edge_y] = 0.0
+            ink_full[edge_y, :] = 0
+            ink_inner[edge_y, :] = 0
+
     max_row = float(row_smooth.max())
     if max_row < 6.0:
         return []
 
-    core_thresh = max(10.0, min(max_row * 0.16, float(inner.shape[1]) * 0.035))
+    core_thresh = max(10.0, min(max_row * 0.18, float(inner_w) * 0.04))
     is_core = row_smooth >= core_thresh
 
     raw_cores: List[List[int]] = []
@@ -462,7 +486,10 @@ def _segment_horizontal_lines_cv(gray: np.ndarray) -> List[Tuple[int, int, int, 
     heights = [b - a + 1 for a, b in cores]
     max_h = max(heights)
     tall = sorted([ht for ht in heights if ht >= max(8, int(max_h * 0.45))])
-    ref_h = tall[len(tall) // 2] if tall else max_h
+    raw_ref_h = tall[len(tall) // 2] if tall else max_h
+    # Never allow a merged multi-line blob to inflate `ref_h` past realistic single-line height!
+    max_single_line_h = max(24, min(58, int(round(w * 0.068))))
+    ref_h = min(raw_ref_h, max_single_line_h)
     min_core_h = max(8, int(ref_h * 0.42))
 
     split_cores: List[List[int]] = []
@@ -470,12 +497,12 @@ def _segment_horizontal_lines_cv(gray: np.ndarray) -> List[Tuple[int, int, int, 
         bh = b - a + 1
         if bh < min_core_h:
             continue
-        if bh > max(48, int(ref_h * 1.85)):
+        if bh > max(44, int(ref_h * 1.65)):
             queue = [[a, b]]
             while queue:
                 ca, cb = queue.pop(0)
                 ch = cb - ca + 1
-                if ch <= max(46, int(ref_h * 1.75)):
+                if ch <= max(44, int(ref_h * 1.65)):
                     split_cores.append([ca, cb])
                     continue
                 lo = ca + int(ch * 0.28)

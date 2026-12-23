@@ -25,7 +25,10 @@ from .engines import (
     recognize_vietnamese_line,
     recognize_vietnamese_lines_batch,
 )
-from .spell_corrector import correct_vietnamese_text
+from .spell_corrector import (
+    correct_vietnamese_text,
+    correct_vietnamese_texts_batch,
+)
 from .suit_detector import DetectedSuit, detect_suits_and_erase, merge_suits_into_lines
 
 FACTION_CODE_TO_SLUG = {
@@ -999,12 +1002,16 @@ def _crop_and_ocr_skill_desc(
     if guillemet_tokens:
         cleaned[guillemet_erase > 0] = 255
 
-    # Smooth min(R, G, B+12) makes black/red/blue/green Sanguosha text crisp on pure white
-    val = np.minimum(
+    # Smooth min(R, G, B+12) + local morphological background normalization turns shaded
+    # translucent artwork backgrounds (e.g. Tào Hồng's armor) pure crisp white while keeping text razor-sharp!
+    val_u8 = np.minimum(
         np.minimum(cleaned[:, :, 0], cleaned[:, :, 1]),
         np.minimum(255, cleaned[:, :, 2].astype(np.int16) + 12).astype(np.uint8),
-    ).astype(np.float32)
-    gray = np.clip((val - 15.0) / 165.0 * 255.0, 0.0, 255.0).astype(np.uint8)
+    )
+    k_bg = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25))
+    local_bg = cv2.morphologyEx(val_u8, cv2.MORPH_CLOSE, k_bg).astype(np.float32)
+    norm_val = np.clip((val_u8.astype(np.float32) / np.maximum(local_bg, 45.0)) * 255.0, 0.0, 255.0)
+    gray = np.clip((norm_val - 28.0) / 188.0 * 255.0, 0.0, 255.0).astype(np.uint8)
     padded = cv2.copyMakeBorder(gray, pad_y, pad_y, pad_x, pad_x, cv2.BORDER_CONSTANT, value=255)
     pil_in = Image.fromarray(padded).convert("RGB")
 
@@ -1288,19 +1295,26 @@ def auto_extract_card(
         ]
         raw_pill_names = recognize_vietnamese_lines_batch(pill_imgs)
 
-        skills: List[Dict[str, Any]] = []
+        raw_entries: List[Tuple[int, Dict[str, Any], str, str]] = []
         for idx, band in enumerate(bands):
             raw_sk_name = raw_pill_names[idx] if idx < len(raw_pill_names) else ""
             sk_name = _clean_viet_skill_name(raw_sk_name, f"Kỹ năng {idx + 1}")
             raw_desc, _suits = _crop_and_ocr_skill_desc(rgb, band, result["gameMode"])
             sk_desc = _clean_desc(raw_desc)
-            if ai_spell_fix and len(sk_desc) >= 6:
-                try:
-                    # Fast greedy num_beams=1 during Auto-Fill (standalone Sửa AI uses num_beams=2)
-                    sk_desc = correct_vietnamese_text(sk_desc, num_beams=1)["text"]
-                except Exception:
-                    pass
+            raw_entries.append((idx, band, sk_name, sk_desc))
 
+        if ai_spell_fix and raw_entries:
+            try:
+                fixed_descs = correct_vietnamese_texts_batch(
+                    [e[3] for e in raw_entries], num_beams=1
+                )
+            except Exception:
+                fixed_descs = [e[3] for e in raw_entries]
+        else:
+            fixed_descs = [e[3] for e in raw_entries]
+
+        skills: List[Dict[str, Any]] = []
+        for (idx, band, sk_name, _orig_desc), sk_desc in zip(raw_entries, fixed_descs):
             if len(sk_desc) > 2 or len(sk_name) > 1:
                 tags = _detect_tags(sk_desc, custom_tags)
                 if band["is_derivative"] and "Diễn Sinh Kỹ" not in tags:

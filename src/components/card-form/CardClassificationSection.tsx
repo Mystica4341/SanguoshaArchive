@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import type { Faction, Pack } from "@/types/database";
+import { formatCardCode, formatPackNumber } from "@/lib/utils";
 
 interface CardClassificationSectionProps {
   gameMode: "guozhan" | "standard";
@@ -253,13 +254,17 @@ export function CardClassificationSection({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-            Số thứ tự trong Pack (tự nhập — vd: 1, 14, 15a)
+            Số thứ tự trong Pack (tự đệm 3 chữ số — vd: 001, 014, 015a)
           </label>
           <input
             type="text"
             value={packNumber}
             onChange={(e) => setPackNumber(e.target.value)}
-            placeholder="vd: 14"
+            onBlur={(e) => {
+              const formatted = formatPackNumber(e.target.value);
+              if (formatted !== packNumber) setPackNumber(formatted);
+            }}
+            placeholder="vd: 014"
             className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm font-mono focus:border-[var(--accent-gold)] focus:outline-none"
           />
         </div>
@@ -290,6 +295,10 @@ export function CardClassificationSection({
             onChange={(e) => {
               setAutoCardCode(false);
               setCardCode(e.target.value);
+            }}
+            onBlur={(e) => {
+              const formatted = formatCardCode(e.target.value);
+              if (formatted !== cardCode) setCardCode(formatted);
             }}
             placeholder={generatedCardCode || "vd: WEI 014"}
             className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-2 text-sm font-mono focus:border-[var(--accent-gold)] focus:outline-none"

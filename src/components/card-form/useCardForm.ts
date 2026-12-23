@@ -13,6 +13,9 @@ import type {
   SkillTaxonomyItem,
 } from "@/types/database";
 import {
+  ensureSkillEndingPeriod,
+  formatCardCode,
+  formatPackNumber,
   getEffectiveGameMode,
   normalizeName,
   SKILL_FREQUENCY_OPTIONS,
@@ -119,8 +122,12 @@ export function useCardForm({
   const [packId, setPackId] = useState(
     initialCard?.pack_id ?? visiblePacks[0]?.id ?? initialPacks[0]?.id ?? ""
   );
-  const [cardCode, setCardCode] = useState(initialCard?.card_code ?? "");
-  const [packNumber, setPackNumber] = useState(initialCard?.pack_number ?? "");
+  const [cardCode, setCardCode] = useState(() =>
+    formatCardCode(initialCard?.card_code)
+  );
+  const [packNumber, setPackNumber] = useState(() =>
+    formatPackNumber(initialCard?.pack_number)
+  );
   const [autoCardCode, setAutoCardCode] = useState<boolean>(true);
   const hasMountedCodeRef = useRef(false);
 
@@ -237,11 +244,8 @@ export function useCardForm({
       : primaryCode;
     const modePrefix = gameMode === "guozhan" ? "G." : "";
 
-    const rawNum = packNumber.trim();
-    if (!rawNum) return "";
-    const formattedNum = rawNum.replace(/^(\d+)/, (digits) =>
-      digits.padStart(3, "0")
-    );
+    const formattedNum = formatPackNumber(packNumber);
+    if (!formattedNum) return "";
     return `${modePrefix}${facPrefix} ${formattedNum}`;
   }, [factions, factionId, secondaryFactionId, packNumber, gameMode]);
 
@@ -273,6 +277,7 @@ export function useCardForm({
         parsed.skills.map((s, idx) => ({
           ...s,
           id: `ocr-${Date.now()}-${idx}`,
+          description: ensureSkillEndingPeriod(s.description),
         }))
       );
     }
@@ -360,10 +365,13 @@ export function useCardForm({
       setSecondaryFactionId("");
     }
 
-    if (extracted.packNumber) setPackNumber(extracted.packNumber);
+    if (extracted.packNumber) {
+      setPackNumber(formatPackNumber(extracted.packNumber));
+    }
     if (extracted.cardCode) {
-      setCardCode(extracted.cardCode);
-      filledItems.push(`Mã ${extracted.cardCode}`);
+      const formattedCode = formatCardCode(extracted.cardCode);
+      setCardCode(formattedCode);
+      filledItems.push(`Mã ${formattedCode}`);
     }
     if (extracted.name) {
       setName(extracted.name);
@@ -390,7 +398,12 @@ export function useCardForm({
 
     if (extracted.skills.length > 0) {
       setSkillsExternalNonce((n) => n + 1);
-      setSkills(extracted.skills);
+      setSkills(
+        extracted.skills.map((s) => ({
+          ...s,
+          description: ensureSkillEndingPeriod(s.description),
+        }))
+      );
       filledItems.push(`${extracted.skills.length} kỹ năng`);
     }
 
@@ -604,7 +617,7 @@ export function useCardForm({
         id: s.id || `sk-${i + 1}`,
         name: s.name.trim() || `Kỹ năng ${i + 1}`,
         name_zh: s.name_zh?.trim() || null,
-        description: s.description.trim(),
+        description: ensureSkillEndingPeriod(s.description.trim()),
       }));
 
     const parsedHp = hp.trim() ? parseFloat(hp) : null;
@@ -702,8 +715,8 @@ export function useCardForm({
         faction_id: factionId,
         secondary_faction_id: secondaryFactionId || null,
         pack_id: packId,
-        card_code: cardCode.trim() || null,
-        pack_number: packNumber.trim() || null,
+        card_code: formatCardCode(cardCode) || null,
+        pack_number: formatPackNumber(packNumber) || null,
         hp: parsedHp && !Number.isNaN(parsedHp) ? parsedHp : null,
         hp_max: parsedHpMax && !Number.isNaN(parsedHpMax) ? parsedHpMax : null,
         gender,

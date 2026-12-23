@@ -12,7 +12,9 @@ import {
 } from "lucide-react";
 import type { CardWithRelations, SkillTaxonomyItem } from "@/types/database";
 import {
+  formatCardCode,
   formatHp,
+  formatPackNumber,
   getPrimaryImage,
   SKILL_TAG_DEFAULT_COLORS,
   SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS,
@@ -252,7 +254,10 @@ export function CompareClient({
                 Mã / STT
               </span>
               <span className="font-mono font-semibold">
-                {card.card_code || (card.pack_number ? `#${card.pack_number}` : "—")}
+                {formatCardCode(card.card_code) ||
+                  (card.pack_number
+                    ? `#${formatPackNumber(card.pack_number)}`
+                    : "—")}
               </span>
             </div>
           </div>
@@ -414,7 +419,7 @@ export function CompareClient({
               {cards.map((c) => (
                 <option key={c.id} value={c.slug}>
                   {c.name} — {c.pack?.name} {c.is_diy ? "[DIY]" : ""}{" "}
-                  {c.card_code ? `(${c.card_code})` : ""}
+                  {c.card_code ? `(${formatCardCode(c.card_code)})` : ""}
                 </option>
               ))}
             </select>
@@ -454,7 +459,7 @@ export function CompareClient({
               {rightOptions.map((c) => (
                 <option key={c.id} value={c.slug}>
                   {c.name} — {c.pack?.name} {c.is_diy ? "[DIY]" : ""}{" "}
-                  {c.card_code ? `(${c.card_code})` : ""}
+                  {c.card_code ? `(${formatCardCode(c.card_code)})` : ""}
                 </option>
               ))}
             </select>

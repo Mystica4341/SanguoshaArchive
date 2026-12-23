@@ -258,3 +258,48 @@ export const GENDER_LABELS: Record<string, string> = {
   female: "Nữ",
   unknown: "Không rõ",
 };
+
+/**
+ * Formats a pack sequence number so its leading numeric portion has at least 3 digits (XXX).
+ * Examples: "1" -> "001", "14" -> "014", "15a" -> "015a", "0101" -> "0101".
+ */
+export function formatPackNumber(value?: string | null): string {
+  const raw = (value ?? "").trim();
+  if (!raw) return "";
+  return raw.replace(/^(\d+)/, (digits) =>
+    digits.length < 3 ? digits.padStart(3, "0") : digits
+  );
+}
+
+/**
+ * Formats the trailing number segment of a card code to at least 3 digits (XXX).
+ * Examples: "G.WU 5" -> "G.WU 005", "G.WEI 14a" -> "G.WEI 014a", "TRẬN-01" -> "TRẬN-001".
+ */
+export function formatCardCode(value?: string | null): string {
+  const raw = (value ?? "").trim();
+  if (!raw) return "";
+  return raw.replace(
+    /(^|[\s\-_.])(\d+)([A-Za-z]?)$/,
+    (_, sep: string, digits: string, suffix: string) => {
+      const padded = digits.length < 3 ? digits.padStart(3, "0") : digits;
+      return `${sep}${padded}${suffix}`;
+    }
+  );
+}
+
+/**
+ * Ensures a skill description ends with a period on its final line.
+ * - Multi-line descriptions: only adjusts the very last line.
+ * - Preserves text already ending in `.`, `!`, `?`, `…`, `。` or `. (...)`.
+ * - Replaces stray trailing `,` or `;` on the final line with `.`.
+ */
+export function ensureSkillEndingPeriod(text?: string | null): string {
+  const raw = (text ?? "").replace(/[ \t]+$/gm, "").trimEnd();
+  if (!raw.trim()) return raw;
+  if (/[.!?…。]$/.test(raw)) return raw;
+  if (/\.\s*\([^()\n]+\)$/.test(raw)) return raw;
+  if (/[,;]$/.test(raw)) {
+    return `${raw.slice(0, -1)}.`;
+  }
+  return `${raw}.`;
+}

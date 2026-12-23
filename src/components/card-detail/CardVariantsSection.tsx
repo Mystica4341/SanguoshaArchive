@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { GitCompare, Users } from "lucide-react";
 import type { CardWithRelations } from "@/types/database";
-import { formatHp, getPrimaryImage } from "@/lib/utils";
+import {
+  formatCardCode,
+  formatHp,
+  formatPackNumber,
+  getPrimaryImage,
+} from "@/lib/utils";
 
 interface CardVariantsSectionProps {
   card: CardWithRelations;
@@ -87,7 +92,9 @@ export function CardVariantsSection({
                         v.extra_metadata?.hp_mode ?? "standard",
                         true
                       )}{" "}
-                      máu • {v.card_code || `#${v.pack_number || "—"}`}
+                      máu •{" "}
+                      {formatCardCode(v.card_code) ||
+                        `#${formatPackNumber(v.pack_number) || "—"}`}
                     </p>
                   </div>
                 </Link>

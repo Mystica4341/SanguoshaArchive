@@ -12,7 +12,12 @@ import {
   X,
 } from "lucide-react";
 import type { CardWithRelations } from "@/types/database";
-import { GAME_MODE_LABELS, getEffectiveGameMode } from "@/lib/utils";
+import {
+  formatCardCode,
+  formatPackNumber,
+  GAME_MODE_LABELS,
+  getEffectiveGameMode,
+} from "@/lib/utils";
 
 interface CardQrModalProps {
   open: boolean;
@@ -106,8 +111,10 @@ async function renderStyledQrCardDataUrl(
     ? `${card.faction?.name ?? ""} / ${card.secondary_faction.name}`
     : card.faction?.name ?? "";
   const codeLabel =
-    card.card_code ||
-    (card.pack_number ? `#${card.pack_number}` : card.pack?.name || "");
+    formatCardCode(card.card_code) ||
+    (card.pack_number
+      ? `#${formatPackNumber(card.pack_number)}`
+      : card.pack?.name || "");
   const modeLabel = GAME_MODE_LABELS[getEffectiveGameMode(card.pack?.game_mode)];
 
   ctx.font = "700 24px system-ui, -apple-system, 'Segoe UI', sans-serif";

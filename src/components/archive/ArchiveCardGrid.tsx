@@ -22,7 +22,9 @@ import {
   type CardErrorItem,
 } from "@/lib/card-error-types";
 import {
+  formatCardCode,
   formatHp,
+  formatPackNumber,
   GAME_MODE_LABELS,
   getEffectiveGameMode,
   getPrimaryImage,
@@ -344,7 +346,8 @@ export function ArchiveCardGrid({
                   />
                   {(card.card_code || card.pack_number) && (
                     <span className="rounded-md bg-black/80 px-2 py-0.5 font-mono text-xs font-semibold text-[#bb86fc] backdrop-blur-sm shadow-sm">
-                      {card.card_code || `#${card.pack_number}`}
+                      {formatCardCode(card.card_code) ||
+                        `#${formatPackNumber(card.pack_number)}`}
                     </span>
                   )}
                 </div>
@@ -427,7 +430,7 @@ export function ArchiveCardGrid({
                 </span>
                 {card.pack_number && (
                   <span className="rounded border gold-border px-2 py-0.5 font-mono text-xs text-[var(--text-secondary)]">
-                    STT: {card.pack_number}
+                    STT: {formatPackNumber(card.pack_number)}
                   </span>
                 )}
               </div>

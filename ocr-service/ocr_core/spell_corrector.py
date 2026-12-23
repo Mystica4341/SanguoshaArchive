@@ -363,3 +363,116 @@ def correct_vietnamese_text(text: str, num_beams: int = 2) -> Dict[str, Any]:
         "durationMs": int((time.perf_counter() - t0) * 1000),
         "model": MODEL_ID,
     }
+
+
+def _has_ocr_repetition_loop(text: str) -> bool:
+    """Detect degenerate VietOCR decoder repetition loops (e.g. 'thi thi thi thi thi')."""
+    words = text.lower().split()
+    if len(words) < 8:
+        return False
+    run = 1
+    for i in range(1, len(words)):
+        if words[i] == words[i - 1]:
+            run += 1
+            if run >= 5:
+                return True
+        else:
+            run = 1
+    return False
+
+
+def correct_vietnamese_texts_batch(
+    texts: List[str], num_beams: int = 1
+) -> List[str]:
+    """
+    Batched CPU inference across all skills of a card in ONE single `model.generate(...)` call.
+    Significantly faster than sequential per-skill calls on 2-3 skill cards while keeping
+    identical Sanguosha token protection & punctuation preservation.
+    """
+    if not texts:
+        return []
+
+    # Prepare line-level items across all input texts
+    line_slots: List[List[str]] = [t.split("\n") if t else [""] for t in texts]
+    jobs: List[Tuple[int, int, str, str, str, List[Tuple[str, str]]]] = []
+
+    for ti, lines in enumerate(line_slots):
+        for li, line in enumerate(lines):
+            stripped = line.strip()
+            if len(stripped) < 6 or _has_ocr_repetition_loop(stripped):
+                continue
+
+            bullet_prefix = ""
+            m_bul = re.match(r"^([•\-]\s+)", stripped)
+            if m_bul:
+                bullet_prefix = "• "
+                body = stripped[m_bul.end() :].strip()
+            else:
+                body = stripped
+
+            if len(body) < 3:
+                continue
+
+            pre_fixed = apply_sanguosha_glossary(body)
+            protected, mapping = _protect_tokens(pre_fixed)
+            non_code_words = [
+                w for w in re.findall(r"[A-Za-zÀ-Ỹà-ỹđĐ]+", protected) if len(w) >= 1
+            ]
+            if not non_code_words:
+                line_slots[ti][li] = f"{bullet_prefix}{pre_fixed}"
+                continue
+
+            jobs.append((ti, li, bullet_prefix, pre_fixed, protected, mapping))
+
+    if not jobs:
+        return ["\n".join(lines) for lines in line_slots]
+
+    tokenizer, model = get_spell_corrector()
+    import torch
+
+    protected_batch = [j[4] for j in jobs]
+    inputs = tokenizer(
+        protected_batch,
+        return_tensors="pt",
+        padding=True,
+        truncation=True,
+        max_length=256,
+    )
+    in_len = int(inputs["input_ids"].shape[1])
+    max_new = min(256, max(24, int(in_len * 1.35) + 12))
+
+    gen_kwargs: Dict[str, Any] = {
+        "max_new_tokens": max_new,
+        "num_beams": max(1, int(num_beams)),
+        "do_sample": False,
+    }
+    if gen_kwargs["num_beams"] > 1:
+        gen_kwargs["early_stopping"] = True
+
+    with torch.no_grad():
+        outputs = model.generate(**inputs, **gen_kwargs)
+
+    decoded_batch = tokenizer.batch_decode(outputs, skip_special_tokens=True)
+
+    for (ti, li, bullet_prefix, pre_fixed, protected, mapping), decoded_raw in zip(
+        jobs, decoded_batch
+    ):
+        decoded = decoded_raw.strip()
+        if (
+            not decoded
+            or len(decoded) < len(protected) * 0.55
+            or len(decoded) > len(protected) * 1.50
+        ):
+            line_slots[ti][li] = f"{bullet_prefix}{pre_fixed}"
+            continue
+
+        restored, ok = _restore_tokens(decoded, mapping)
+        if not ok:
+            line_slots[ti][li] = f"{bullet_prefix}{pre_fixed}"
+            continue
+
+        merged = _merge_words_preserving_punctuation(pre_fixed, restored)
+        merged = apply_sanguosha_glossary(merged)
+        line_slots[ti][li] = f"{bullet_prefix}{merged}"
+
+    return ["\n".join(lines) for lines in line_slots]

@@ -9,7 +9,9 @@ import {
   type CardErrorItem,
 } from "@/lib/card-error-types";
 import {
+  formatCardCode,
   formatHp,
+  formatPackNumber,
   GAME_MODE_LABELS,
   getEffectiveGameMode,
 } from "@/lib/utils";
@@ -72,10 +74,10 @@ export function ArchiveCardTable({
                 </div>
               </td>
               <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">
-                <div>{card.card_code || "—"}</div>
+                <div>{formatCardCode(card.card_code) || "—"}</div>
                 {card.pack_number && (
                   <div className="text-[11px] text-[var(--text-secondary)]">
-                    STT: {card.pack_number}
+                    STT: {formatPackNumber(card.pack_number)}
                   </div>
                 )}
               </td>

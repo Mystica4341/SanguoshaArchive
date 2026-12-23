@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  ensureSkillEndingPeriod,
+  formatCardCode,
+  formatPackNumber,
+} from "./utils";
 
 const skillSchema = z.object({
   id: z.string().min(1),
@@ -6,7 +11,10 @@ const skillSchema = z.object({
   name_zh: z.string().nullable().optional(),
   tags: z.array(z.string()).default([]),
   frequency: z.string().nullable().optional(),
-  description: z.string().default(""),
+  description: z
+    .string()
+    .default("")
+    .transform((v) => ensureSkillEndingPeriod(v)),
   description_zh: z.string().nullable().optional(),
 });
 
@@ -50,8 +58,18 @@ export const cardPayloadSchema = z.object({
   faction_id: z.string().uuid("Thế lực chính không hợp lệ"),
   secondary_faction_id: z.string().uuid().nullable().optional(),
   pack_id: z.string().uuid("Pack không hợp lệ"),
-  card_code: z.string().trim().nullable().optional(),
-  pack_number: z.string().trim().nullable().optional(),
+  card_code: z
+    .string()
+    .trim()
+    .nullable()
+    .optional()
+    .transform((v) => (v ? formatCardCode(v) : v)),
+  pack_number: z
+    .string()
+    .trim()
+    .nullable()
+    .optional()
+    .transform((v) => (v ? formatPackNumber(v) : v)),
   hp: z.number().min(0.5).max(20).nullable().optional(),
   hp_max: z.number().min(0.5).max(20).nullable().optional(),
   gender: z.enum(["male", "female", "unknown"]).default("unknown"),
