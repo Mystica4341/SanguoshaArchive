@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export const MAX_CARD_CHANGELOGS = 3;
+export const MAX_CARD_CHANGELOGS = 5;
 
 /**
  * Keep only the most recent `limit` changelog versions for a given card,

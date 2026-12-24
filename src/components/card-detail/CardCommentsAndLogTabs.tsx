@@ -18,6 +18,7 @@ import type {
   Profile,
 } from "@/types/database";
 import { formatDateVi, formatRelativeTimeVi } from "@/lib/utils";
+import { MAX_CARD_CHANGELOGS } from "@/lib/changelog-retention";
 import { UserAvatar } from "../UserAvatar";
 import { RichDiffViewer } from "../RichDiffViewer";
 import { CardProposalsTab } from "./CardProposalsTab";
@@ -250,7 +251,7 @@ export function CardCommentsAndLogTabs({
                 Hiển thị chính xác từng từ &amp; kỹ năng thay đổi (ẩn phần không đổi).
               </span>
               <span className="rounded-full border gold-border bg-[var(--bg-canvas)] px-2.5 py-0.5 text-[11px]">
-                Giữ tối đa 3 phiên bản mới nhất / lá bài
+                Giữ tối đa {MAX_CARD_CHANGELOGS} phiên bản mới nhất / lá bài
               </span>
             </div>
 

@@ -360,7 +360,7 @@ export async function POST(
       .select("id")
       .single();
 
-    // Auto-prune oldest changelog versions beyond the latest 3
+    // Auto-prune oldest changelog versions beyond MAX_CARD_CHANGELOGS
     await pruneCardChangelogs(supabase, updatedCard.id);
 
     await supabase.from("notifications").insert({
