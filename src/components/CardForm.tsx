@@ -345,10 +345,10 @@ export function CardForm({
               <Save className="h-4 w-4" />
             )}
             {mode === "create"
-              ? "Lưu lá bài mới"
+              ? "Create"
               : f.isProposalMode
-              ? "Gửi đề xuất chỉnh sửa (Chờ duyệt)"
-              : "Lưu thay đổi & Ghi Change Log"}
+              ? "Submit"
+              : "Save"}
           </button>
         </div>
       </form>
