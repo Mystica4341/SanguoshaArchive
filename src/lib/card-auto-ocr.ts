@@ -2002,11 +2002,15 @@ export async function extractCardFromImage(
           ].filter((f): f is string => Boolean(f));
           const resolved = resolveGeneralNameFromOcr({
             candidates: [ext.name],
-            detectedWordCount: ext.name.trim().split(/\s+/).length,
+            detectedWordCount: ext.name
+              .replace(/\s*&\s*/g, " ")
+              .trim()
+              .split(/\s+/)
+              .filter(Boolean).length,
             factionSlugs: detectedFactions,
             extraKnownNames,
           });
-          if (resolved && resolved.score >= 0.8) {
+          if (resolved && resolved.score >= 0.78) {
             ext.name = resolved.name;
           }
         }

@@ -178,6 +178,7 @@ export const KNOWN_SANGUOSHA_GENERALS: KnownGeneralEntry[] = [
   { name: "Hướng Sủng", factions: ["shu"] },
   { name: "Hoắc Tuấn", factions: ["shu"] },
   { name: "Triệu Thống & Triệu Quảng", factions: ["shu"] },
+  { name: "My Phương & Phó Sĩ Nhân", factions: ["shu", "wu"] },
   { name: "Lý Khôi", factions: ["shu"] },
 
   // ===================== NGÔ (WU) =====================
@@ -216,6 +217,7 @@ export const KNOWN_SANGUOSHA_GENERALS: KnownGeneralEntry[] = [
   { name: "Tôn Hạo", factions: ["wu"] },
   { name: "Tôn Hưu", factions: ["wu"] },
   { name: "Tôn Lượng", factions: ["wu"] },
+  { name: "Tôn Lâm", factions: ["wu"] },
   { name: "Tôn Hàn Hoa", factions: ["wu"] },
   { name: "Gia Cát Cẩn", factions: ["wu"] },
   { name: "Gia Cát Khác", factions: ["wu"] },
@@ -269,9 +271,11 @@ export const KNOWN_SANGUOSHA_GENERALS: KnownGeneralEntry[] = [
   { name: "Kỷ Linh", factions: ["qun"] },
   { name: "Điền Phong", factions: ["qun"] },
   { name: "Phan Phượng", factions: ["qun"] },
+  { name: "Phan Phụng", factions: ["qun"] },
   { name: "Trâu Thị", factions: ["qun"] },
   { name: "Trương Nhiệm", factions: ["qun"] },
   { name: "Mã Đằng", factions: ["qun"] },
+  { name: "Mã Hưu & Mã Thiết", factions: ["qun", "shu"] },
   { name: "Hòa Hợp", factions: ["qun"] },
   { name: "Hà Thái Hậu", factions: ["qun"] },
   { name: "Hà Tiến", factions: ["qun"] },
@@ -313,6 +317,8 @@ export const KNOWN_SANGUOSHA_GENERALS: KnownGeneralEntry[] = [
   { name: "Trương Nhượng", factions: ["qun"] },
   { name: "Lý Thôi", factions: ["qun"] },
   { name: "Quách Dĩ", factions: ["qun"] },
+  { name: "Lý Giác & Quách Tỷ", factions: ["qun"] },
+  { name: "Lý Giác & Quách Dĩ", factions: ["qun"] },
   { name: "Phàn Trù", factions: ["qun"] },
   { name: "Lý Giác", factions: ["qun"] },
   { name: "Hàn Toại", factions: ["qun"] },
@@ -338,11 +344,12 @@ export const KNOWN_SANGUOSHA_GENERALS: KnownGeneralEntry[] = [
   { name: "Tư Mã Luân", factions: ["jin"] },
   { name: "Vương Nguyên Cơ", factions: ["jin"] },
   { name: "Dương Hộ", factions: ["jin", "wei"] },
+  { name: "Dương Hỗ", factions: ["jin", "wei"] },
   { name: "Đỗ Dự", factions: ["jin", "wei"] },
   { name: "Giả Sung", factions: ["jin"] },
   { name: "Trương Hổ", factions: ["jin"] },
   { name: "Nhạc Lâm", factions: ["jin"] },
-  { name: "Trương Hổ & Nhạc Lâm", factions: ["jin"] },
+  { name: "Trương Hổ & Nhạc Lâm", factions: ["jin", "wei"] },
   { name: "Hạ Hầu Huy", factions: ["jin"] },
   { name: "Dương Huy Du", factions: ["jin"] },
   { name: "Dương Diễm", factions: ["jin"] },
@@ -434,6 +441,12 @@ function calligraphyEditDistance(a: string, b: string): number {
 
 function normalizeOcrNoise(raw: string): string {
   return raw
+    // Strip standalone '&' or misread middle '&' (8, single lowercase letter like 'ả') between dual-general halves
+    .replace(/\s+(?:&|8)\s+/g, " ")
+    .replace(
+      /^([A-Za-zÀ-Ỹà-ỹ]{2,}\s+[A-Za-zÀ-Ỹà-ỹ]{2,})\s+[a-zà-ỹ]\s+([A-Za-zÀ-Ỹà-ỹ]{2,}(?:\s+[A-Za-zÀ-Ỹà-ỹ]+)+)$/,
+      "$1 $2"
+    )
     .replace(/[|!]/g, "l")
     .replace(/2/g, "d")
     .replace(/5/g, "s")
@@ -446,15 +459,18 @@ function normalizeOcrNoise(raw: string): string {
 
 /**
  * Checks whether an OCR string already looks like clean, properly-capitalized Vietnamese
- * (zero digits, zero weird symbols, every word >= 2 letters and title-cased).
+ * (zero digits, zero weird symbols except '&', every word >= 2 letters and title-cased).
  * Used to protect brand-new DIY names (like "Vương Liên", "Tân Hiểu Liên") from
  * being overwritten by a loosely similar official general name.
  */
 function isCleanTitleCaseVietnamese(raw: string): boolean {
   const trimmed = raw.trim();
   if (!trimmed) return false;
-  if (/[^A-Za-zÀ-Ỹà-ỹ\s]/.test(trimmed)) return false;
-  const words = trimmed.split(/\s+/).filter(Boolean);
+  if (/[^A-Za-zÀ-Ỹà-ỹ\s&]/.test(trimmed)) return false;
+  const words = trimmed
+    .replace(/&/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
   if (words.length < 2) return false;
   return words.every((w) => {
     if (w.length < 2) return false;
@@ -512,7 +528,7 @@ export function resolveGeneralNameFromOcr(
 
   for (const entry of uniquePool) {
     const entryNoAccent = stripVietnamese(entry.name);
-    const entryLower = entry.name.toLowerCase();
+    const entryLower = entry.name.replace(/\s*&\s*/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
     const entryWords = entryNoAccent.split(" ").filter(Boolean);
 
     let entryBestScore = 0;
@@ -548,8 +564,22 @@ export function resolveGeneralNameFromOcr(
           if (d > maxWordDist) maxWordDist = d;
           totalWordDist += d;
         }
-        // Allow at most 1 brush-letter typo per word (e.g. "Dành Dạng" -> "Bành Dạng" has d=0.38!)
-        if (maxWordDist > 1.05 || totalWordDist > 1.4) {
+        // Allow at most 1 brush-letter typo per word (proportional budget for 4+ word dual generals;
+        // slightly relaxed for 3+ word names when every word matches the exact initial letter + faction)
+        const allInitialsMatch =
+          entryWords.length >= 3 &&
+          entryWords.every((ew, i) => candWords[i]?.[0] === ew[0]);
+        const factionMatches =
+          targetFactions.length > 0 &&
+          entry.factions.some((f) => targetFactions.includes(f));
+        const maxWordLimit = allInitialsMatch && factionMatches ? 1.65 : 1.05;
+        const maxTotalBudget =
+          entryWords.length >= 4
+            ? 2.1
+            : allInitialsMatch && factionMatches
+            ? 2.9
+            : 1.4;
+        if (maxWordDist > maxWordLimit || totalWordDist > maxTotalBudget) {
           continue;
         }
       }

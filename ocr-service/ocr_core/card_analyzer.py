@@ -401,10 +401,10 @@ def _has_companion_banner(rgb600: np.ndarray) -> bool:
     return float((lum < 75).mean()) > 0.45 and float((lum > 190).mean()) > 0.05
 
 
-def _reflow_stacked_words_mask(
+def _extract_stacked_word_crops(
     mask: np.ndarray, gray_ink: Optional[np.ndarray] = None
-) -> Optional[Image.Image]:
-    """Reflow a vertically-stacked ink mask (and optional smooth grayscale map) into one horizontal strip."""
+) -> Tuple[List[np.ndarray], int]:
+    """Segment a vertically-stacked ink mask into ordered per-word grayscale crops and bottom y."""
     h, w = mask.shape[:2]
     row_ink = mask.sum(axis=1) >= 3
     raw_segs: List[Tuple[int, int]] = []
@@ -420,7 +420,7 @@ def _reflow_stacked_words_mask(
     if in_s:
         raw_segs.append((s0, h - 1))
     if not raw_segs:
-        return None
+        return [], 0
 
     # Merge micro-breaks <= 4px
     pre: List[List[int]] = []
@@ -449,20 +449,38 @@ def _reflow_stacked_words_mask(
                 best_b[1] = max(best_b[1], mk[1])
 
     crops: List[np.ndarray] = []
-    for y0, y1 in bodies:
+    # Keep only the contiguous vertical word stack: use 80th-percentile word height (unaffected by small '&')
+    # so dual-general 5-6 word stacks stay 100% intact while stray lower ornaments below a huge gap drop out!
+    kept_bodies: List[List[int]] = []
+    if bodies:
+        p80_bh = float(np.percentile([b[1] - b[0] + 1 for b in bodies], 80))
+        max_word_gap = max(48.0, p80_bh * 1.65)
+        kept_bodies.append(bodies[0])
+        for b in bodies[1:]:
+            prev_b = kept_bodies[-1]
+            if (b[0] - prev_b[1]) > max_word_gap:
+                break
+            kept_bodies.append(b)
+
+    bottom_y = 0
+    for y0, y1 in kept_bodies:
         sub = mask[y0 : y1 + 1, :]
         xs = np.where(sub.any(axis=0))[0]
         if xs.size < 5:
             continue
         x0, x1 = int(xs[0]), int(xs[-1])
+        bottom_y = max(bottom_y, y1)
         if gray_ink is not None:
             crops.append(gray_ink[y0 : y1 + 1, x0 : x1 + 1])
         else:
             crops.append(np.where(sub[:, x0 : x1 + 1] > 0, 0, 255).astype(np.uint8))
 
+    return crops, bottom_y
+
+
+def _reflow_crops_to_strip(crops: List[np.ndarray]) -> Optional[Image.Image]:
     if not crops:
         return None
-
     max_h = max(c.shape[0] for c in crops)
     gap = max(14, int(round(max_h * 0.48)))
     pad_y = max(4, int(round(max_h * 0.16)))
@@ -478,8 +496,48 @@ def _reflow_stacked_words_mask(
     return Image.fromarray(canvas).convert("RGB")
 
 
+def _reflow_stacked_words_mask(
+    mask: np.ndarray, gray_ink: Optional[np.ndarray] = None
+) -> Optional[Image.Image]:
+    """Reflow a vertically-stacked ink mask (and optional smooth grayscale map) into one horizontal strip."""
+    crops, _ = _extract_stacked_word_crops(mask, gray_ink=gray_ink)
+    return _reflow_crops_to_strip(crops)
+
+
+def _clean_name_chunk(raw: str) -> str:
+    s = re.sub(r"^[^A-Za-zÀ-Ỹà-ỹ]+|[^A-Za-zÀ-Ỹà-ỹ]+$", "", (raw or "").strip()).strip()
+    return re.sub(r"\s{2,}", " ", s)
+
+
+def _find_ampersand_crop_index(crops: List[np.ndarray]) -> Optional[int]:
+    """
+    Locate the narrow '&' glyph inside a verified dual-general word stack (4-6 crops).
+    Only called when the vertical name stack extends into the dual-general lower zone (y >= 0.62).
+    """
+    n = len(crops)
+    if n < 4:
+        return None
+    widths = [c.shape[1] for c in crops]
+    heights = [c.shape[0] for c in crops]
+    median_w = float(np.median(widths))
+
+    best_idx: Optional[int] = None
+    best_score = 999.0
+    hi_idx = n - 2 if n >= 5 else n - 1
+    for idx in range(2, hi_idx):
+        cw, ch = widths[idx], heights[idx]
+        aspect = cw / max(1.0, float(ch))
+        rel_w = cw / max(1.0, median_w)
+        if rel_w <= 0.80 and 0.38 <= aspect <= 1.45:
+            score = rel_w + abs(aspect - 0.85) * 0.35
+            if score < best_score:
+                best_score = score
+                best_idx = idx
+    return best_idx
+
+
 def _extract_title_and_name_viet(
-    rgb: np.ndarray, game_mode: str
+    rgb: np.ndarray, game_mode: str, first_skill_y: Optional[float] = None
 ) -> Tuple[Optional[str], Optional[str]]:
     h, w = rgb.shape[:2]
     is_std = game_mode == "standard"
@@ -531,7 +589,15 @@ def _extract_title_and_name_viet(
                 t_title = cleaned_t
 
     # 2. White-Stroke Calligraphy General Name
-    n_box = (0.08, 0.43, 0.245, 0.63) if is_std else (0.045, 0.355, 0.25, 0.59)
+    # Dynamically extend bottom right down to just above the first skill pill (~0.695-0.705)
+    # so 5-6 line dual-general names (Nhan Lương & Văn Xú, Trương Chiêu & Trương Hoành,
+    # Tưởng Uyển & Phí Y) are NEVER sliced off at the bottom!
+    dyn_y1 = (
+        min(0.695, max(0.63, (first_skill_y or 0.71) - 0.012))
+        if is_std
+        else min(0.705, max(0.60, (first_skill_y or 0.72) - 0.012))
+    )
+    n_box = (0.08, 0.43, 0.255, dyn_y1) if is_std else (0.042, 0.355, 0.256, dyn_y1)
     ny0, ny1 = int(n_box[1] * h), int(n_box[3] * h)
     nx0, nx1 = int(n_box[0] * w), int(n_box[2] * w)
     n_crop = rgb[ny0:ny1, nx0:nx1]
@@ -545,8 +611,21 @@ def _extract_title_and_name_viet(
         b = n_res[:, :, 2].astype(np.float32)
         lum = 0.299 * r + 0.587 * g + 0.114 * b
         sat = np.maximum(np.maximum(r, g), b) - np.minimum(np.minimum(r, g), b)
-        is_dark = (lum < 90).astype(np.uint8)
-        is_white = ((lum > (215 if is_std else 178)) & (sat < (38 if is_std else 65))).astype(np.uint8)
+        # Pitch-black calligraphy outline (< 68) rejects blue sleeves/shadows while full rad=12
+        # preserves the entire interior of thick white brush strokes (Nhan, Lương, Xú, Hoành)!
+        is_dark = (lum < (88 if is_std else 68)).astype(np.uint8)
+        is_white = ((lum > (215 if is_std else 180)) & (sat < (38 if is_std else 60))).astype(np.uint8)
+
+        # In Guozhan lower zone (y > 0.585), even Qun's silver jade ring has lum ~180-215 while
+        # pure-white brush calligraphy letters (Xú, Hoành, Y) stay snow-white (> 220, sat < 38).
+        ornament_row = th
+        if not is_std and dyn_y1 > 0.585:
+            ornament_row = int(round((0.585 - n_box[1]) / max(0.01, n_box[3] - n_box[1]) * th))
+            if 0 < ornament_row < th:
+                strict_lower = (
+                    (lum[ornament_row:, :] > 220.0) & (sat[ornament_row:, :] < 38.0)
+                ).astype(np.uint8)
+                is_white[ornament_row:, :] = strict_lower
 
         # Dilate dark outline to keep white letters enclosed by thick black calligraphy stroke
         rad = 18 if is_std else 12
@@ -559,10 +638,13 @@ def _extract_title_and_name_viet(
         k_open = np.ones((open_r * 2 + 1, open_r * 2 + 1), dtype=np.uint8)
         no_ring = cv2.morphologyEx(enclosed, cv2.MORPH_OPEN, k_open)
 
-        # Connected component filter: drop tiny dust & tall thin vertical frame poles
+        # Connected component filter: drop tiny dust, tall vertical frame poles, and right-edge artwork blobs
+        # (such as Thái Văn Cơ's white fur shoulder cape living strictly on the right half of n_crop!)
         num_c, labels_c, stats_c, _ = cv2.connectedComponentsWithStats(no_ring, connectivity=4)
         clean = np.zeros_like(no_ring)
         for cid in range(1, num_c):
+            cx0 = int(stats_c[cid, cv2.CC_STAT_LEFT])
+            cy0 = int(stats_c[cid, cv2.CC_STAT_TOP])
             bw = int(stats_c[cid, cv2.CC_STAT_WIDTH])
             bh = int(stats_c[cid, cv2.CC_STAT_HEIGHT])
             area = int(stats_c[cid, cv2.CC_STAT_AREA])
@@ -570,14 +652,61 @@ def _extract_title_and_name_viet(
                 continue
             if bw <= 18 and bh > 60:
                 continue
+            if area > 25000:
+                continue
+            # Background capes/clouds sit strictly on the right side and touch the right edge
+            if cx0 > int(tw * 0.48) and (cx0 + bw >= tw - 2):
+                continue
+            # Left jade side-ornament ring in lower zone (y > 0.585, x < 0.115) — never a general name!
+            if not is_std and cy0 >= ornament_row and (cx0 + bw) < int(tw * 0.36):
+                continue
             clean[labels_c == cid] = 1
 
-        strip = _reflow_stacked_words_mask(clean)
-        if strip is not None:
-            raw_n = recognize_vietnamese_line(strip)
-            cleaned_n = re.sub(r"^[^A-Za-zÀ-Ỹà-ỹ]+|[^A-Za-zÀ-Ỹà-ỹ]+$", "", raw_n).strip()
-            if 2 <= len(cleaned_n) <= 35:
-                t_name = cleaned_n
+        word_crops, bottom_y_px = _extract_stacked_word_crops(clean)
+        stack_bottom_card_y = n_box[1] + (bottom_y_px / max(1.0, float(th))) * (n_box[3] - n_box[1])
+        is_dual_general_stack = len(word_crops) >= 4 and (
+            len(word_crops) >= 5 or stack_bottom_card_y >= 0.62
+        )
+
+        if is_dual_general_stack:
+            # Dual-general card (4-6 stacked lines extending into y >= 0.62): split at '&' (or midpoint)
+            # into two crisp strips so VietOCR never crams 25+ cursive characters into one 32px-high strip!
+            amp_idx = _find_ampersand_crop_index(word_crops)
+            if amp_idx is not None:
+                left_strip = _reflow_crops_to_strip(word_crops[:amp_idx])
+                right_strip = _reflow_crops_to_strip(word_crops[amp_idx + 1 :])
+                batch_in = [im for im in (left_strip, right_strip) if im is not None]
+                if len(batch_in) == 2:
+                    preds = recognize_vietnamese_lines_batch(batch_in)
+                    left_txt = _clean_name_chunk(preds[0])
+                    right_txt = _clean_name_chunk(preds[1])
+                    if left_txt and right_txt:
+                        candidate = f"{left_txt} & {right_txt}"
+                        if 4 <= len(candidate) <= 45:
+                            t_name = candidate
+            if not t_name:
+                mid = len(word_crops) // 2
+                s1 = _reflow_crops_to_strip(word_crops[:mid])
+                s2 = _reflow_crops_to_strip(word_crops[mid:])
+                batch_in = [im for im in (s1, s2) if im is not None]
+                if batch_in:
+                    preds = recognize_vietnamese_lines_batch(batch_in)
+                    joined = " ".join(_clean_name_chunk(p) for p in preds if _clean_name_chunk(p)).strip()
+                    # Normalize a single stray middle glyph (misread '&' like 'ả', '8', 's') into '&'
+                    joined = re.sub(
+                        r"^([A-Za-zÀ-Ỹà-ỹ]+\s+[A-Za-zÀ-Ỹà-ỹ]+)\s+[a-zà-ỹ8&]\s+([A-Za-zÀ-Ỹà-ỹ]+(?:\s+[A-Za-zÀ-Ỹà-ỹ]+)+)$",
+                        r"\1 & \2",
+                        joined,
+                    )
+                    if 2 <= len(joined) <= 45:
+                        t_name = joined
+        elif word_crops:
+            strip = _reflow_crops_to_strip(word_crops)
+            if strip is not None:
+                raw_n = recognize_vietnamese_line(strip)
+                cleaned_n = _clean_name_chunk(raw_n)
+                if 2 <= len(cleaned_n) <= 35:
+                    t_name = cleaned_n
 
     return t_title, t_name
 
@@ -1090,9 +1219,18 @@ def _clean_desc(text: str) -> str:
     s = re.sub(r"(^|\n)[ \t]*[-–—][ \t]+(?=[A-ZÀ-Ỹ])", r"\1• ", s)
     s = re.sub(r"\n+(?![•\-])", " ", s)
     s = re.sub(r"[ \t]{2,}", " ", s).strip()
-    # Tighten space between closing guillemet '«' and immediate punctuation (.,;:!?)
+    # Tighten space before punctuation / after closing guillemet
     s = re.sub(r"«[ \t]+([.,;:!?)'\"])", r"«\1", s)
+    s = re.sub(r"[ \t]+;", ";", s)
     s = re.sub(r"^[„.,;:_\-–—+*=~'\"`^\\/|<>»«\s]{1,5}(?=[A-ZÀ-Ỹ0-9•])", "", s)
+    # Structural safety net: in multi-item bullet lists (• ... / - ...), non-final items end with ';' not ','
+    if "\n" in s:
+        lines = s.split("\n")
+        bullet_idxs = [i for i, ln in enumerate(lines) if re.match(r"^[•\-]\s+", ln.strip())]
+        if len(bullet_idxs) >= 2:
+            for bi in bullet_idxs[:-1]:
+                lines[bi] = re.sub(r",\s*$", ";", lines[bi].rstrip())
+            s = "\n".join(lines)
     return s
 
 
@@ -1224,9 +1362,15 @@ def auto_extract_card(
             result["hpMax"] = gz_hp
             result["hpMode"] = "standard"
 
+    # Pre-detect skill pill bands so name extraction dynamically extends down to just above skill 1
+    bands = _detect_skill_pill_bands(rgb600, result["gameMode"])
+    first_skill_y = bands[0]["y_start"] if bands else None
+
     # 3. Title & General Name
     if lang == "vie":
-        t_title, t_name = _extract_title_and_name_viet(rgb, result["gameMode"])
+        t_title, t_name = _extract_title_and_name_viet(
+            rgb, result["gameMode"], first_skill_y=first_skill_y
+        )
         if t_title:
             result["title"] = t_title
         if t_name:
@@ -1285,7 +1429,6 @@ def auto_extract_card(
                 result["companionNames"] = comp_names
 
     # 5. Skills
-    bands = _detect_skill_pill_bands(rgb600, result["gameMode"])
     now_ms = int(time.time() * 1000)
 
     if lang == "vie" and bands:

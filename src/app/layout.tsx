@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Roboto } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { AppShell } from "@/components/AppShell";
@@ -10,10 +10,21 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { formatDateVi, isProfileBanned } from "@/lib/utils";
 import { getSiteUrl } from "@/lib/og-utils";
 
-const roboto = Roboto({
-  subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "700"],
+const roboto = localFont({
+  src: [
+    {
+      path: "../assets/fonts/Roboto-Regular.ttf",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../assets/fonts/Roboto-Bold.ttf",
+      weight: "700",
+      style: "normal",
+    },
+  ],
   variable: "--font-sans",
+  display: "swap",
 });
 
 const SITE_TITLE = "Tam Quốc Sát Archive — Kho Lưu Trữ & Wiki Thẻ Bài";

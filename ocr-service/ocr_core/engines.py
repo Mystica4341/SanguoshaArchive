@@ -338,7 +338,10 @@ def recognize_vietnamese_scene(
                 buf = txt
                 continue
             prev_txt, prev_is_suit = parts[idx - 1]
-            if prev_is_suit and re.match(r"^[.,;:!?)\]}]", txt):
+            if is_suit and txt in (";", ",", "."):
+                # Attach inline-detected punctuation directly without a preceding space
+                buf = re.sub(r"[.,;:\s]+$", "", buf) + txt
+            elif prev_is_suit and re.match(r"^[.,;:!?)\]}]", txt):
                 buf += txt
             elif is_suit and re.search(r"[(\[{\"“‘]$", prev_txt):
                 buf += txt
@@ -566,21 +569,280 @@ def _segment_horizontal_lines_cv(gray: np.ndarray) -> List[Tuple[int, int, int, 
     return boxes
 
 
+def _detect_leading_bullet_on_line(
+    gray: np.ndarray,
+    lx0: int,
+    ly0: int,
+    lx1: int,
+    ly1: int,
+    existing_suits: List[DetectedSuit],
+) -> Optional[DetectedSuit]:
+    """
+    Detect a leading round bullet dot '•' at the left start of a line (e.g. Tiểu Kiều, Tào Phi).
+    VietOCR is not trained on '•' and either drops it or hallucinates 'CONTERSION'/'CONSTRASION'.
+    Replacing the bullet dot in CV eliminates hallucinations AND preserves clean multi-line lists!
+    """
+    lh = ly1 - ly0 + 1
+    lw = lx1 - lx0 + 1
+    if lh < 16 or lw < 30:
+        return None
+
+    sub = gray[ly0 : ly1 + 1, lx0 : lx1 + 1]
+    ink = (sub < 155).astype(np.uint8)
+    # Only inspect the leftmost portion of the line
+    search_w = min(lw, max(24, int(round(lh * 1.4))))
+    left_ink = ink[:, :search_w]
+    if int(left_ink.sum()) < 8:
+        return None
+
+    num_c, _, stats, centroids = cv2.connectedComponentsWithStats(left_ink, connectivity=8)
+    if num_c < 2:
+        return None
+
+    # Find the leftmost ink component with area >= 6
+    leftmost = None
+    for cid in range(1, num_c):
+        area = int(stats[cid, cv2.CC_STAT_AREA])
+        if area < 6:
+            continue
+        cx0 = int(stats[cid, cv2.CC_STAT_LEFT])
+        if leftmost is None or cx0 < leftmost[0]:
+            leftmost = (
+                cx0,
+                int(stats[cid, cv2.CC_STAT_TOP]),
+                int(stats[cid, cv2.CC_STAT_WIDTH]),
+                int(stats[cid, cv2.CC_STAT_HEIGHT]),
+                area,
+                float(centroids[cid][1]),
+            )
+
+    if leftmost is None:
+        return None
+
+    cx0, cy0, cw, ch, area, cy_mid = leftmost
+    cx1 = cx0 + cw - 1
+    cy1 = cy0 + ch - 1
+
+    # Skip if overlapping an existing suit token
+    abs_x0 = lx0 + cx0
+    abs_x1 = lx0 + cx1
+    for s in existing_suits:
+        if abs_x0 <= s.x1 and abs_x1 >= s.x0:
+            return None
+
+    # Bullet dot geometry: small solid round dot centered vertically near middle of the line
+    min_dim = max(4, int(round(lh * 0.14)))
+    max_dim = max(12, int(round(lh * 0.36)))
+    if not (min_dim <= cw <= max_dim and min_dim <= ch <= max_dim):
+        return None
+    aspect = cw / max(1.0, float(ch))
+    if not (0.72 <= aspect <= 1.38):
+        return None
+    fill_ratio = float(area) / max(1.0, float(cw * ch))
+    if fill_ratio < 0.52:
+        return None
+    if not (lh * 0.30 <= cy_mid <= lh * 0.72):
+        return None
+
+    # Pure white above and below the dot within its x-span (rules out broken letters)
+    if cy0 > 1 and int(ink[: cy0 - 1, cx0 : cx1 + 1].sum()) > 0:
+        return None
+    if cy1 + 2 < lh and int(ink[cy1 + 2 :, cx0 : cx1 + 1].sum()) > 0:
+        return None
+
+    # Must be followed by a clear whitespace gap before the next character
+    gap_need = max(3, int(round(lh * 0.14)))
+    if cx1 + 1 + gap_need >= lw:
+        return None
+    if int(ink[:, cx1 + 1 : cx1 + 1 + gap_need].sum()) > 0:
+        return None
+
+    return DetectedSuit(
+        x0=lx0 + cx0,
+        y0=ly0 + cy0,
+        x1=lx0 + cx1,
+        y1=ly0 + cy1,
+        suit="•",
+    )
+
+
+def _detect_semicolons_on_line(
+    gray: np.ndarray,
+    lx0: int,
+    ly0: int,
+    lx1: int,
+    ly1: int,
+    existing_suits: List[DetectedSuit],
+) -> List[DetectedSuit]:
+    """
+    High-resolution visual semicolon (;) detector for a single horizontal Vietnamese text line.
+    VietOCR resizes lines to 32px height, washing out the 2px upper dot of ';' so it reads ','.
+    On the crisp upscaled grayscale line (lh ~26-38px), ';' has an unmistakable signature:
+      1. Small lower comma mark dipping STRICTLY below the line's baseline (rules out ':').
+      2. Small nearly-square upper dot directly above it with a clean white gap and pure white above it.
+      3. Lower comma is strictly taller than upper dot (double-rules out ':').
+      4. Followed by whitespace or end-of-line (rules out mid-word letters like 'i', 'j', 'ị').
+    """
+    lh = ly1 - ly0 + 1
+    lw = lx1 - lx0 + 1
+    if lh < 16 or lw < 16:
+        return []
+
+    sub = gray[ly0 : ly1 + 1, lx0 : lx1 + 1]
+    ink = (sub < 155).astype(np.uint8)
+    if int(ink.sum()) < 20:
+        return []
+
+    # Mask out already-detected inline tokens (suits / red »Skill«) so they are never inspected
+    for s in existing_suits:
+        sx0 = max(0, s.x0 - lx0 - 1)
+        sx1 = min(lw, s.x1 - lx0 + 2)
+        if sx1 > sx0:
+            ink[:, sx0:sx1] = 0
+
+    num_c, labels, stats, centroids = cv2.connectedComponentsWithStats(ink, connectivity=8)
+    if num_c < 4:
+        return []
+
+    # Estimate exact baseline_y from normal letter bodies (height 30%..78% of line height)
+    body_bottoms: List[int] = []
+    comps: List[Tuple[int, int, int, int, int, int, float, float]] = []
+    for cid in range(1, num_c):
+        cx0 = int(stats[cid, cv2.CC_STAT_LEFT])
+        cy0 = int(stats[cid, cv2.CC_STAT_TOP])
+        cw = int(stats[cid, cv2.CC_STAT_WIDTH])
+        ch = int(stats[cid, cv2.CC_STAT_HEIGHT])
+        area = int(stats[cid, cv2.CC_STAT_AREA])
+        if area < 3:
+            continue
+        cx1 = cx0 + cw - 1
+        cy1 = cy0 + ch - 1
+        comps.append((cid, cx0, cy0, cx1, cy1, area, float(centroids[cid][0]), float(centroids[cid][1])))
+        if int(lh * 0.30) <= ch <= int(lh * 0.80) and cy0 >= int(lh * 0.08) and cy1 <= int(lh * 0.94):
+            body_bottoms.append(cy1)
+
+    if len(body_bottoms) < 3:
+        return []
+
+    # Median of normal letter bottoms is the true baseline (robust against descenders p/q/g/y)
+    baseline_y = float(np.percentile(body_bottoms, 55))
+
+    max_lo_w = max(9, int(round(lh * 0.32)))
+    min_lo_h = max(4, int(round(lh * 0.14)))
+    max_lo_h = max(13, int(round(lh * 0.42)))
+    max_up_dim = max(8, int(round(lh * 0.26)))
+    min_dip = max(1.5, lh * 0.055)
+    min_gap = max(2, int(round(lh * 0.08)))
+    max_gap = max(10, int(round(lh * 0.40)))
+    right_space_need = max(3, int(round(lh * 0.12)))
+
+    found: List[DetectedSuit] = []
+    used_cids = set()
+
+    for lo in comps:
+        lo_id, lx_a, ly_a, lx_b, ly_b, lo_area, lo_cx, _ = lo
+        if lo_id in used_cids:
+            continue
+        lo_w = lx_b - lx_a + 1
+        lo_h = ly_b - ly_a + 1
+
+        # Lower mark must be a small comma sitting at/below baseline (never tall like 'i'/'j')
+        if not (2 <= lo_w <= max_lo_w and min_lo_h <= lo_h <= max_lo_h):
+            continue
+        if ly_a < int(lh * 0.46):
+            continue
+        if float(ly_b) < baseline_y + min_dip:
+            continue
+        if lo_h < lo_w * 0.92:
+            continue
+
+        # Search for matching small round upper dot directly above this comma
+        best_up = None
+        for up in comps:
+            up_id, ux_a, uy_a, ux_b, uy_b, up_area, up_cx, up_cy = up
+            if up_id == lo_id or up_id in used_cids:
+                continue
+            up_w = ux_b - ux_a + 1
+            up_h = uy_b - uy_a + 1
+            if not (2 <= up_w <= max_up_dim and 2 <= up_h <= max_up_dim):
+                continue
+            aspect = up_w / max(1.0, float(up_h))
+            if not (0.55 <= aspect <= 1.75):
+                continue
+            # Lower comma must be strictly taller than upper dot (rules out ':')
+            if lo_h < up_h * 1.20:
+                continue
+            # Clean vertical gap between upper dot and lower comma
+            gap = ly_a - uy_b
+            if not (min_gap <= gap <= max_gap):
+                continue
+            # Upper dot sits in mid x-height zone (never high diacritic zone)
+            if not (lh * 0.22 <= up_cy <= lh * 0.62):
+                continue
+            # Tight horizontal alignment
+            if abs(up_cx - lo_cx) > max(3.5, lh * 0.16):
+                continue
+            if ux_a < lx_a - 3 or ux_b > lx_b + 4:
+                continue
+
+            best_up = up
+            break
+
+        if best_up is None:
+            continue
+
+        up_id, ux_a, uy_a, ux_b, uy_b, _, _, _ = best_up
+        comb_x0 = min(lx_a, ux_a)
+        comb_x1 = max(lx_b, ux_b)
+        comb_y0 = uy_a
+        comb_y1 = ly_b
+
+        # Verify pure white above upper dot and in the gap (rules out 'ị', 'ệ', accented letters)
+        if comb_y0 > 1 and int(ink[: comb_y0 - 1, comb_x0 : comb_x1 + 1].sum()) > 1:
+            continue
+        if ly_a - uy_b >= 2 and int(ink[uy_b + 1 : ly_a, comb_x0 : comb_x1 + 1].sum()) > 0:
+            continue
+
+        # Verify right-side isolation: ';' is ALWAYS followed by whitespace or end-of-line
+        if comb_x1 < lw - max(4, int(round(lh * 0.15))):
+            r_end = min(lw, comb_x1 + 1 + right_space_need)
+            if r_end > comb_x1 + 1:
+                right_slice = ink[max(0, comb_y0 - 2) : min(lh, comb_y1 + 2), comb_x1 + 1 : r_end]
+                if int(right_slice.sum()) > 0:
+                    continue
+
+        used_cids.add(lo_id)
+        used_cids.add(up_id)
+        found.append(
+            DetectedSuit(
+                x0=lx0 + comb_x0,
+                y0=ly0 + comb_y0,
+                x1=lx0 + comb_x1,
+                y1=ly0 + comb_y1,
+                suit=";",
+            )
+        )
+
+    return found
+
+
 def recognize_vietnamese_block(
     pil_img: Image.Image,
     suits: Optional[List[DetectedSuit]] = None,
 ) -> Dict[str, Any]:
     """
     Segment multi-line Vietnamese text cleanly with OpenCV valley projection and recognize
-    each line (or suit-split sub-segment!) with VietOCR vgg_seq2seq.
-    Each detected suit is strictly assigned to its single closest line (zero duplicates!).
+    each line (or inline-token-split sub-segment!) with VietOCR vgg_seq2seq.
+    Each detected suit/token is strictly assigned to its single closest line (zero duplicates!).
+    Also runs high-resolution CV semicolon (;) verification on every line so ';' is never
+    downgraded to ',' by VietOCR's 32px height resize!
     """
     rgb_img = pil_img.convert("RGB")
     w, h = rgb_img.size
     if w < 8 or h < 8:
         return {"text": "", "lines": []}
 
-    rgb_arr = np.array(rgb_img)
+    rgb_arr = np.array(rgb_img).copy()
     gray = np.minimum(
         np.minimum(rgb_arr[:, :, 0], rgb_arr[:, :, 1]),
         np.minimum(255, rgb_arr[:, :, 2].astype(np.int16) + 12).astype(np.uint8),
@@ -614,6 +876,29 @@ def recognize_vietnamese_block(
         lh_b = max(10, ly1_b - ly0_b + 1)
         if (ly0_b - max(6, lh_b * 0.25)) <= scy <= (ly1_b + max(6, lh_b * 0.25)):
             suits_by_line[best_i].append(s)
+
+    # Detect leading bullet dots (•) and crisp high-res semicolons (;) per line and erase their ink before VietOCR
+    for li, (lx0, ly0, lx1, ly1) in enumerate(line_boxes):
+        bullet = _detect_leading_bullet_on_line(gray, lx0, ly0, lx1, ly1, suits_by_line[li])
+        if bullet is not None:
+            ey0 = max(0, bullet.y0 - 2)
+            ey1 = min(h, bullet.y1 + 3)
+            ex0 = max(0, bullet.x0 - 2)
+            ex1 = min(w, bullet.x1 + 3)
+            rgb_arr[ey0:ey1, ex0:ex1] = 255
+            gray[ey0:ey1, ex0:ex1] = 255
+            suits_by_line[li].append(bullet)
+
+        semis = _detect_semicolons_on_line(gray, lx0, ly0, lx1, ly1, suits_by_line[li])
+        if semis:
+            for sc in semis:
+                ey0 = max(0, sc.y0 - 2)
+                ey1 = min(h, sc.y1 + 3)
+                ex0 = max(0, sc.x0 - 2)
+                ex1 = min(w, sc.x1 + 3)
+                rgb_arr[ey0:ey1, ex0:ex1] = 255
+                gray[ey0:ey1, ex0:ex1] = 255
+            suits_by_line[li].extend(semis)
 
     def _crop_padded_white(x0: int, y0: int, x1: int, y1: int) -> Image.Image:
         sub = rgb_arr[max(0, y0) : min(h, y1 + 1), max(0, x0) : min(w, x1 + 1)]
@@ -662,8 +947,10 @@ def recognize_vietnamese_block(
 
         if lx1 - cursor_x >= 3:
             sub_gray = gray[ly0 : ly1 + 1, cursor_x : lx1 + 1]
-            ink_mask = sub_gray < 175
+            # Use strict dark ink threshold (< 145) so faint right-edge box shading never creates a blank crop
+            ink_mask = sub_gray < 145
             ink_cnt = int(ink_mask.sum())
+            last_token_val = tmpl[-1][1] if tmpl and tmpl[-1][0] == "suit" else ""
             if ink_cnt >= 4:
                 ink_ys, ink_xs = np.where(ink_mask)
                 iw = int(ink_xs.max() - ink_xs.min() + 1)
@@ -671,9 +958,14 @@ def recognize_vietnamese_block(
                 iy0_rel = int(ink_ys.min())
                 # Tiny single punctuation mark (. or ,) right after »Skill« or suit icon:
                 # emit directly instead of sending a 5px dot to VietOCR (which hallucinates "1"/"IN")!
-                if iw <= max(11, int(lh * 0.42)) and ih <= int(lh * 0.48) and iy0_rel >= int(lh * 0.44):
+                if (
+                    last_token_val != ";"
+                    and iw <= max(11, int(lh * 0.42))
+                    and ih <= int(lh * 0.48)
+                    and iy0_rel >= int(lh * 0.44)
+                ):
                     tmpl.append(("suit", "," if ih > iw * 1.32 else "."))
-                elif ink_cnt >= 12 and (iw >= max(7, int(lh * 0.28)) or ih >= int(lh * 0.45)):
+                elif ink_cnt >= 22 and iw >= max(9, int(lh * 0.32)) and ih >= int(lh * 0.32):
                     crop_idx = len(crops_to_run)
                     crops_to_run.append(_crop_padded_white(cursor_x, ly0, lx1, ly1))
                     tmpl.append(("crop", crop_idx))
@@ -701,7 +993,10 @@ def recognize_vietnamese_block(
                 buf = txt
                 continue
             prev_txt, prev_is_suit = parts[idx - 1]
-            if prev_is_suit and re.match(r"^[.,;:!?)\]}]", txt):
+            if is_suit and txt in (";", ",", "."):
+                # Attach inline-detected punctuation directly without a preceding space
+                buf = re.sub(r"[.,;:\s]+$", "", buf) + txt
+            elif prev_is_suit and re.match(r"^[.,;:!?)\]}]", txt):
                 buf += txt
             elif is_suit and re.search(r"[(\[{\"“‘]$", prev_txt):
                 buf += txt
