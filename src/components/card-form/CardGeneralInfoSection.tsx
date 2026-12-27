@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Link2, Search, X } from "lucide-react";
+import { Check, Link2, Plus, Search, X } from "lucide-react";
 import type { CardGender, CardWithRelations, HpMode } from "@/types/database";
 import {
   getEffectiveGameMode,
@@ -62,7 +62,6 @@ export function CardGeneralInfoSection({
 }: CardGeneralInfoSectionProps) {
   const [companionSearch, setCompanionSearch] = useState("");
   const [companionDropdownOpen, setCompanionDropdownOpen] = useState(false);
-  const [fallbackInput, setFallbackInput] = useState("");
   const companionPickerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -127,13 +126,32 @@ export function CardGeneralInfoSection({
     );
   };
 
-  const addFallbackCompanion = () => {
-    const val = fallbackInput.trim();
+  const trimmedSearch = companionSearch.trim();
+  const normalizedSearch = normalizeName(trimmedSearch);
+  const alreadySelectedByName = useMemo(() => {
+    if (!normalizedSearch) return false;
+    return (
+      selectedCompanionCards.some(
+        (c) => normalizeName(c.name) === normalizedSearch
+      ) ||
+      companionFallbackNames.some(
+        (fname) => normalizeName(fname) === normalizedSearch
+      )
+    );
+  }, [normalizedSearch, selectedCompanionCards, companionFallbackNames]);
+
+  const addFallbackCompanionByName = (rawName: string) => {
+    const val = rawName.trim();
     if (!val) return;
-    if (!companionFallbackNames.includes(val)) {
+    const norm = normalizeName(val);
+    if (
+      !companionFallbackNames.some((n) => normalizeName(n) === norm) &&
+      !selectedCompanionCards.some((c) => normalizeName(c.name) === norm)
+    ) {
       setCompanionFallbackNames((prev) => [...prev, val]);
     }
-    setFallbackInput("");
+    setCompanionSearch("");
+    setCompanionDropdownOpen(false);
   };
 
   const applyPositionHpDelta = (target: "main" | "deputy", delta: number) => {
@@ -342,7 +360,7 @@ export function CardGeneralInfoSection({
                 Châu Liên (Quốc Chiến)
               </span>
               <span className="text-xs text-[var(--text-secondary)]">
-                Chọn nhiều tướng từ kho — hệ thống tự động liên kết Châu Liên 2 chiều
+                Chọn tướng đã có hoặc gõ tên bất kỳ — tự động liên kết 2 chiều khi có thẻ cùng tên (ưu tiên cùng chế độ)
               </span>
             </div>
           </div>
@@ -394,7 +412,7 @@ export function CardGeneralInfoSection({
               <span
                 key={fname}
                 className="inline-flex items-center gap-2 rounded-xl border border-dashed border-[var(--accent-secondary)]/60 bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-semibold"
-                title="Tên dự phòng (chưa liên kết lá bài cụ thể)"
+                title="Tự động liên kết 2 chiều ngay khi có thẻ cùng tên trong kho (ưu tiên cùng chế độ)"
               >
                 <span>{fname}</span>
                 <button
@@ -423,16 +441,35 @@ export function CardGeneralInfoSection({
               setCompanionSearch(e.target.value);
               setCompanionDropdownOpen(true);
             }}
-            placeholder="Tìm và chọn tướng Châu Liên đã có trong kho (ưu tiên cùng Thế lực & Quốc Chiến)..."
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && trimmedSearch) {
+                e.preventDefault();
+                const exactMatch = companionCandidates.find(
+                  (c) => normalizeName(c.name) === normalizedSearch
+                );
+                if (exactMatch) {
+                  if (!companionIds.includes(exactMatch.id)) {
+                    toggleCompanionId(exactMatch.id);
+                  }
+                  setCompanionSearch("");
+                  setCompanionDropdownOpen(false);
+                } else if (!alreadySelectedByName) {
+                  addFallbackCompanionByName(trimmedSearch);
+                }
+              }
+            }}
+            placeholder="Tìm tướng đã có hoặc gõ tên tướng mới rồi nhấn Enter (tự liên kết khi có thẻ)..."
             className="w-full rounded-xl border border-[var(--accent-secondary)]/45 bg-[var(--bg-surface)] py-2 pl-9 pr-3 text-sm focus:border-[var(--accent-secondary)] focus:outline-none"
           />
 
           {companionDropdownOpen && (
             <div className="absolute left-0 right-0 z-30 mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-[var(--accent-secondary)]/45 bg-[var(--bg-surface)] shadow-2xl divide-y divide-[var(--border-subtle)]">
               {companionCandidates.length === 0 ? (
-                <div className="p-4 text-center text-sm text-[var(--text-secondary)]">
-                  Không tìm thấy tướng khớp &ldquo;{companionSearch}&rdquo;. Bạn có thể thêm tên dự phòng ở ô bên dưới.
-                </div>
+                !trimmedSearch && (
+                  <div className="p-4 text-center text-sm text-[var(--text-secondary)]">
+                    Chưa có tướng nào trong kho — gõ tên tướng để tự liên kết sau.
+                  </div>
+                )
               ) : (
                 companionCandidates.slice(0, 40).map((c) => {
                   const picked = companionIds.includes(c.id);
@@ -508,32 +545,26 @@ export function CardGeneralInfoSection({
                   );
                 })
               )}
+
+              {trimmedSearch && !alreadySelectedByName && (
+                <button
+                  type="button"
+                  onClick={() => addFallbackCompanionByName(trimmedSearch)}
+                  className="flex w-full items-center justify-between gap-2 bg-[var(--accent-secondary-soft)]/50 px-3.5 py-2.5 text-left text-sm font-semibold text-[var(--accent-secondary)] hover:bg-[var(--accent-secondary-soft)] transition-colors cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <Plus className="h-4 w-4 shrink-0" />
+                    <span className="truncate">
+                      Thêm &ldquo;{trimmedSearch}&rdquo; (tự động liên kết khi có thẻ)
+                    </span>
+                  </span>
+                  <span className="shrink-0 rounded border border-[var(--accent-secondary)]/40 px-1.5 py-0.5 text-[10px] font-mono">
+                    Enter
+                  </span>
+                </button>
+              )}
             </div>
           )}
-        </div>
-
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={fallbackInput}
-            onChange={(e) => setFallbackInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addFallbackCompanion();
-              }
-            }}
-            placeholder="Tướng Châu Liên chưa có trong kho? Gõ tên dự phòng rồi bấm Thêm..."
-            className="flex-1 rounded-xl border border-[var(--accent-secondary)]/35 bg-[var(--bg-surface)] px-3.5 py-2 text-sm focus:border-[var(--accent-secondary)] focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={addFallbackCompanion}
-            disabled={!fallbackInput.trim()}
-            className="rounded-xl border border-[var(--accent-secondary)]/50 bg-[var(--bg-surface)] px-4 py-2 text-sm font-semibold text-[var(--accent-secondary)] hover:bg-[var(--accent-secondary-soft)] disabled:opacity-40 cursor-pointer"
-          >
-            + Tên dự phòng
-          </button>
         </div>
       </div>
     </section>

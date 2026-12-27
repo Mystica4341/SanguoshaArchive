@@ -15,6 +15,7 @@ import {
   formatPackNumber,
   GENDER_LABELS,
   getPrimaryImage,
+  normalizeName,
   SKILL_TAG_DEFAULT_COLORS,
   SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS,
 } from "@/lib/utils";
@@ -320,8 +321,8 @@ export function CardInfoPanel({
           Châu Liên (Quốc Chiến)
         </span>
         {(() => {
-          const linkedNamesLower = new Set(
-            companionCards.map((c) => c.name.trim().toLowerCase())
+          const linkedNamesNorm = new Set(
+            companionCards.map((c) => normalizeName(c.name))
           );
           const fallbackList = (
             card.extra_metadata?.companion_fallback_names?.length
@@ -332,7 +333,7 @@ export function CardInfoPanel({
                   .map((s) => s.trim())
                   .filter(Boolean)
               : []
-          ).filter((n) => !linkedNamesLower.has(n.toLowerCase()));
+          ).filter((n) => !linkedNamesNorm.has(normalizeName(n)));
 
           if (companionCards.length === 0 && fallbackList.length === 0) {
             return (

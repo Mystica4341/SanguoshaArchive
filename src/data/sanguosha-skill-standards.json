@@ -408,6 +408,12 @@
       "confidence": 0.96
     },
     {
+      "pattern": "(?<![\\p{L}\\p{N}])đói\\s+với(?![\\p{L}\\p{N}])",
+      "replace": "đối với",
+      "reason": "Sửa nhầm \"đói với\" → \"đối với\"",
+      "confidence": 0.96
+    },
+    {
       "pattern": "(?<![\\p{L}\\p{N}])(Tỏa\\s+Định|Hạn\\s+Định|Chủ\\s+Tướng|Phó\\s+Tướng|Trận\\s+Pháp|Chủ\\s+Công|Quân\\s+Chủ|Chuyển\\s+Hoán|Giác\\s+Tỉnh|Ẩn\\s+Nặc|Sứ\\s+Mệnh|Vận\\s+Luật|Súc\\s+Lực|Dã\\s+Tâm|Diễn\\s+Sinh)\\s+K[ỳì](?![\\p{L}\\p{N}])",
       "replace": "$1 Kỹ",
       "reason": "Chuẩn hóa dấu thanh tag kỹ năng (... Kỹ)",

@@ -22,6 +22,10 @@ import {
 } from "./utils";
 import { MAX_CARD_CHANGELOGS } from "./changelog-retention";
 import { buildCardErrorsMap } from "./card-errors";
+import {
+  extractFallbackCompanionNames,
+  pickBestCompanionMatch,
+} from "./companion-links";
 import type {
   CardChangelog,
   CardComment,
@@ -476,12 +480,47 @@ export async function getCardDetailBySlug(slug: string): Promise<{
       (c) => c.name_normalized === card.name_normalized && c.id !== card.id
     );
     const directIds = new Set(card.extra_metadata?.companion_ids ?? []);
-    const companionCards = DEMO_CARDS.filter(
-      (c) =>
+    const demoCompanionMap = new Map<string, CardWithRelations>();
+    for (const c of DEMO_CARDS) {
+      if (
         c.id !== card.id &&
         (directIds.has(c.id) ||
           (c.extra_metadata?.companion_ids ?? []).includes(card.id))
+      ) {
+        demoCompanionMap.set(c.id, c);
+      }
+    }
+    // Live forward fallback match
+    const demoResolvedNorms = new Set(
+      Array.from(demoCompanionMap.values()).map((c) => normalizeName(c.name))
     );
+    for (const fname of extractFallbackCompanionNames(card)) {
+      const fnorm = normalizeName(fname);
+      if (!fnorm || demoResolvedNorms.has(fnorm)) continue;
+      const matches = DEMO_CARDS.filter(
+        (c) => c.id !== card.id && normalizeName(c.name) === fnorm
+      );
+      const best = pickBestCompanionMatch(card, matches);
+      if (best) {
+        demoCompanionMap.set(best.id, best);
+        demoResolvedNorms.add(fnorm);
+      }
+    }
+    // Live 2-way reverse fallback match
+    const demoSelfPool = [card, ...variants];
+    for (const other of DEMO_CARDS) {
+      if (other.id === card.id || demoCompanionMap.has(other.id)) continue;
+      const otherFallbacks = extractFallbackCompanionNames(other);
+      if (
+        otherFallbacks.some((fn) => normalizeName(fn) === card.name_normalized)
+      ) {
+        const bestForOther = pickBestCompanionMatch(other, demoSelfPool);
+        if (bestForOther?.id === card.id) {
+          demoCompanionMap.set(other.id, other);
+        }
+      }
+    }
+    const companionCards = Array.from(demoCompanionMap.values());
     const changelogs = DEMO_CHANGELOGS.filter((l) => l.card_id === card.id).slice(
       0,
       MAX_CARD_CHANGELOGS
@@ -530,58 +569,85 @@ export async function getCardDetailBySlug(slug: string): Promise<{
   const directCompanionIds = (card.extra_metadata?.companion_ids ?? []).filter(
     (cid) => typeof cid === "string" && cid !== card.id
   );
+  const cardFallbackNames = extractFallbackCompanionNames(card);
+  const cardFallbackNorms = Array.from(
+    new Set(cardFallbackNames.map((n) => normalizeName(n)).filter(Boolean))
+  );
 
   const companionSelect = CARD_RELATIONS_SELECT;
 
-  const [variantsRes, directCompRes, reverseCompRes, logsRes, commentsRes, proposalsRes] =
-    await Promise.all([
-      supabase
-        .from("cards")
-        .select(companionSelect)
-        .eq("name_normalized", card.name_normalized)
-        .neq("id", card.id),
-      directCompanionIds.length > 0
-        ? supabase
-            .from("cards")
-            .select(companionSelect)
-            .in("id", directCompanionIds)
-        : Promise.resolve({ data: [] }),
-      supabase
-        .from("cards")
-        .select(companionSelect)
-        .contains("extra_metadata", { companion_ids: [card.id] })
-        .neq("id", card.id),
-      supabase
-        .from("card_changelogs")
-        .select("*")
-        .eq("card_id", card.id)
-        .order("created_at", { ascending: false })
-        .limit(MAX_CARD_CHANGELOGS),
-      supabase
-        .from("card_comments")
-        .select(
-          `
+  const [
+    variantsRes,
+    directCompRes,
+    reverseCompRes,
+    forwardFallbackRes,
+    reverseFallbackRes,
+    logsRes,
+    commentsRes,
+    proposalsRes,
+  ] = await Promise.all([
+    supabase
+      .from("cards")
+      .select(companionSelect)
+      .eq("name_normalized", card.name_normalized)
+      .neq("id", card.id),
+    directCompanionIds.length > 0
+      ? supabase
+          .from("cards")
+          .select(companionSelect)
+          .in("id", directCompanionIds)
+      : Promise.resolve({ data: [] }),
+    supabase
+      .from("cards")
+      .select(companionSelect)
+      .contains("extra_metadata", { companion_ids: [card.id] })
+      .neq("id", card.id),
+    cardFallbackNorms.length > 0
+      ? supabase
+          .from("cards")
+          .select(companionSelect)
+          .in("name_normalized", cardFallbackNorms)
+          .neq("id", card.id)
+      : Promise.resolve({ data: [] }),
+    supabase
+      .from("cards")
+      .select(companionSelect)
+      .neq("id", card.id)
+      .not("companion", "is", null)
+      .limit(400),
+    supabase
+      .from("card_changelogs")
+      .select("*")
+      .eq("card_id", card.id)
+      .order("created_at", { ascending: false })
+      .limit(MAX_CARD_CHANGELOGS),
+    supabase
+      .from("card_comments")
+      .select(
+        `
           *,
           author:profiles!card_comments_user_id_fkey(id, display_name, avatar_url, role)
         `
-        )
-        .eq("card_id", card.id)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("card_edit_proposals")
-        .select(
-          `
+      )
+      .eq("card_id", card.id)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("card_edit_proposals")
+      .select(
+        `
           *,
           proposer:profiles!card_edit_proposals_proposer_id_fkey(id, display_name, avatar_url, role),
           reviewer:profiles!card_edit_proposals_reviewer_id_fkey(id, display_name, avatar_url, role)
         `
-        )
-        .eq("card_id", card.id)
-        .order("created_at", { ascending: false })
-        .limit(50),
-    ]);
+      )
+      .eq("card_id", card.id)
+      .order("created_at", { ascending: false })
+      .limit(50),
+  ]);
 
-  // Deduplicate direct + bidirectional reverse companions
+  const variants = (variantsRes.data as unknown as CardWithRelations[]) ?? [];
+
+  // 1. Deduplicate direct + bidirectional reverse companion_ids
   const companionMap = new Map<string, CardWithRelations>();
   for (const c of [
     ...((directCompRes.data as unknown as CardWithRelations[]) ?? []),
@@ -592,11 +658,57 @@ export async function getCardDetailBySlug(slug: string): Promise<{
     }
   }
 
+  // 2. Live forward fallback name resolution (prioritizing same Mode -> Official/DIY -> Faction -> Pack)
+  const resolvedNorms = new Set(
+    Array.from(companionMap.values()).map((c) => normalizeName(c.name))
+  );
+  const forwardCandidates =
+    (forwardFallbackRes.data as unknown as CardWithRelations[]) ?? [];
+  if (forwardCandidates.length > 0 && cardFallbackNorms.length > 0) {
+    const byNorm = new Map<string, CardWithRelations[]>();
+    for (const c of forwardCandidates) {
+      const n = c.name_normalized || normalizeName(c.name);
+      const list = byNorm.get(n) ?? [];
+      list.push(c);
+      byNorm.set(n, list);
+    }
+    for (const fnorm of cardFallbackNorms) {
+      if (resolvedNorms.has(fnorm)) continue;
+      const best = pickBestCompanionMatch(card, byNorm.get(fnorm) ?? []);
+      if (best) {
+        companionMap.set(best.id, best);
+        resolvedNorms.add(fnorm);
+      }
+    }
+  }
+
+  // 3. Live 2-way reverse fallback resolution (if another card listed this card's name as fallback
+  //    and this card is the #1 best variant match for that source card)
+  const selfVariantPool = [card, ...variants];
+  const cardNorm = card.name_normalized || normalizeName(card.name);
+  const reverseFallbackCandidates =
+    (reverseFallbackRes.data as unknown as CardWithRelations[]) ?? [];
+  for (const other of reverseFallbackCandidates) {
+    if (!other || other.id === card.id || companionMap.has(other.id)) continue;
+    const otherFallbacks = extractFallbackCompanionNames(other);
+    if (otherFallbacks.length === 0) continue;
+    if (!otherFallbacks.some((fn) => normalizeName(fn) === cardNorm)) continue;
+
+    // Skip if `other` already explicitly pinned a specific card of the same name via companion_ids
+    const otherIds = other.extra_metadata?.companion_ids ?? [];
+    if (otherIds.some((cid) => selfVariantPool.some((v) => v.id === cid))) {
+      continue;
+    }
+
+    const bestForOther = pickBestCompanionMatch(other, selfVariantPool);
+    if (bestForOther?.id === card.id) {
+      companionMap.set(other.id, other);
+    }
+  }
+
   return {
     card: protectCardImages(card, isAdmin),
-    variants: ((variantsRes.data as unknown as CardWithRelations[]) ?? []).map(
-      (v) => protectCardImages(v, isAdmin)
-    ),
+    variants: variants.map((v) => protectCardImages(v, isAdmin)),
     companionCards: Array.from(companionMap.values()).map((c) =>
       protectCardImages(c, isAdmin)
     ),

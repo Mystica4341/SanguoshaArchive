@@ -377,14 +377,130 @@ const MAX_PHRASE_WORDS = Math.max(
   ...Array.from(COMPILED_PHRASES_BY_LEN.keys())
 );
 
+const CONTEXT_SENSITIVE_BRACKET_TERMS = new Set([
+  "sat",
+  "thiem",
+  "dao",
+  "tuu",
+  "co ban",
+  "trang bi",
+  "vu khi",
+  "phong cu",
+  "ngua",
+  "bao vat",
+]);
+
 const COMPILED_BRACKET_TERMS = Array.from(
   new Set([...standards.cardNames, ...(standards.markers ?? [])])
-).map((name) => ({
-  canonical: name,
-  lower: name.toLowerCase(),
-  stripped: stripAllAccents(name),
-  wordCount: name.trim().split(/\s+/).length,
-}));
+).map((name) => {
+  const lower = name.toLowerCase();
+  const stripped = stripAllAccents(lower);
+  return {
+    canonical: name,
+    lower,
+    stripped,
+    compactStripped: stripped.replace(/\s+/g, ""),
+    wordCount: name.trim().split(/\s+/).length,
+    isContextSensitive: CONTEXT_SENSITIVE_BRACKET_TERMS.has(stripped),
+  };
+});
+
+const BRACKET_TERM_BY_COMPACT_STRIPPED = new Map(
+  COMPILED_BRACKET_TERMS.map((entry) => [entry.compactStripped, entry])
+);
+
+const BARE_CARD_TERM_RE: RegExp | null = (() => {
+  const variants = new Set<string>();
+  for (const entry of COMPILED_BRACKET_TERMS) {
+    variants.add(entry.canonical);
+    if (entry.canonical === "Cẩm Nang") {
+      variants.add("CẩmNang");
+    }
+  }
+  const sorted = Array.from(variants).sort((a, b) => b.length - a.length);
+  if (sorted.length === 0) return null;
+  const alt = sorted
+    .map((v) =>
+      v
+        .trim()
+        .split(/\s+/)
+        .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+        .join("\\s+")
+    )
+    .join("|");
+  return new RegExp(`(?<![\\p{L}\\p{N}])(${alt})(?![\\p{L}\\p{N}])`, "giu");
+})();
+
+const BARE_CARD_PRECEDING_CONTEXT_RE =
+  /(?:(?<![\p{L}\p{N}])(?:lá|là|bài|loại|như|của|bằng|dùng|sử\s+dụng|đả\s+xuất|thu\s+lấy|bỏ|rút|mở|chọn|lấy|đặt|chuyển|thành|không\s+phải|khác|các|mọi|mỗi|hoặc|và|hay|chỉ|từ|thêm|có|mất|\d+|[XYZxyzNn])|[,\/:])\s+$/iu;
+
+function isTitleCasedPhrase(phrase: string): boolean {
+  const words = phrase.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return false;
+  return words.every((w) => {
+    const first = w[0];
+    return first === first.toLocaleUpperCase("vi-VN") && first !== first.toLocaleLowerCase("vi-VN");
+  });
+}
+
+function matchCompiledBracketTerm(
+  inner: string
+): { canonical: string; exact: boolean; exactStripped: boolean; sim: number } | null {
+  const trimmed = inner.trim();
+  if (!trimmed) return null;
+  const innerLower = trimmed.toLowerCase();
+  const innerStripped = stripAllAccents(innerLower);
+  const innerCompact = innerStripped.replace(/\s+/g, "");
+  const innerWords = trimmed.split(/\s+/).length;
+
+  let bestCard: {
+    canonical: string;
+    exact: boolean;
+    exactStripped: boolean;
+    sim: number;
+  } | null = null;
+
+  for (const entry of COMPILED_BRACKET_TERMS) {
+    if (entry.canonical === trimmed) {
+      return { canonical: entry.canonical, exact: true, exactStripped: true, sim: 1.0 };
+    }
+    if (entry.stripped === innerStripped || entry.compactStripped === innerCompact) {
+      return {
+        canonical: entry.canonical,
+        exact: false,
+        exactStripped: true,
+        sim: 1.0,
+      };
+    }
+    if (entry.wordCount !== innerWords) continue;
+    // Skip very short 1-word non-stripped-exact matches (prevents snapping unrelated 1-word tokens)
+    if (innerWords === 1 && trimmed.length <= 4) continue;
+
+    const maxDist = Math.min(2.0, Math.max(1.0, entry.canonical.length * 0.22));
+    const dist = ocrEditDistanceFast(
+      innerLower,
+      innerStripped,
+      entry.lower,
+      entry.stripped,
+      maxDist
+    );
+    if (dist > maxDist) continue;
+    const sim = Math.max(
+      0,
+      1 - dist / Math.max(trimmed.length, entry.canonical.length)
+    );
+    if (sim >= 0.78 && (!bestCard || sim > bestCard.sim)) {
+      bestCard = {
+        canonical: entry.canonical,
+        exact: false,
+        exactStripped: false,
+        sim,
+      };
+    }
+  }
+
+  return bestCard;
+}
 
 const FORBIDDEN_WORDS_MAP: Record<string, string> = Object.fromEntries(
   Object.entries(
@@ -587,63 +703,138 @@ export function checkSkillText(
 
     // PASS 1A: Strict `[Card Name]` & `[Marker]` matching against `cardNames` + `markers`
     // Snaps ANY accent/diacritic or 1-2 char OCR slip (e.g. [Quyết Đầu] -> [Quyết Đấu],
-    // [Điệu Hõ Ly Sơn] -> [Điệu Hổ Ly Sơn]) unconditionally regardless of Vietnamese dictionary!
+    // [Điệu Hõ Ly Sơn] -> [Điệu Hổ Ly Sơn], [CẩmNang] -> [Cẩm Nang]) unconditionally!
     const cardBracketRe = /\[([^\]\n]{1,48})\]/g;
     let bm: RegExpExecArray | null;
     while ((bm = cardBracketRe.exec(text)) !== null) {
-      const inner = bm[1].trim();
-      if (!inner) continue;
-      const innerLower = inner.toLowerCase();
-      const innerStripped = stripAllAccents(innerLower);
-      const innerWords = inner.split(/\s+/).length;
+      const matched = matchCompiledBracketTerm(bm[1]);
+      if (!matched) continue;
 
-      let exactMatch = false;
-      let bestCard: { canonical: string; sim: number; exactStripped: boolean } | null =
-        null;
-
-      for (const entry of COMPILED_BRACKET_TERMS) {
-        if (entry.canonical === inner) {
-          exactMatch = true;
-          break;
-        }
-        if (entry.stripped === innerStripped) {
-          bestCard = { canonical: entry.canonical, sim: 1.0, exactStripped: true };
-          break;
-        }
-        if (entry.wordCount !== innerWords) continue;
-        // Skip very short 1-word non-stripped-exact matches (prevents snapping unrelated 1-word tokens)
-        if (innerWords === 1 && inner.length <= 4) continue;
-
-        const maxDist = Math.min(2.0, Math.max(1.0, entry.canonical.length * 0.22));
-        const dist = ocrEditDistanceFast(
-          innerLower,
-          innerStripped,
-          entry.lower,
-          entry.stripped,
-          maxDist
-        );
-        if (dist > maxDist) continue;
-        const sim = Math.max(
-          0,
-          1 - dist / Math.max(inner.length, entry.canonical.length)
-        );
-        if (sim >= 0.78 && (!bestCard || sim > bestCard.sim)) {
-          bestCard = { canonical: entry.canonical, sim, exactStripped: false };
-        }
-      }
-
-      if (exactMatch) {
+      if (matched.exact) {
         // Reserve exact valid `[Card Name]` so downstream passes never touch it
         occupied.push({ start: bm.index, end: bm.index + bm[0].length });
-      } else if (bestCard) {
+      } else {
         addIssue({
           start: bm.index,
           end: bm.index + bm[0].length,
           original: bm[0],
-          suggestion: `[${bestCard.canonical}]`,
+          suggestion: `[${matched.canonical}]`,
           kind: "card_name",
-          confidence: bestCard.exactStripped ? 0.97 : 0.93,
-          reason: `Chuẩn hóa tên lá bài / tiêu ký: [${bestCard.canonical}]`,
+          confidence: matched.exactStripped ? 0.97 : 0.93,
+          reason: `Chuẩn hóa tên lá bài / tiêu ký: [${matched.canonical}]`,
+        });
+      }
+    }
+
+    // PASS 1A-2: Wrong or mismatched brackets around card names / card types / markers
+    // e.g. (Cẩm Nang) -> [Cẩm Nang], (Sát) -> [Sát], [Trang Bị) -> [Trang Bị], {Tửu} -> [Tửu]
+    // Suggestion-only (confidence 0.84 < 0.85 so never auto-mutates silently on OCR/blur).
+    const wrongBracketRe = /([(\[{])([^()\[\]{}\n]{1,48})([)\]}])/g;
+    let wb: RegExpExecArray | null;
+    while ((wb = wrongBracketRe.exec(text)) !== null) {
+      if (wb[1] === "[" && wb[3] === "]") continue;
+      const start = wb.index;
+      const end = start + wb[0].length;
+      if (isRangeOccupied(occupied, start, end)) continue;
+
+      const matched = matchCompiledBracketTerm(wb[2]);
+      if (!matched) continue;
+
+      bracketProtectedRanges.push({ start, end });
+      addIssue({
+        start,
+        end,
+        original: wb[0],
+        suggestion: `[${matched.canonical}]`,
+        kind: "card_name",
+        confidence: 0.84,
+        reason: `Tên bài / loại bài / tiêu ký dùng ngoặc vuông: [${matched.canonical}]`,
+      });
+    }
+
+    // PASS 1A-3: Bare (unbracketed) card names / 3 card types / sub-types / markers
+    // Protected by strict Vietnamese context guards (never flags "Sát thương", "khu trang bị",
+    // "ô trang bị", verb "trang bị lá...", "về cơ bản", or "-0.5 Âm Dương Ngư").
+    if (BARE_CARD_TERM_RE) {
+      BARE_CARD_TERM_RE.lastIndex = 0;
+      let cm: RegExpExecArray | null;
+      while ((cm = BARE_CARD_TERM_RE.exec(text)) !== null) {
+        const start = cm.index;
+        const end = start + cm[0].length;
+        if (isRangeOccupied(occupied, start, end)) continue;
+        if (
+          bracketProtectedRanges.some((r) => start < r.end && end > r.start)
+        ) {
+          continue;
+        }
+        // Skip half-bracketed tokens (already handled by PASS 1A-2 or bracket checker)
+        const prevChar = start > 0 ? text[start - 1] : "";
+        const nextChar = end < text.length ? text[end] : "";
+        if (prevChar === "[" || nextChar === "]") continue;
+
+        const rawMatch = cm[0];
+        const compactKey = stripAllAccents(rawMatch.toLowerCase()).replace(
+          /\s+/g,
+          ""
+        );
+        const entry = BRACKET_TERM_BY_COMPACT_STRIPPED.get(compactKey);
+        if (!entry) continue;
+
+        const beforeSlice = text.slice(Math.max(0, start - 36), start);
+        const afterSlice = text.slice(end, Math.min(text.length, end + 28));
+
+        // Explicit negative guards for common Vietnamese prose & Sanguosha terms
+        if (entry.stripped === "am duong ngu") {
+          if (/[+-]?\s*(?:0?[.,]5|½)\s*$/u.test(beforeSlice)) continue;
+        }
+        if (entry.stripped === "sat") {
+          if (/^\s+thương(?![\p{L}\p{N}])/iu.test(afterSlice)) continue;
+          if (/(?:tá\s+đao|truy|đồ|tự)\s+$/iu.test(beforeSlice)) continue;
+        }
+        if (entry.stripped === "trang bi") {
+          if (
+            /(?:khu|khu\s+vực|ô|vùng|được|đã|chưa|không|tự|đang|khi|để|có\s+thể|bạn|họ)\s+$/iu.test(
+              beforeSlice
+            )
+          ) {
+            continue;
+          }
+          if (
+            /^\s+(?:lá|nó|lên|vào|cho|1|2|X|bài)(?![\p{L}\p{N}])/iu.test(
+              afterSlice
+            )
+          ) {
+            continue;
+          }
+        }
+        if (entry.stripped === "co ban") {
+          if (/về\s+$/iu.test(beforeSlice)) continue;
+        }
+        if (entry.stripped === "dao") {
+          if (/^\s+(?:viên|cương)(?![\p{L}\p{N}])/iu.test(afterSlice)) continue;
+        }
+        if (entry.stripped === "thiem") {
+          if (/^\s+điện(?![\p{L}\p{N}])/iu.test(afterSlice)) continue;
+        }
+
+        // Context-sensitive short/type terms require card-context preceding word OR Title Case
+        if (entry.isContextSensitive) {
+          const hasCardContext = BARE_CARD_PRECEDING_CONTEXT_RE.test(beforeSlice);
+          const atSentenceStart =
+            start === 0 || /(?:^|[.!?\n])\s*$/.test(beforeSlice);
+          const isProperTitleCase =
+            isTitleCasedPhrase(rawMatch) && !atSentenceStart;
+          if (!hasCardContext && !isProperTitleCase) continue;
+        }
+
+        addIssue({
+          start,
+          end,
+          original: rawMatch,
+          suggestion: `[${entry.canonical}]`,
+          kind: "card_name",
+          confidence: 0.83,
+          reason: `Bọc ngoặc vuông cho tên bài / loại bài / tiêu ký: [${entry.canonical}]`,
         });
       }
     }

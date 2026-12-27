@@ -9,6 +9,10 @@ import { cardPayloadSchema } from "@/lib/card-schema";
 import { extractCardSnapshot } from "@/lib/diff";
 import { normalizeName, slugify } from "@/lib/utils";
 import { sendDiscordWebhookNotification } from "@/lib/discord";
+import {
+  promoteExistingFallbacksForNewCard,
+  resolveOwnFallbackCompanions,
+} from "@/lib/companion-reconcile";
 import type { Card } from "@/types/database";
 
 export async function GET(request: Request) {
@@ -67,10 +71,10 @@ export async function POST(request: Request) {
 
     const data = parsed.data;
 
-    // Fetch pack name for slug generation & notification
+    // Fetch pack name & game_mode for slug generation, companion reconciliation & notification
     const { data: packData } = await supabase
       .from("packs")
-      .select("id, name, slug, is_diy")
+      .select("id, name, slug, is_diy, game_mode, sort_order")
       .eq("id", data.pack_id)
       .single();
 
@@ -78,6 +82,30 @@ export async function POST(request: Request) {
       `${data.name}-${packData?.slug || "pack"}${data.pack_number ? `-${data.pack_number}` : ""}`
     );
     const uniqueSlug = `${baseSlug || "card"}-${Math.random().toString(36).slice(2, 6)}`;
+
+    const resolvedExtraMeta = await resolveOwnFallbackCompanions(
+      supabase,
+      {
+        id: "",
+        name: data.name,
+        name_normalized: normalizeName(data.name),
+        is_diy: data.is_diy,
+        faction_id: data.faction_id,
+        secondary_faction_id:
+          data.secondary_faction_id &&
+          data.secondary_faction_id !== data.faction_id
+            ? data.secondary_faction_id
+            : null,
+        pack_number: data.pack_number || null,
+        pack: packData
+          ? {
+              game_mode: packData.game_mode,
+              sort_order: packData.sort_order,
+            }
+          : null,
+      },
+      data.extra_metadata ?? {}
+    );
 
     const insertRow = {
       slug: uniqueSlug,
@@ -103,7 +131,7 @@ export async function POST(request: Request) {
       skills: data.skills,
       images: data.images,
       faq_notes: data.faq_notes || null,
-      extra_metadata: data.extra_metadata ?? {},
+      extra_metadata: resolvedExtraMeta,
       created_by: user.id,
       updated_by: user.id,
     };
@@ -122,6 +150,23 @@ export async function POST(request: Request) {
     }
 
     const createdCard = created as Card;
+
+    // Auto-promote existing cards' matching fallback companion names into concrete companion_ids
+    await promoteExistingFallbacksForNewCard(supabase, {
+      id: createdCard.id,
+      name: createdCard.name,
+      name_normalized: createdCard.name_normalized,
+      is_diy: createdCard.is_diy,
+      faction_id: createdCard.faction_id,
+      secondary_faction_id: createdCard.secondary_faction_id,
+      pack_number: createdCard.pack_number,
+      pack: packData
+        ? {
+            game_mode: packData.game_mode,
+            sort_order: packData.sort_order,
+          }
+        : null,
+    });
 
     // Record changelog entry
     const { data: logRow } = await supabase

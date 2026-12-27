@@ -29,6 +29,7 @@ import {
   extractCardFromImage,
   type AutoExtractedCard,
 } from "@/lib/card-auto-ocr";
+import { pickBestCompanionMatch } from "@/lib/companion-links";
 import {
   fetchCloudinarySignParams,
   uploadImageFast,
@@ -410,16 +411,39 @@ export function useCardForm({
     }
 
     if (extracted.companionNames && extracted.companionNames.length > 0) {
+      const effectiveMode = extracted.gameMode ?? gameMode;
+      const effectiveIsDiy = extracted.isDiy ? true : isDiy;
+      const effFaction1 = extracted.factionSlug
+        ? factions.find((f) => f.slug === extracted.factionSlug)?.id ?? factionId
+        : factionId;
+      const effFaction2 = extracted.secondaryFactionSlug
+        ? factions.find((f) => f.slug === extracted.secondaryFactionSlug)?.id ??
+          null
+        : extracted.factionSlug
+        ? null
+        : secondaryFactionId || null;
+
       const matchedIds: string[] = [];
       const unmatchedNames: string[] = [];
       for (const cName of extracted.companionNames) {
         const norm = normalizeName(cName);
-        const match = availableCards.find(
+        const sameNameCandidates = availableCards.filter(
           (c) =>
             c.id !== initialCard?.id &&
             (c.name_normalized === norm || normalizeName(c.name) === norm)
         );
-        if (match) matchedIds.push(match.id);
+        const bestMatch = pickBestCompanionMatch(
+          {
+            id: initialCard?.id ?? "",
+            name: extracted.name || name,
+            is_diy: effectiveIsDiy,
+            faction_id: effFaction1,
+            secondary_faction_id: effFaction2,
+            pack: { game_mode: effectiveMode, sort_order: 0 },
+          },
+          sameNameCandidates
+        );
+        if (bestMatch) matchedIds.push(bestMatch.id);
         else unmatchedNames.push(cName);
       }
       if (matchedIds.length > 0) {

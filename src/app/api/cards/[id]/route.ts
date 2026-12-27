@@ -10,6 +10,7 @@ import { computeCardDiff, extractCardSnapshot } from "@/lib/diff";
 import { pruneCardChangelogs } from "@/lib/changelog-retention";
 import { normalizeName } from "@/lib/utils";
 import { deleteCloudinaryImages } from "@/lib/cloudinary";
+import { resolveOwnFallbackCompanions } from "@/lib/companion-reconcile";
 import { sendDiscordWebhookNotification } from "@/lib/discord";
 import type { Card, CardImage, Faction, Pack } from "@/types/database";
 
@@ -106,6 +107,34 @@ export async function PATCH(
       ((packsRes.data as Pack[]) ?? []).map((p) => [p.id, p])
     );
 
+    const targetPack = packsMap.get(data.pack_id);
+    const mergedExtraMeta = await resolveOwnFallbackCompanions(
+      supabase,
+      {
+        id,
+        name: data.name,
+        name_normalized: normalizeName(data.name),
+        is_diy: data.is_diy,
+        faction_id: data.faction_id,
+        secondary_faction_id:
+          data.secondary_faction_id &&
+          data.secondary_faction_id !== data.faction_id
+            ? data.secondary_faction_id
+            : null,
+        pack_number: data.pack_number || null,
+        pack: targetPack
+          ? {
+              game_mode: targetPack.game_mode,
+              sort_order: targetPack.sort_order,
+            }
+          : null,
+      },
+      {
+        ...(existing.extra_metadata ?? {}),
+        ...(data.extra_metadata ?? {}),
+      }
+    );
+
     const updatePayload = {
       card_type: data.card_type,
       is_diy: data.is_diy,
@@ -129,10 +158,7 @@ export async function PATCH(
       skills: data.skills,
       images: resolvedImages,
       faq_notes: data.faq_notes || null,
-      extra_metadata: {
-        ...(existing.extra_metadata ?? {}),
-        ...(data.extra_metadata ?? {}),
-      },
+      extra_metadata: mergedExtraMeta,
       updated_by: user.id,
       updated_at: new Date().toISOString(),
     };
