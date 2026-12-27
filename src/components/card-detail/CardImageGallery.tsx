@@ -11,6 +11,7 @@ import {
   ZoomIn,
 } from "lucide-react";
 import type { CardImage, CardWithRelations } from "@/types/database";
+import { buildLoginHref } from "@/lib/auth-redirect";
 import { CardArtworkFrame } from "../CardArtworkFrame";
 
 export interface PendingImageIssueBadgeItem {
@@ -219,7 +220,7 @@ export function CardImageGallery({
                   </button>
                 ) : (
                   <Link
-                    href="/login"
+                    href={buildLoginHref(`/cards/${card.slug}`)}
                     className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border gold-border bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-rose-300 transition-colors"
                   >
                     <Flag className="h-3.5 w-3.5" />

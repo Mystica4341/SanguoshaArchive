@@ -15,14 +15,27 @@ import {
 } from "lucide-react";
 import type { Profile } from "@/types/database";
 import { UserAvatar } from "./UserAvatar";
+import {
+  LinkedAccountsSection,
+  type LinkedIdentitySummary,
+} from "./LinkedAccountsSection";
 import { uploadImageFast } from "@/lib/image-client";
 
 interface ProfileClientProps {
   initialProfile: Profile;
   email?: string | null;
+  initialIdentities?: LinkedIdentitySummary[];
+  initialLinkSuccess?: string | null;
+  initialLinkError?: string | null;
 }
 
-export function ProfileClient({ initialProfile, email }: ProfileClientProps) {
+export function ProfileClient({
+  initialProfile,
+  email,
+  initialIdentities = [],
+  initialLinkSuccess,
+  initialLinkError,
+}: ProfileClientProps) {
   const router = useRouter();
   const [displayName, setDisplayName] = useState(initialProfile.display_name);
   const [avatarUrl, setAvatarUrl] = useState(initialProfile.avatar_url ?? "");
@@ -247,6 +260,12 @@ export function ProfileClient({ initialProfile, email }: ProfileClientProps) {
           </button>
         </div>
       </form>
+
+      <LinkedAccountsSection
+        initialIdentities={initialIdentities}
+        initialSuccess={initialLinkSuccess}
+        initialError={initialLinkError}
+      />
     </div>
   );
 }

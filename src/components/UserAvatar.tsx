@@ -42,14 +42,15 @@ export function UserAvatar({
   size = "sm",
   className = "",
 }: UserAvatarProps) {
-  const [imgBroken, setImgBroken] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
-  if (avatarUrl && !imgBroken) {
+  if (avatarUrl && failedUrl !== avatarUrl) {
     return (
       <img
         src={avatarUrl}
         alt={name || "Avatar"}
-        onError={() => setImgBroken(true)}
+        referrerPolicy="no-referrer"
+        onError={() => setFailedUrl(avatarUrl)}
         className={`rounded-full object-cover border border-[var(--accent-gold)]/40 shrink-0 ${SIZE_CLASSES[size]} ${className}`}
       />
     );

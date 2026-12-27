@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack",
-    "dev:clean": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\" && next dev --turbopack",
-    "build": "next build",
-    "start": "next start",
+    "dev": "node scripts/run-next.mjs dev --turbopack",
+    "dev:clean": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\" && node scripts/run-next.mjs dev --turbopack",
+    "build": "node scripts/run-next.mjs build",
+    "start": "node scripts/run-next.mjs start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "deploy:ocr": "node scripts/deploy-ocr-hf.mjs"

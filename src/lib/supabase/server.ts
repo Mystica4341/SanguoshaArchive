@@ -1,6 +1,10 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { isSupabaseConfigured } from "./config";
+import {
+  extractOAuthAvatarUrl,
+  extractOAuthDisplayName,
+} from "@/lib/auth-redirect";
 import type { Profile } from "@/types/database";
 
 export async function createServerSupabaseClient() {
@@ -61,16 +65,15 @@ export async function getCurrentUserWithProfile(): Promise<{
     .eq("id", user.id)
     .single();
 
+  const metadata = user.user_metadata as Record<string, unknown> | undefined;
+
   return {
     user: { id: user.id, email: user.email },
     profile: (profile as Profile | null) ?? {
       id: user.id,
       username: null,
-      display_name:
-        (user.user_metadata?.full_name as string) ||
-        user.email?.split("@")[0] ||
-        "Thành viên",
-      avatar_url: (user.user_metadata?.avatar_url as string) || null,
+      display_name: extractOAuthDisplayName(metadata, user.email),
+      avatar_url: extractOAuthAvatarUrl(metadata),
       role: "member",
       created_at: new Date().toISOString(),
     },

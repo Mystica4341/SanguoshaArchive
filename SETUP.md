@@ -37,8 +37,29 @@ Open `http://localhost:3000`. Without `.env.local` configured, the app automatic
      - `https://your-domain.vercel.app/auth/callback`
 5. *(Optional — Local Dev Convenience)* Under **Authentication → Sign In / Providers → Email**, disable **Confirm email** if you want newly registered accounts to sign in immediately without email verification.
 
-### Setting Up Discord / Google OAuth (Optional)
+### Setting Up Google & Discord OAuth (Optional)
 
+- **Google:**
+  1. Open [console.cloud.google.com](https://console.cloud.google.com) and select (or create) a project.
+  2. Configure **Google Auth Platform → Branding / Audience** (OAuth consent screen):
+     - Choose **External** user type, enter App Name (e.g., `Sanguosha Archive`), support email, and developer contact email.
+     - While in **Testing** mode, add your Gmail address under **Test users** (or click **Publish App** so any Google account can sign in).
+  3. Go to **Google Auth Platform → Clients** (or **APIs & Services → Credentials**) → **Create OAuth client ID** → Application type: **Web application**.
+  4. Under **Authorized JavaScript origins**, add:
+     ```text
+     http://localhost:3000
+     https://your-domain.vercel.app
+     ```
+  5. Under **Authorized redirect URIs**, add your **Supabase** callback URL (not your Next.js `/auth/callback` route):
+     ```text
+     https://<your-project-ref>.supabase.co/auth/v1/callback
+     ```
+  6. Copy the generated **Client ID** and **Client Secret**.
+  7. In Supabase Dashboard → **Authentication → Providers → Google**, toggle **Enable Sign in with Google**, paste the **Client ID** & **Client Secret**, and save.
+  8. Ensure your Next.js callback URLs are listed in Supabase Dashboard → **Authentication → URL Configuration → Redirect URLs**:
+     - `http://localhost:3000/auth/callback`
+     - `https://your-domain.vercel.app/auth/callback`
+  9. *(Required for Link / Unlink Accounts on `/profile`)* In Supabase Dashboard → **Authentication → Settings** (under **Sign In / Providers** or **User Signups**), turn ON **Enable Manual Linking**.
 - **Discord:**
   1. Open [discord.com/developers/applications](https://discord.com/developers/applications) → **New Application** → **OAuth2**.
   2. Copy **Client ID** and generate/copy **Client Secret**.
@@ -47,7 +68,6 @@ Open `http://localhost:3000`. Without `.env.local` configured, the app automatic
      https://<your-project-ref>.supabase.co/auth/v1/callback
      ```
   4. In Supabase Dashboard → **Authentication → Providers → Discord**, enable Discord and paste the Client ID & Secret.
-- **Google:** Follow the same flow using Google Cloud Console OAuth credentials and the `https://<your-project-ref>.supabase.co/auth/v1/callback` redirect URI.
 
 ---
 

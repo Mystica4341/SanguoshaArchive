@@ -18,6 +18,7 @@ import type {
   Profile,
 } from "@/types/database";
 import { formatDateVi, formatRelativeTimeVi } from "@/lib/utils";
+import { buildLoginHref } from "@/lib/auth-redirect";
 import { MAX_CARD_CHANGELOGS } from "@/lib/changelog-retention";
 import { UserAvatar } from "../UserAvatar";
 import { RichDiffViewer } from "../RichDiffViewer";
@@ -182,7 +183,7 @@ export function CardCommentsAndLogTabs({
             ) : (
               <div className="rounded-xl border gold-border bg-[var(--bg-canvas)] p-4 text-center text-xs text-[var(--text-secondary)]">
                 <Link
-                  href="/login"
+                  href={buildLoginHref(`/cards/${card.slug}`)}
                   className="font-semibold text-[var(--accent-gold)] hover:underline"
                 >
                   Đăng nhập

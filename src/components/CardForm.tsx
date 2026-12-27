@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { buildLoginHref } from "@/lib/auth-redirect";
 import {
   AlertCircle,
   ArrowLeft,
@@ -46,6 +48,8 @@ export function CardForm({
   defaultGameMode = "guozhan",
   isLoggedIn,
 }: CardFormProps) {
+  const pathname = usePathname();
+  const loginHref = buildLoginHref(pathname);
   const f = useCardForm({
     mode,
     initialCard,
@@ -126,7 +130,7 @@ export function CardForm({
               : "lưu lá bài mới hoặc cập nhật Wiki."}
           </span>
           <Link
-            href="/login"
+            href={loginHref}
             className="shrink-0 rounded-lg bg-[var(--accent-gold)] px-3 py-1.5 font-semibold text-[var(--accent-on-primary)]"
           >
             Đăng nhập

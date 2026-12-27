@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { buildLoginHref } from "@/lib/auth-redirect";
 import {
   AlertTriangle,
   BadgeCheck,
@@ -99,6 +101,8 @@ export function ArchiveFilterBar({
   onOpenEditPack,
 }: ArchiveFilterBarProps) {
   const isDiyTab = mode === "diy";
+  const pathname = usePathname();
+  const loginHref = buildLoginHref(pathname);
   const [diyPopoverOpen, setDiyPopoverOpen] = useState(false);
   const [diyPackSearch, setDiyPackSearch] = useState("");
   const diyPopoverRef = useRef<HTMLDivElement>(null);
@@ -541,7 +545,7 @@ export function ArchiveFilterBar({
                       </button>
                     ) : (
                       <Link
-                        href="/login"
+                        href={loginHref}
                         className="flex w-full items-center justify-center gap-1.5 rounded-lg border gold-border py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--accent-secondary)]"
                       >
                         <Plus className="h-3.5 w-3.5" />
@@ -676,7 +680,7 @@ export function ArchiveFilterBar({
             </div>
           ) : (
             <Link
-              href="/login"
+              href={loginHref}
               className="ml-1 inline-flex items-center gap-1 rounded-full border border-dashed gold-border px-3 py-1 text-xs text-[var(--text-secondary)] hover:text-[var(--accent-gold)]"
             >
               <Plus className="h-3.5 w-3.5" />

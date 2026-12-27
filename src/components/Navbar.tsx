@@ -24,6 +24,7 @@ import { useTheme } from "./ThemeProvider";
 import { NotificationBell } from "./NotificationBell";
 import { UserAvatar } from "./UserAvatar";
 import { createClient } from "@/lib/supabase/client";
+import { buildLoginHref } from "@/lib/auth-redirect";
 import type { Profile } from "@/types/database";
 
 interface NavbarProps {
@@ -97,6 +98,7 @@ export function Navbar({ profile, supabaseReady }: NavbarProps) {
 
   // Quốc Chiến (/) and Vương Triều (/standard) already display their own prominent "+ Thêm tướng" button
   const hideAddCardBtn = pathname === "/" || pathname === "/standard";
+  const loginHref = buildLoginHref(pathname);
 
   return (
     <header className="sticky top-0 z-40 border-b gold-border bg-[var(--bg-surface)]/90 backdrop-blur-md">
@@ -225,7 +227,7 @@ export function Navbar({ profile, supabaseReady }: NavbarProps) {
             </div>
           ) : (
             <Link
-              href="/login"
+              href={loginHref}
               className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border gold-border px-3 py-1.5 text-xs font-medium hover:bg-[var(--accent-gold-soft)] transition-colors"
             >
               <LogIn className="h-3.5 w-3.5 text-[var(--accent-gold)]" />
@@ -318,7 +320,7 @@ export function Navbar({ profile, supabaseReady }: NavbarProps) {
               </>
             ) : (
               <Link
-                href="/login"
+                href={loginHref}
                 onClick={() => setMobileOpen(false)}
                 className="inline-flex items-center gap-1.5 rounded-lg border gold-border px-3 py-2 text-xs"
               >
