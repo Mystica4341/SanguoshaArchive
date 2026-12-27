@@ -19,6 +19,8 @@
   ],
   "cardNames": [
     "Sát",
+    "Sát Hỏa",
+    "Sát Lôi",
     "Thiểm",
     "Đào",
     "Tửu",
@@ -53,16 +55,37 @@
     "Hiệp Thiên Tử Dĩ Lệnh Chư Hầu",
     "Thủy Yêm Thất Quân",
     "Hỏa Thiêu Liên Doanh",
-    "Âm Dương Ngư",
-    "Tiên Khu",
-    "Châu Liên Bích Hợp",
     "Văn Hoàn Loạn Vũ",
     "Lý Đại Đào Cương",
     "Thâu Lương Hoán Trự",
     "Đấu Chuyển Tinh Di",
     "Trục Cẩn Khí Viễn",
     "Đổng Trúc Tiên Cơ",
-    "Xuất Kỳ Bất Ý"
+    "Xuất Kỳ Bất Ý",
+    "Bát Quái Trận",
+    "Nhân Vương Thuẫn",
+    "Bạch Ngân Sư Tử",
+    "Đằng Giáp",
+    "Chư Cát Liên Nỏ",
+    "Thanh Long Yển Nguyệt Đao",
+    "Trượng Bát Xà Mâu",
+    "Quán Thạch Phủ",
+    "Phương Thiên Họa Kích",
+    "Kỳ Lân Cung",
+    "Thanh Công Kiếm",
+    "Thư Hùng Song Cổ Kiếm",
+    "Cổ Đĩnh Đao",
+    "Chu Tước Vũ Phiến",
+    "Hàn Băng Kiếm",
+    "Mộc Ngưu Lưu Mã",
+    "Ngọc Tỷ"
+  ],
+  "markers": [
+    "Tiên Khu",
+    "Âm Dương Ngư",
+    "Châu Liên Hợp Bích",
+    "Huyết Chiến",
+    "Dã Tâm Gia"
   ],
   "standardPhrases": [
     "Giai đoạn chuẩn bị",
@@ -218,7 +241,119 @@
     "thu lấy lá đó",
     "kỹ năng",
     "Kỹ.",
-    "thu lấy lá đã gây Sát thương"
+    "thu lấy lá đã gây Sát thương",
+    "bỏ qua giai đoạn",
+    "cuối giai đoạn rút bài",
+    "tự mất 1 sinh lực",
+    "lệnh Sát thương này +1",
+    "trở thành mục tiêu của",
+    "chỉ định 1 người chơi khác thế lực",
+    "nhận 1 Sát thương từ nguồn Sát thương",
+    "cho đến hết lượt này",
+    "khi nhận Sát thương bạn có thể",
+    "sau khi bạn mở tướng này"
+  ],
+  "forbiddenWords": {
+    "mát": "mất",
+    "hài": "bài",
+    "bú": "bỏ",
+    "dó": "đó",
+    "nêu": "nếu",
+    "nều": "nếu",
+    "hòi": "hồi",
+    "dầu": "đầu",
+    "lênh": "lệnh",
+    "thi": "thì",
+    "bi": "bị",
+    "lai": "lại",
+    "vao": "vào",
+    "hị": "bị",
+    "rứt": "rút",
+    "dặt": "đặt",
+    "doạn": "đoạn",
+    "tủa": "tỏa",
+    "tóa": "tỏa",
+    "tôa": "tỏa",
+    "bịnh": "định",
+    "hủa": "hỏa",
+    "nhải": "phải",
+    "dang": "đang",
+    "lân": "lần",
+    "môi": "mỗi"
+  },
+  "contextualFixes": [
+    {
+      "pattern": "\\[Châu\\s+Liên\\s+Bích\\s+Hợp\\]",
+      "replace": "[Châu Liên Hợp Bích]",
+      "reason": "Chuẩn hóa tên tiêu ký Quốc Chiến: [Châu Liên Hợp Bích]",
+      "confidence": 0.96
+    },
+    {
+      "pattern": "(?<![\\p{L}\\p{N}])(rút|bỏ|lấy|đem|mở|giao|nhận|thu\\s+lấy|tự\\s+bỏ)\\s+(\\d+|[XYZ])\\s+là(?![\\p{L}\\p{N}])",
+      "replace": "$1 $2 lá",
+      "reason": "Sửa nhầm \"là\" → \"lá\" (số lá bài)",
+      "confidence": 0.95
+    },
+    {
+      "pattern": "(?<![\\p{L}\\p{N}])(có)\\s+thế(?![\\p{L}\\p{N}])",
+      "replace": "$1 thể",
+      "reason": "Sửa nhầm \"có thế\" → \"có thể\"",
+      "confidence": 0.95
+    },
+    {
+      "pattern": "(?<![\\p{L}\\p{N}])cư\\s+ly(?![\\p{L}\\p{N}])",
+      "replace": "cự ly",
+      "reason": "Sửa nhầm \"cư ly\" → \"cự ly\"",
+      "confidence": 0.96
+    },
+    {
+      "pattern": "(?<![\\p{L}\\p{N}])k[ỳì]\\s+năng(?![\\p{L}\\p{N}])",
+      "replace": "kỹ năng",
+      "reason": "Sửa nhầm \"kỳ năng\" → \"kỹ năng\"",
+      "confidence": 0.96
+    },
+    {
+      "pattern": "(?<![\\p{L}\\p{N}])tâm\\s+1(?![\\p{L}\\p{N}])",
+      "replace": "tầm 1",
+      "reason": "Sửa nhầm \"tâm 1\" → \"tầm 1\"",
+      "confidence": 0.95
+    },
+    {
+      "pattern": "(?<![\\p{L}\\p{N}])trử\\s+bài(?![\\p{L}\\p{N}])",
+      "replace": "trữ bài",
+      "reason": "Sửa nhầm \"trử bài\" → \"trữ bài\"",
+      "confidence": 0.96
+    },
+    {
+      "pattern": "(?<![\\p{L}\\p{N}])chí\\s+định(?![\\p{L}\\p{N}])",
+      "replace": "chỉ định",
+      "reason": "Sửa nhầm \"chí định\" → \"chỉ định\"",
+      "confidence": 0.96
+    },
+    {
+      "pattern": "(?<![\\p{L}\\p{N}])(ban|hạn)\\s+(có\\s+thể|sử\\s+dụng|rút|bỏ|lệnh|chọn|nhận|gây|mất|hồi|mở|úp)(?![\\p{L}\\p{N}])",
+      "replace": "bạn $2",
+      "reason": "Sửa nhầm đại từ \"bạn\"",
+      "confidence": 0.95
+    },
+    {
+      "pattern": "(?<![\\p{L}\\p{N}])ho\\s+(có\\s+thể|sử\\s+dụng|rút|bỏ|lệnh|chọn|nhận|gây|mất|hồi|không|phải)(?![\\p{L}\\p{N}])",
+      "replace": "họ $1",
+      "reason": "Sửa nhầm \"ho\" → \"họ\"",
+      "confidence": 0.95
+    },
+    {
+      "pattern": "(?<![\\p{L}\\p{N}])mắt\\s+(\\d+|[XYZ])\\s+(sinh\\s+lực|lá|bài)(?![\\p{L}\\p{N}])",
+      "replace": "mất $1 $2",
+      "reason": "Sửa nhầm \"mắt\" → \"mất\"",
+      "confidence": 0.96
+    },
+    {
+      "pattern": "(?<![\\p{L}\\p{N}])(Tỏa\\s+Định|Hạn\\s+Định|Chủ\\s+Tướng|Phó\\s+Tướng|Trận\\s+Pháp|Chủ\\s+Công|Quân\\s+Chủ|Chuyển\\s+Hoán|Giác\\s+Tỉnh|Ẩn\\s+Nặc|Sứ\\s+Mệnh|Vận\\s+Luật|Súc\\s+Lực|Dã\\s+Tâm|Diễn\\s+Sinh)\\s+K[ỳì](?![\\p{L}\\p{N}])",
+      "replace": "$1 Kỹ",
+      "reason": "Chuẩn hóa dấu thanh tag kỹ năng (... Kỹ)",
+      "confidence": 0.97
+    }
   ],
   "styleRules": {
     "canonicalTerms": [

@@ -377,10 +377,54 @@ const MAX_PHRASE_WORDS = Math.max(
   ...Array.from(COMPILED_PHRASES_BY_LEN.keys())
 );
 
-const COMPILED_CARD_NAMES = standards.cardNames.map((name) => ({
+const COMPILED_BRACKET_TERMS = Array.from(
+  new Set([...standards.cardNames, ...(standards.markers ?? [])])
+).map((name) => ({
   canonical: name,
   lower: name.toLowerCase(),
   stripped: stripAllAccents(name),
+  wordCount: name.trim().split(/\s+/).length,
+}));
+
+const FORBIDDEN_WORDS_MAP: Record<string, string> = Object.fromEntries(
+  Object.entries(
+    (standards as { forbiddenWords?: Record<string, string> }).forbiddenWords ??
+      {}
+  ).map(([k, v]) => [k.toLowerCase(), v])
+);
+
+const FORBIDDEN_WORDS_RE: RegExp | null = (() => {
+  const keys = Object.keys(FORBIDDEN_WORDS_MAP).sort((a, b) => b.length - a.length);
+  if (keys.length === 0) return null;
+  const alt = keys
+    .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|");
+  return new RegExp(`(?<![\\p{L}\\p{N}])(${alt})(?![\\p{L}\\p{N}])`, "giu");
+})();
+
+interface CompiledContextualFix {
+  re: RegExp;
+  replace: string;
+  reason: string;
+  confidence: number;
+}
+
+const COMPILED_CONTEXTUAL_FIXES: CompiledContextualFix[] = (
+  (
+    standards as {
+      contextualFixes?: Array<{
+        pattern: string;
+        replace: string;
+        reason: string;
+        confidence?: number;
+      }>;
+    }
+  ).contextualFixes ?? []
+).map((item) => ({
+  re: new RegExp(item.pattern, "giu"),
+  replace: item.replace,
+  reason: item.reason,
+  confidence: item.confidence ?? 0.95,
 }));
 
 const COMPILED_SKILL_REFS = Array.from(
@@ -405,6 +449,7 @@ const COMBINED_VOCAB: Array<{ word: string; stripped: string }> = (() => {
   for (const w of COMMON_VI_WORDS) addWords(w);
   for (const t of standards.skillTags) addWords(t);
   for (const c of standards.cardNames) addWords(c);
+  for (const mk of (standards as { markers?: string[] }).markers ?? []) addWords(mk);
   for (const p of standards.standardPhrases) addWords(p);
   for (const ct of standards.styleRules.canonicalTerms) addWords(ct);
 
@@ -524,8 +569,85 @@ export function checkSkillText(
     issues.push({ ...issue, id: nextId() });
   };
 
-  // ==================== PASS 1: `»Skill Ref«` ====================
+  // ==================== PASS 1: `[Card Name / Marker]` & `»Skill Ref«` ====================
+  // Protected bracketed ranges that forbiddenWords should never touch (proper names/markers)
+  const bracketProtectedRanges: Array<{ start: number; end: number }> = [];
+
   if (mode === "description") {
+    // Track all `»...«`, `[...]`, and `“...”` ranges so forbiddenWords never alter proper names
+    for (const protectRe of [/»[^«\n]{1,40}«/g, /\[[^\]\n]{1,48}\]/g, /“[^”\n]{1,40}”/g]) {
+      let pm: RegExpExecArray | null;
+      while ((pm = protectRe.exec(text)) !== null) {
+        bracketProtectedRanges.push({
+          start: pm.index,
+          end: pm.index + pm[0].length,
+        });
+      }
+    }
+
+    // PASS 1A: Strict `[Card Name]` & `[Marker]` matching against `cardNames` + `markers`
+    // Snaps ANY accent/diacritic or 1-2 char OCR slip (e.g. [Quyết Đầu] -> [Quyết Đấu],
+    // [Điệu Hõ Ly Sơn] -> [Điệu Hổ Ly Sơn]) unconditionally regardless of Vietnamese dictionary!
+    const cardBracketRe = /\[([^\]\n]{1,48})\]/g;
+    let bm: RegExpExecArray | null;
+    while ((bm = cardBracketRe.exec(text)) !== null) {
+      const inner = bm[1].trim();
+      if (!inner) continue;
+      const innerLower = inner.toLowerCase();
+      const innerStripped = stripAllAccents(innerLower);
+      const innerWords = inner.split(/\s+/).length;
+
+      let exactMatch = false;
+      let bestCard: { canonical: string; sim: number; exactStripped: boolean } | null =
+        null;
+
+      for (const entry of COMPILED_BRACKET_TERMS) {
+        if (entry.canonical === inner) {
+          exactMatch = true;
+          break;
+        }
+        if (entry.stripped === innerStripped) {
+          bestCard = { canonical: entry.canonical, sim: 1.0, exactStripped: true };
+          break;
+        }
+        if (entry.wordCount !== innerWords) continue;
+        // Skip very short 1-word non-stripped-exact matches (prevents snapping unrelated 1-word tokens)
+        if (innerWords === 1 && inner.length <= 4) continue;
+
+        const maxDist = Math.min(2.0, Math.max(1.0, entry.canonical.length * 0.22));
+        const dist = ocrEditDistanceFast(
+          innerLower,
+          innerStripped,
+          entry.lower,
+          entry.stripped,
+          maxDist
+        );
+        if (dist > maxDist) continue;
+        const sim = Math.max(
+          0,
+          1 - dist / Math.max(inner.length, entry.canonical.length)
+        );
+        if (sim >= 0.78 && (!bestCard || sim > bestCard.sim)) {
+          bestCard = { canonical: entry.canonical, sim, exactStripped: false };
+        }
+      }
+
+      if (exactMatch) {
+        // Reserve exact valid `[Card Name]` so downstream passes never touch it
+        occupied.push({ start: bm.index, end: bm.index + bm[0].length });
+      } else if (bestCard) {
+        addIssue({
+          start: bm.index,
+          end: bm.index + bm[0].length,
+          original: bm[0],
+          suggestion: `[${bestCard.canonical}]`,
+          kind: "card_name",
+          confidence: bestCard.exactStripped ? 0.97 : 0.93,
+          reason: `Chuẩn hóa tên lá bài / tiêu ký: [${bestCard.canonical}]`,
+        });
+      }
+    }
+
     const skillRefRe = /»([^«\n]{2,32})«/g;
     let sm: RegExpExecArray | null;
     while ((sm = skillRefRe.exec(text)) !== null) {
@@ -823,6 +945,68 @@ export function checkSkillText(
           kind: "standard_phrase",
           confidence: rule.confidence,
           reason: rule.reason,
+        });
+      }
+    }
+    // PASS 2.6: JSON-driven Contextual Fixes (e.g. "rút 1 là" -> "rút 1 lá", "có thế" -> "có thể")
+    for (const cRule of COMPILED_CONTEXTUAL_FIXES) {
+      cRule.re.lastIndex = 0;
+      let cm: RegExpExecArray | null;
+      while ((cm = cRule.re.exec(text)) !== null) {
+        const s = cm.index;
+        const e = s + cm[0].length;
+        if (isRangeOccupied(occupied, s, e)) continue;
+        const rawRepl = cm[0].replace(
+          new RegExp(cRule.re.source, "iu"),
+          cRule.replace
+        );
+        // Preserve leading uppercase if original started uppercase (except forced canonical brackets/tags)
+        const sug =
+          cm[0][0] === cm[0][0].toUpperCase() &&
+          cm[0][0] !== cm[0][0].toLowerCase() &&
+          rawRepl[0] === rawRepl[0].toLowerCase() &&
+          rawRepl[0] !== rawRepl[0].toUpperCase()
+            ? rawRepl[0].toUpperCase() + rawRepl.slice(1)
+            : rawRepl;
+        if (sug === cm[0]) continue;
+        addIssue({
+          start: s,
+          end: e,
+          original: cm[0],
+          suggestion: sug,
+          kind: "standard_phrase",
+          confidence: cRule.confidence,
+          reason: cRule.reason,
+        });
+      }
+    }
+
+    // PASS 2.7: JSON-driven Forbidden Words (words that NEVER appear in Sanguosha descriptions,
+    // e.g. "mát" -> "mất", "hài" -> "bài", "thi" -> "thì" — skips inside [...], »...«, “...”)
+    if (FORBIDDEN_WORDS_RE) {
+      FORBIDDEN_WORDS_RE.lastIndex = 0;
+      let fm: RegExpExecArray | null;
+      while ((fm = FORBIDDEN_WORDS_RE.exec(text)) !== null) {
+        const s = fm.index;
+        const e = s + fm[0].length;
+        if (isRangeOccupied(occupied, s, e)) continue;
+        if (isRangeOccupied(bracketProtectedRanges, s, e)) continue;
+        const orig = fm[0];
+        const baseRepl = FORBIDDEN_WORDS_MAP[orig.toLowerCase()];
+        if (!baseRepl) continue;
+        const sug =
+          orig[0] === orig[0].toUpperCase() && orig[0] !== orig[0].toLowerCase()
+            ? baseRepl[0].toUpperCase() + baseRepl.slice(1)
+            : baseRepl;
+        if (sug === orig) continue;
+        addIssue({
+          start: s,
+          end: e,
+          original: orig,
+          suggestion: sug,
+          kind: "spelling",
+          confidence: 0.96,
+          reason: `Từ "${orig}" không dùng trong Tam Quốc Sát — đổi thành "${sug}"`,
         });
       }
     }
