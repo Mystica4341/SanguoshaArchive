@@ -1,30 +1,25 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowUpRight, HelpCircle, Sparkles } from "lucide-react";
+import type { SkillTaxonomyItem } from "@/types/database";
 import {
+  buildSpecialKeywordLookup,
   normalizeSkillRefKey,
-  SKILL_REF_REGEX,
   type ResolvedSkillRef,
+  type SpecialKeywordTooltip,
 } from "@/lib/skill-link-types";
 
 interface SkillDescriptionRendererProps {
   description: string;
   skillRefsMap: Record<string, ResolvedSkillRef>;
+  skillTaxonomy?: SkillTaxonomyItem[];
   onJumpToSelfSkill?: (normalizedSkillKey: string) => void;
 }
 
-function SkillRefChip({
-  refName,
-  resolved,
-  onJumpToSelfSkill,
-}: {
-  refName: string;
-  resolved?: ResolvedSkillRef;
-  onJumpToSelfSkill?: (normalizedSkillKey: string) => void;
-}) {
+function useFloatingPopover() {
   const triggerRef = useRef<HTMLSpanElement | null>(null);
   const hideTimerRef = useRef<number | null>(null);
   const [open, setOpen] = useState(false);
@@ -82,6 +77,105 @@ function SkillRefChip({
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
     };
   }, []);
+
+  return { triggerRef, open, setOpen, coords, openNow, closeDelayed };
+}
+
+function SpecialKeywordChip({
+  displayText,
+  keyword,
+}: {
+  displayText: string;
+  keyword: SpecialKeywordTooltip;
+}) {
+  const { triggerRef, open, setOpen, coords, openNow, closeDelayed } =
+    useFloatingPopover();
+
+  const accent = keyword.colorHex || "#f59e0b";
+
+  const tooltipNode =
+    open && coords && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            onMouseEnter={openNow}
+            onMouseLeave={closeDelayed}
+            style={{
+              position: "fixed",
+              left: `${coords.left}px`,
+              top: `${coords.top}px`,
+              transform:
+                coords.placement === "top"
+                  ? "translate(-50%, -100%)"
+                  : "translate(-50%, 0)",
+              zIndex: 9999,
+              borderColor: `${accent}88`,
+            }}
+            className="w-[min(340px,calc(100vw-24px))] rounded-xl border bg-neutral-950/95 p-3.5 text-left text-xs text-neutral-100 shadow-2xl backdrop-blur-md"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+              <span
+                className="font-serif-title text-sm font-bold"
+                style={{ color: accent }}
+              >
+                {keyword.name}
+              </span>
+              <span
+                className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                style={{
+                  backgroundColor: `${accent}22`,
+                  color: accent,
+                  border: `1px solid ${accent}55`,
+                }}
+              >
+                Thuật ngữ cơ chế
+              </span>
+            </div>
+            <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-neutral-200">
+              {keyword.description || "Chưa có mô tả cho thuật ngữ này."}
+            </p>
+          </div>,
+          document.body
+        )
+      : null;
+
+  return (
+    <span
+      ref={triggerRef}
+      onMouseEnter={openNow}
+      onMouseLeave={closeDelayed}
+      onFocus={openNow}
+      onBlur={closeDelayed}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (open) setOpen(false);
+        else openNow();
+      }}
+      tabIndex={0}
+      role="button"
+      style={{
+        color: accent,
+        textDecorationColor: `${accent}88`,
+      }}
+      className="inline-flex items-baseline gap-0.5 font-bold underline decoration-dotted underline-offset-2 cursor-help transition-opacity hover:opacity-85 focus:outline-none"
+    >
+      <span>{displayText}</span>
+      <HelpCircle className="inline h-3 w-3 shrink-0 self-center opacity-75" />
+      {tooltipNode}
+    </span>
+  );
+}
+
+function SkillRefChip({
+  refName,
+  resolved,
+  onJumpToSelfSkill,
+}: {
+  refName: string;
+  resolved?: ResolvedSkillRef;
+  onJumpToSelfSkill?: (normalizedSkillKey: string) => void;
+}) {
+  const { triggerRef, open, setOpen, coords, openNow, closeDelayed } =
+    useFloatingPopover();
 
   if (!resolved) {
     return (
@@ -242,17 +336,32 @@ function SkillRefChip({
   );
 }
 
+// Combined scanner matching: »Skill/Keyword«, >>Keyword<<, and [Card/Keyword]
+const INLINE_TOKEN_RE = /»([^«\n]{1,32})«|>>([^<\n]{1,32})<<|\[([^\]\n]{1,40})\]/g;
+
 /**
- * Renders a skill description with interactive »Skill Name« links + hover preview tooltips.
+ * Renders a skill description with:
+ * - Special mechanic keyword tooltips (`[Trọng Chú]`, `»Tung Hoành«`, `»Bối Thủy«`, `»Thừa Thế«`, + custom Admin keywords)
+ * - Interactive `»Skill Name«` cross-card links + hover preview tooltips
  */
 export function SkillDescriptionRenderer({
   description,
   skillRefsMap,
+  skillTaxonomy = [],
   onJumpToSelfSkill,
 }: SkillDescriptionRendererProps) {
-  const parts: Array<{ type: "text"; value: string } | { type: "ref"; name: string }> =
-    [];
-  const re = new RegExp(SKILL_REF_REGEX.source, "g");
+  const { squareMap, guillemetMap } = useMemo(
+    () => buildSpecialKeywordLookup(skillTaxonomy),
+    [skillTaxonomy]
+  );
+
+  type Part =
+    | { type: "text"; value: string }
+    | { type: "keyword"; display: string; keyword: SpecialKeywordTooltip }
+    | { type: "skillRef"; name: string };
+
+  const parts: Part[] = [];
+  const re = new RegExp(INLINE_TOKEN_RE.source, "g");
   let lastIdx = 0;
   let m: RegExpExecArray | null;
 
@@ -260,9 +369,34 @@ export function SkillDescriptionRenderer({
     if (m.index > lastIdx) {
       parts.push({ type: "text", value: description.slice(lastIdx, m.index) });
     }
-    parts.push({ type: "ref", name: m[1].trim() });
-    lastIdx = m.index + m[0].length;
+
+    const full = m[0];
+    if (m[1] !== undefined || m[2] !== undefined) {
+      const inner = (m[1] ?? m[2]).trim();
+      const normKey = normalizeSkillRefKey(inner);
+      const kw = guillemetMap.get(normKey);
+      if (kw) {
+        parts.push({ type: "keyword", display: `»${inner}«`, keyword: kw });
+      } else if (m[1] !== undefined) {
+        parts.push({ type: "skillRef", name: inner });
+      } else {
+        // Non-keyword ASCII >>...<< left as plain text
+        parts.push({ type: "text", value: full });
+      }
+    } else if (m[3] !== undefined) {
+      const inner = m[3].trim();
+      const normKey = normalizeSkillRefKey(inner);
+      const kw = squareMap.get(normKey);
+      if (kw) {
+        parts.push({ type: "keyword", display: full, keyword: kw });
+      } else {
+        parts.push({ type: "text", value: full });
+      }
+    }
+
+    lastIdx = m.index + full.length;
   }
+
   if (lastIdx < description.length) {
     parts.push({ type: "text", value: description.slice(lastIdx) });
   }
@@ -273,18 +407,28 @@ export function SkillDescriptionRenderer({
 
   return (
     <>
-      {parts.map((part, idx) =>
-        part.type === "text" ? (
-          <Fragment key={idx}>{part.value}</Fragment>
-        ) : (
+      {parts.map((part, idx) => {
+        if (part.type === "text") {
+          return <Fragment key={idx}>{part.value}</Fragment>;
+        }
+        if (part.type === "keyword") {
+          return (
+            <SpecialKeywordChip
+              key={`kw-${idx}-${part.keyword.innerKey}`}
+              displayText={part.display}
+              keyword={part.keyword}
+            />
+          );
+        }
+        return (
           <SkillRefChip
-            key={`${idx}-${part.name}`}
+            key={`ref-${idx}-${part.name}`}
             refName={part.name}
             resolved={skillRefsMap[normalizeSkillRefKey(part.name)]}
             onJumpToSelfSkill={onJumpToSelfSkill}
           />
-        )
-      )}
+        );
+      })}
     </>
   );
 }

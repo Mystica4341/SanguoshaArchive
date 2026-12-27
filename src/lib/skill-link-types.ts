@@ -1,3 +1,6 @@
+import type { SkillTaxonomyItem } from "@/types/database";
+import { SPECIAL_KEYWORD_DEFAULTS } from "./utils";
+
 export interface ResolvedSkillRef {
   /** Exact name written inside »...« */
   refName: string;
@@ -21,6 +24,17 @@ export interface ResolvedSkillRef {
   targetIsDiy: boolean;
   /** True when manually pinned via `extra_metadata.skill_links` */
   isPinned: boolean;
+}
+
+export interface SpecialKeywordTooltip {
+  /** Display label stored in Admin, e.g. "[Trọng Chú]" or "»Tung Hoành«" */
+  name: string;
+  /** Bracket style: "square" for `[...]` or "guillemet" for `»...«` / `>>...<<` */
+  bracket: "square" | "guillemet";
+  /** Inner normalized lookup key (accent-stripped lowercase) */
+  innerKey: string;
+  colorHex: string;
+  description: string;
 }
 
 export const SKILL_REF_REGEX = /»([^«\n]{1,32})«/g;
@@ -50,4 +64,83 @@ export function extractSkillRefNames(text: string): string[] {
     out.push(raw);
   }
   return out;
+}
+
+/**
+ * Parses a special keyword definition name such as "[Trọng Chú]", "»Tung Hoành«",
+ * or ">>Bối Thủy<<" into its bracket kind + normalized inner key.
+ */
+export function parseSpecialKeywordName(
+  rawName: string
+): { bracket: "square" | "guillemet"; innerText: string; innerKey: string } {
+  const trimmed = rawName.trim();
+  const sq = trimmed.match(/^\[([^\]\n]+)\]$/);
+  if (sq) {
+    const innerText = sq[1].trim();
+    return {
+      bracket: "square",
+      innerText,
+      innerKey: normalizeSkillRefKey(innerText),
+    };
+  }
+  const gu = trimmed.match(/^(?:»|>>)\s*([^«<\n]+?)\s*(?:«|<<)$/);
+  if (gu) {
+    const innerText = gu[1].trim();
+    return {
+      bracket: "guillemet",
+      innerText,
+      innerKey: normalizeSkillRefKey(innerText),
+    };
+  }
+  return {
+    bracket: "guillemet",
+    innerText: trimmed,
+    innerKey: normalizeSkillRefKey(trimmed),
+  };
+}
+
+/**
+ * Builds lookup maps for special inline keyword tooltips from `skillTaxonomy`
+ * (falling back to the 4 built-in defaults if DB has no keyword rows yet).
+ */
+export function buildSpecialKeywordLookup(
+  skillTaxonomy: SkillTaxonomyItem[] = []
+): {
+  squareMap: Map<string, SpecialKeywordTooltip>;
+  guillemetMap: Map<string, SpecialKeywordTooltip>;
+} {
+  const dbKeywords = skillTaxonomy.filter((t) => t.kind === "keyword");
+  const source: Array<{
+    name: string;
+    color_hex: string | null;
+    description?: string | null;
+  }> =
+    dbKeywords.length > 0
+      ? dbKeywords
+      : SPECIAL_KEYWORD_DEFAULTS;
+
+  const squareMap = new Map<string, SpecialKeywordTooltip>();
+  const guillemetMap = new Map<string, SpecialKeywordTooltip>();
+
+  for (const item of source) {
+    if (!item.name?.trim()) continue;
+    const parsed = parseSpecialKeywordName(item.name);
+    if (!parsed.innerKey) continue;
+    const entry: SpecialKeywordTooltip = {
+      name: item.name.trim(),
+      bracket: parsed.bracket,
+      innerKey: parsed.innerKey,
+      colorHex:
+        item.color_hex ||
+        (parsed.bracket === "square" ? "#22d3ee" : "#f59e0b"),
+      description: item.description?.trim() || "",
+    };
+    if (parsed.bracket === "square") {
+      squareMap.set(parsed.innerKey, entry);
+    } else {
+      guillemetMap.set(parsed.innerKey, entry);
+    }
+  }
+
+  return { squareMap, guillemetMap };
 }

@@ -232,6 +232,41 @@ export const SKILL_FREQUENCY_OPTIONS = [
   "Mỗi lượt tối đa 2 lần",
 ] as const;
 
+/**
+ * Default special inline mechanic keywords shown with dedicated color + hover tooltip
+ * inside skill descriptions (merged with any `kind === "keyword"` entries in Admin DB).
+ */
+export const SPECIAL_KEYWORD_DEFAULTS: Array<{
+  name: string;
+  color_hex: string;
+  description: string;
+}> = [
+  {
+    name: "[Trọng Chú]",
+    color_hex: "#22d3ee",
+    description:
+      "Đặt lá bài này vào chồng bài bỏ (không tính là sử dụng hay bỏ bài), sau đó bạn rút 1 lá.",
+  },
+  {
+    name: "»Tung Hoành«",
+    color_hex: "#f59e0b",
+    description:
+      "Cơ chế biến thể của một kỹ năng (được chỉnh sửa hiệu ứng so với bản gốc); hiệu lực kéo dài cho đến hết lượt tiếp theo của người chơi nhận được.",
+  },
+  {
+    name: "»Bối Thủy«",
+    color_hex: "#f59e0b",
+    description:
+      "Cơ chế đặc biệt trong các kỹ năng chọn hạng mục: cho phép bạn thực hiện tất cả các hạng mục cùng lúc bằng cách trả cái giá tương ứng được nêu trong mô tả Bối Thủy.",
+  },
+  {
+    name: "»Thừa Thế«",
+    color_hex: "#f59e0b",
+    description:
+      "Thuật ngữ xuất hiện trong bộ Mobile Đại Lục ở các kỹ năng có nhiều hạng mục: khi thỏa mãn điều kiện của tất cả các hạng mục, bạn bắt buộc phải phát động hiệu ứng Thừa Thế.",
+  },
+];
+
 export const GAME_MODE_LABELS: Record<string, string> = {
   guozhan: "Quốc Chiến",
   standard: "Vương Triều",

@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   if (!supabase) return NextResponse.json({ error: "Supabase chưa sẵn sàng." }, { status: 503 });
 
   const body = (await request.json()) as {
-    kind?: "tag" | "frequency";
+    kind?: "tag" | "frequency" | "keyword";
     name?: string;
     color_hex?: string | null;
     description?: string | null;
@@ -35,11 +35,16 @@ export async function POST(request: Request) {
   };
 
   const name = (body.name ?? "").trim();
-  const kind = body.kind === "frequency" ? "frequency" : "tag";
+  const kind =
+    body.kind === "frequency"
+      ? "frequency"
+      : body.kind === "keyword"
+      ? "keyword"
+      : "tag";
   const description = (body.description ?? "").trim().slice(0, 600) || null;
   if (!name || name.length > 80) {
     return NextResponse.json(
-      { error: "Tên nhãn/tần suất phải từ 1 đến 80 ký tự." },
+      { error: "Tên mục phải từ 1 đến 80 ký tự." },
       { status: 400 }
     );
   }
@@ -61,6 +66,8 @@ export async function POST(request: Request) {
       {
         error: error.message.includes("relation")
           ? "Cần chạy migration 003_admin_ban_and_skill_taxonomy.sql trên Supabase trước."
+          : error.message.includes("skill_taxonomy_kind_check")
+          ? "Cần chạy migration 008_skill_taxonomy_keywords.sql trên Supabase để thêm Thuật ngữ Tooltip."
           : error.message,
       },
       { status: 400 }

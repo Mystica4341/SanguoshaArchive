@@ -86,12 +86,12 @@ export async function PATCH(
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  // Cascade-update all cards referencing the old Tag or Frequency name
+  // Cascade-update all cards referencing the old Tag or Frequency name (skip for inline keywords)
   let updatedCardsCount = 0;
   const oldName = String(existing.name ?? "").trim();
-  const kind = existing.kind as "tag" | "frequency";
+  const kind = existing.kind as "tag" | "frequency" | "keyword";
 
-  if (oldName && oldName !== name) {
+  if (kind !== "keyword" && oldName && oldName !== name) {
     const { data: allCards } = await supabase
       .from("cards")
       .select("id, skills");
@@ -188,7 +188,7 @@ export async function DELETE(
     skillNames: string[];
   }> = [];
 
-  if (existing?.name) {
+  if (existing?.name && existing.kind !== "keyword") {
     const targetName = String(existing.name).trim();
     const kind = existing.kind as "tag" | "frequency";
     const { data: allCards } = await supabase

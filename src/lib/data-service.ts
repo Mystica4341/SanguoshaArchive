@@ -18,6 +18,7 @@ import {
   SKILL_TAG_DEFAULT_COLORS,
   SKILL_TAG_OPTIONS,
   SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS,
+  SPECIAL_KEYWORD_DEFAULTS,
 } from "./utils";
 import { MAX_CARD_CHANGELOGS } from "./changelog-retention";
 import { buildCardErrorsMap } from "./card-errors";
@@ -106,7 +107,17 @@ export function getDefaultSkillTaxonomy(): SkillTaxonomyItem[] {
       sort_order: idx + 1,
     })
   );
-  return [...tags, ...freqs];
+  const keywords: SkillTaxonomyItem[] = SPECIAL_KEYWORD_DEFAULTS.map(
+    (kw, idx) => ({
+      id: `default-kw-${idx}`,
+      kind: "keyword",
+      name: kw.name,
+      color_hex: kw.color_hex,
+      description: kw.description,
+      sort_order: idx + 1,
+    })
+  );
+  return [...tags, ...freqs, ...keywords];
 }
 
 export async function getSkillTaxonomy(): Promise<SkillTaxonomyItem[]> {
@@ -125,7 +136,22 @@ export async function getSkillTaxonomy(): Promise<SkillTaxonomyItem[]> {
   if (error || !data || data.length === 0) {
     return getDefaultSkillTaxonomy();
   }
-  return data as SkillTaxonomyItem[];
+  const rows = data as SkillTaxonomyItem[];
+  // If migration 008 hasn't seeded `keyword` rows yet, expose the 4 built-in defaults so tooltips work immediately
+  if (!rows.some((r) => r.kind === "keyword")) {
+    const defaultKeywords: SkillTaxonomyItem[] = SPECIAL_KEYWORD_DEFAULTS.map(
+      (kw, idx) => ({
+        id: `default-kw-${idx}`,
+        kind: "keyword",
+        name: kw.name,
+        color_hex: kw.color_hex,
+        description: kw.description,
+        sort_order: idx + 1,
+      })
+    );
+    return [...rows, ...defaultKeywords];
+  }
+  return rows;
 }
 
 export async function getPendingImageReportsByCard(): Promise<

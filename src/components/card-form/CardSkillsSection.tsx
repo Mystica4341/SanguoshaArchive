@@ -23,6 +23,7 @@ import {
   SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS,
 } from "@/lib/utils";
 import {
+  buildSpecialKeywordLookup,
   extractSkillRefNames,
   normalizeSkillRefKey,
 } from "@/lib/skill-link-types";
@@ -43,6 +44,7 @@ interface CardSkillsSectionProps {
   setSkills: React.Dispatch<React.SetStateAction<CardSkill[]>>;
   dynamicTags: SkillTaxonomyItem[];
   dynamicFrequencies: SkillTaxonomyItem[];
+  skillTaxonomy?: SkillTaxonomyItem[];
   externalUpdateNonce: number;
   skillLinks?: Record<string, string>;
   setSkillLinks?: React.Dispatch<React.SetStateAction<Record<string, string>>>;
@@ -56,6 +58,7 @@ export function CardSkillsSection({
   setSkills,
   dynamicTags,
   dynamicFrequencies,
+  skillTaxonomy = [],
   externalUpdateNonce,
   skillLinks = {},
   setSkillLinks,
@@ -220,8 +223,9 @@ export function CardSkillsSection({
     });
   };
 
-  // Detect all external »Skill Name« references across skill descriptions (excluding self skills)
+  // Detect all external »Skill Name« references across skill descriptions (excluding self skills & mechanic keywords)
   const externalSkillRefs = useMemo(() => {
+    const { guillemetMap } = buildSpecialKeywordLookup(skillTaxonomy);
     const selfKeys = new Set(
       skills
         .map((s) => normalizeSkillRefKey(s.name ?? ""))
@@ -232,13 +236,15 @@ export function CardSkillsSection({
     for (const sk of skills) {
       for (const name of extractSkillRefNames(sk.description ?? "")) {
         const nk = normalizeSkillRefKey(name);
-        if (!nk || selfKeys.has(nk) || seen.has(nk)) continue;
+        if (!nk || selfKeys.has(nk) || guillemetMap.has(nk) || seen.has(nk)) {
+          continue;
+        }
         seen.add(nk);
         refs.push({ refName: name, normKey: nk });
       }
     }
     return refs;
-  }, [skills]);
+  }, [skills, skillTaxonomy]);
 
   const candidatesBySkillKey = useMemo(() => {
     const map = new Map<string, CardWithRelations[]>();

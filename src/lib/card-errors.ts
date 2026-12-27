@@ -29,13 +29,18 @@ const OPERATOR_ONLY_RE = /^[+\-–—=<>≤≥≠!•·~×*→←↑↓]+$/;
 
 function checkUnmatchedBrackets(text: string): string[] {
   const errs: string[] = [];
+  // Ignore Chuyển Hoán Kỹ state markers like «1», «2» when checking »...« balance
+  const guillemetScanText = text.replace(/«\s*\d+\s*»/g, (m) =>
+    " ".repeat(m.length)
+  );
   for (const [openCh, closeCh, label] of BRACKET_PAIRS) {
+    const scanStr = openCh === "»" ? guillemetScanText : text;
     let depth = 0;
     let extraClose = 0;
-    for (let i = 0; i < text.length; i++) {
-      if (text[i] === openCh) {
+    for (let i = 0; i < scanStr.length; i++) {
+      if (scanStr[i] === openCh) {
         depth++;
-      } else if (text[i] === closeCh) {
+      } else if (scanStr[i] === closeCh) {
         if (depth === 0) extraClose++;
         else depth--;
       }

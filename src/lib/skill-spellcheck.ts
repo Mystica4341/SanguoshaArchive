@@ -1059,6 +1059,10 @@ export function checkSkillText(
   }
 
   if (mode === "description") {
+    // Ignore Chuyển Hoán Kỹ state markers like «1», «2» when checking »...« balance
+    const guillemetScanText = text.replace(/«\s*\d+\s*»/g, (m) =>
+      " ".repeat(m.length)
+    );
     const pairs: Array<[string, string, string]> = [
       ["[", "]", "ngoặc vuông [...]"],
       ["»", "«", "ngoặc kỹ năng »...«"],
@@ -1066,13 +1070,14 @@ export function checkSkillText(
       ["“", "”", "ngoặc kép “...”"],
     ];
     for (const [openCh, closeCh, label] of pairs) {
+      const scanStr = openCh === "»" ? guillemetScanText : text;
       let depth = 0;
       let lastOpenIdx = -1;
-      for (let idx = 0; idx < text.length; idx++) {
-        if (text[idx] === openCh) {
+      for (let idx = 0; idx < scanStr.length; idx++) {
+        if (scanStr[idx] === openCh) {
           depth++;
           lastOpenIdx = idx;
-        } else if (text[idx] === closeCh) {
+        } else if (scanStr[idx] === closeCh) {
           if (depth === 0) {
             addIssue({
               start: idx,

@@ -26,6 +26,10 @@ export function AdminTaxonomyTab({
   const [newFreqColor, setNewFreqColor] = useState("#10b981");
   const [newFreqDesc, setNewFreqDesc] = useState("");
 
+  const [newKwName, setNewKwName] = useState("");
+  const [newKwColor, setNewKwColor] = useState("#f59e0b");
+  const [newKwDesc, setNewKwDesc] = useState("");
+
   const [editingTax, setEditingTax] = useState<SkillTaxonomyItem | null>(null);
   const [editTaxName, setEditTaxName] = useState("");
   const [editTaxColor, setEditTaxColor] = useState("#10b981");
@@ -48,6 +52,10 @@ export function AdminTaxonomyTab({
     .sort((a, b) =>
       a.name.localeCompare(b.name, "vi", { numeric: true, sensitivity: "base" })
     );
+  const keywordItems = taxonomy.filter((t) => t.kind === "keyword");
+  const keywordsAreFallbackDefaults =
+    keywordItems.length > 0 &&
+    keywordItems.every((k) => k.id.startsWith("default-kw-"));
 
   const getEffectiveDesc = (item: SkillTaxonomyItem) =>
     item.description !== undefined
@@ -59,10 +67,34 @@ export function AdminTaxonomyTab({
     kind: SkillTaxonomyKind
   ) => {
     e.preventDefault();
-    const name = (kind === "tag" ? newTagName : newFreqName).trim();
-    const color = kind === "tag" ? newTagColor : newFreqColor;
-    const description = (kind === "tag" ? newTagDesc : newFreqDesc).trim();
+    const name = (
+      kind === "tag"
+        ? newTagName
+        : kind === "frequency"
+        ? newFreqName
+        : newKwName
+    ).trim();
+    const color =
+      kind === "tag"
+        ? newTagColor
+        : kind === "frequency"
+        ? newFreqColor
+        : newKwColor;
+    const description = (
+      kind === "tag"
+        ? newTagDesc
+        : kind === "frequency"
+        ? newFreqDesc
+        : newKwDesc
+    ).trim();
     if (!name) return;
+
+    const sortBase =
+      kind === "tag"
+        ? tagItems.length
+        : kind === "frequency"
+        ? freqItems.length
+        : keywordItems.length;
 
     const res = await fetch("/api/skill-taxonomy", {
       method: "POST",
@@ -72,30 +104,48 @@ export function AdminTaxonomyTab({
         name,
         color_hex: color || null,
         description: description || null,
-        sort_order: (kind === "tag" ? tagItems.length : freqItems.length) + 1,
+        sort_order: sortBase + 1,
       }),
     });
     const data = await res.json();
     if (!res.ok) {
       onFlash("err", data.error || "Thêm mục thất bại.");
     } else {
-      setTaxonomy((prev) => [...prev, data.item]);
+      setTaxonomy((prev) => [
+        ...prev.filter((x) => !(kind === "keyword" && x.id.startsWith("default-kw-"))),
+        data.item,
+      ]);
       if (kind === "tag") {
         setNewTagName("");
         setNewTagDesc("");
-      } else {
+      } else if (kind === "frequency") {
         setNewFreqName("");
         setNewFreqDesc("");
+      } else {
+        setNewKwName("");
+        setNewKwDesc("");
       }
       onFlash("ok", `Đã thêm "${data.item.name}"!`);
     }
   };
 
   const openEditModal = (item: SkillTaxonomyItem) => {
+    if (item.id.startsWith("default-kw-")) {
+      onFlash(
+        "err",
+        "Hãy chạy migration 008_skill_taxonomy_keywords.sql trên Supabase trước để lưu chỉnh sửa Thuật ngữ Tooltip vào DB."
+      );
+      return;
+    }
     setEditingTax(item);
     setEditTaxName(item.name);
     setEditTaxColor(
-      item.color_hex || (item.kind === "frequency" ? "#10b981" : "#bb86fc")
+      item.color_hex ||
+        (item.kind === "frequency"
+          ? "#10b981"
+          : item.kind === "keyword"
+          ? "#f59e0b"
+          : "#bb86fc")
     );
     setEditTaxDesc(getEffectiveDesc(item) ?? "");
   };
@@ -129,6 +179,13 @@ export function AdminTaxonomyTab({
   };
 
   const handleDeleteTaxonomy = async (item: SkillTaxonomyItem) => {
+    if (item.id.startsWith("default-kw-")) {
+      onFlash(
+        "err",
+        "Hãy chạy migration 008_skill_taxonomy_keywords.sql trên Supabase để quản lý xóa/sửa Thuật ngữ Tooltip."
+      );
+      return;
+    }
     if (!confirm(`Xóa "${item.name}" khỏi danh sách?`)) return;
     const res = await fetch(`/api/skill-taxonomy/${item.id}`, {
       method: "DELETE",
@@ -401,6 +458,126 @@ export function AdminTaxonomyTab({
             })}
           </div>
         </section>
+
+        {/* Special Inline Mechanic Keyword Tooltips */}
+        <section className="surface-card rounded-2xl p-5 space-y-4 lg:col-span-2">
+          <div>
+            <h2 className="font-serif-title text-base font-bold text-amber-400">
+              Thuật ngữ &amp; Tooltip đặc biệt trong mô tả ({keywordItems.length})
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Khi mô tả kỹ năng chứa đúng cụm ngoặc vuông (vd{" "}
+              <code className="rounded bg-[var(--bg-elevated)] px-1 font-mono text-cyan-300">
+                [Trọng Chú]
+              </code>
+              ) hoặc ngoặc nhọn (vd{" "}
+              <code className="rounded bg-[var(--bg-elevated)] px-1 font-mono text-amber-300">
+                »Tung Hoành«
+              </code>
+              ,{" "}
+              <code className="rounded bg-[var(--bg-elevated)] px-1 font-mono text-amber-300">
+                »Bối Thủy«
+              </code>
+              ,{" "}
+              <code className="rounded bg-[var(--bg-elevated)] px-1 font-mono text-amber-300">
+                »Thừa Thế«
+              </code>
+              ), hệ thống sẽ tô màu riêng và hiện Tooltip giải thích luật ngay khi hover/chạm.
+              {keywordsAreFallbackDefaults && (
+                <span className="ml-1.5 font-semibold text-amber-300">
+                  (Đang dùng 4 mặc định — chạy migration 008_skill_taxonomy_keywords.sql trên Supabase để thêm/sửa trực tiếp!)
+                </span>
+              )}
+            </p>
+          </div>
+
+          <form
+            onSubmit={(e) => handleAddTaxonomy(e, "keyword")}
+            className="space-y-2"
+          >
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="text"
+                required
+                value={newKwName}
+                onChange={(e) => setNewKwName(e.target.value)}
+                placeholder="Tên kèm ngoặc (vd: [Trọng Chú] hoặc »Bối Thủy«)..."
+                className="flex-1 min-w-[220px] rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-xs"
+              />
+              <input
+                type="color"
+                value={newKwColor}
+                onChange={(e) => setNewKwColor(e.target.value)}
+                className="h-8 w-10 rounded cursor-pointer bg-transparent"
+                title="Chọn màu highlight thuật ngữ"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-neutral-950 hover:bg-amber-300 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Thêm thuật ngữ
+              </button>
+            </div>
+            <input
+              type="text"
+              required
+              value={newKwDesc}
+              onChange={(e) => setNewKwDesc(e.target.value)}
+              placeholder="Nội dung giải thích luật sẽ hiện trong Tooltip khi hover/chạm..."
+              className="w-full rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-xs"
+            />
+          </form>
+
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            {keywordItems.map((item) => {
+              const color = item.color_hex || "#f59e0b";
+              return (
+                <div
+                  key={item.id}
+                  className="flex items-start justify-between gap-3 rounded-xl border gold-border bg-[var(--bg-canvas)]/70 px-3.5 py-3 text-xs"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <span
+                      className="inline-block font-bold underline decoration-dotted underline-offset-2 text-sm"
+                      style={{
+                        color,
+                        textDecorationColor: `${color}88`,
+                      }}
+                    >
+                      {item.name}
+                    </span>
+                    <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                      {item.description || (
+                        <span className="italic opacity-60">
+                          Chưa có giải thích tooltip
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(item)}
+                      className="p-1 text-[var(--text-secondary)] hover:text-[var(--accent-gold)] cursor-pointer"
+                      title="Sửa tên, màu & giải thích tooltip"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteTaxonomy(item)}
+                      className="p-1 text-[var(--text-secondary)] hover:text-red-400 cursor-pointer"
+                      title="Xóa"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       </div>
 
       {editingTax && (
@@ -408,7 +585,12 @@ export function AdminTaxonomyTab({
           <div className="surface-card w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="font-serif-title text-base font-bold text-[var(--accent-gold)]">
-                Sửa {editingTax.kind === "tag" ? "Nhãn kỹ năng" : "Tần suất"}
+                Sửa{" "}
+                {editingTax.kind === "tag"
+                  ? "Nhãn kỹ năng"
+                  : editingTax.kind === "frequency"
+                  ? "Tần suất"
+                  : "Thuật ngữ Tooltip"}
               </h3>
               <button
                 type="button"

@@ -13,7 +13,7 @@ export interface Profile {
   updated_at?: string;
 }
 
-export type SkillTaxonomyKind = "tag" | "frequency";
+export type SkillTaxonomyKind = "tag" | "frequency" | "keyword";
 
 export interface SkillTaxonomyItem {
   id: string;

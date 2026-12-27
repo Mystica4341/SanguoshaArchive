@@ -263,6 +263,7 @@ export function CardForm({
           setSkills={f.setSkills}
           dynamicTags={f.dynamicTags}
           dynamicFrequencies={f.dynamicFrequencies}
+          skillTaxonomy={skillTaxonomy}
           externalUpdateNonce={f.skillsExternalNonce}
           skillLinks={f.skillLinks}
           setSkillLinks={f.setSkillLinks}

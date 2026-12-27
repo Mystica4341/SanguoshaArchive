@@ -15,6 +15,10 @@ import {
   extractSkillRefNames,
   resolveSkillReferencesForCard,
 } from "@/lib/skill-links";
+import {
+  buildSpecialKeywordLookup,
+  normalizeSkillRefKey,
+} from "@/lib/skill-link-types";
 import { getCurrentUserWithProfile } from "@/lib/supabase/server";
 import { formatCardCode, formatHp } from "@/lib/utils";
 import type { ImageProposalNote } from "@/types/database";
@@ -94,8 +98,11 @@ export default async function CardDetailPage({
     notFound();
   }
 
-  const hasSkillRefs = (card.skills ?? []).some(
-    (sk) => extractSkillRefNames(sk.description ?? "").length > 0
+  const { guillemetMap } = buildSpecialKeywordLookup(skillTaxonomy);
+  const hasSkillRefs = (card.skills ?? []).some((sk) =>
+    extractSkillRefNames(sk.description ?? "").some(
+      (n) => !guillemetMap.has(normalizeSkillRefKey(n))
+    )
   );
   const skillRefsMap = hasSkillRefs
     ? resolveSkillReferencesForCard(card, await getSkillCandidateCards())

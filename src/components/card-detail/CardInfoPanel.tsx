@@ -302,6 +302,7 @@ export function CardInfoPanel({
                   <SkillDescriptionRenderer
                     description={sk.description}
                     skillRefsMap={skillRefsMap}
+                    skillTaxonomy={skillTaxonomy}
                     onJumpToSelfSkill={focusSkillByKey}
                   />
                 </p>
