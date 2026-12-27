@@ -266,6 +266,7 @@
     "Sau khi 1 người chơi cùng thế lực mất đi lá cuối cùng trên tay ngoài lượt của họ",
     "Khi bạn giết 1 người chơi không cùng thế lực",
     "Khi trận vong",
+    "tùy ý",
     "Mỗi lượt X lần",
     "Mỗi hạng mục 1 lần 1 lượt",
     "bổ sung bài trên tay đến",
@@ -334,7 +335,8 @@
     "nhải": "phải",
     "dang": "đang",
     "lân": "lần",
-    "môi": "mỗi"
+    "môi": "mỗi",
+    "tuy": "tùy"
   },
   "contextualFixes": [
     {
