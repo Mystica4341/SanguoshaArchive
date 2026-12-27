@@ -1972,7 +1972,7 @@ export async function extractCardFromImage(
     try {
       progress(
         lang === "vie" && aiSpellFix
-          ? "Đang quét VietOCR & sửa chính tả AI tiếng Việt..."
+          ? "Đang quét VietOCR & AI Fix tiếng Việt..."
           : "Đang gửi ảnh tới Python OCR Server (VietOCR + RapidOCR)...",
         18
       );
@@ -2023,7 +2023,7 @@ export async function extractCardFromImage(
           }));
         }
 
-        progress("Hoàn tất tự động điền bằng VietOCR Pro!", 100);
+        progress("Hoàn tất Autofill bằng VietOCR Pro!", 100);
         return {
           ...ext,
           usedEngine: "python-vietocr",
@@ -2465,7 +2465,7 @@ export async function extractCardFromImage(
         result.detectedPositionHpNote = posMod.note;
       }
 
-      progress("Hoàn tất tự động điền thông tin lá bài!", 100);
+      progress("Hoàn tất Autofill thông tin lá bài!", 100);
       return {
         ...result,
         usedEngine: "browser-tesseract",

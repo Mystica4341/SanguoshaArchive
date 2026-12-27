@@ -440,7 +440,7 @@ export function useCardForm({
     const engineBadge =
       extracted.usedEngine === "python-vietocr"
         ? extracted.aiSpellApplied
-          ? `[VietOCR Pro + Sửa AI${timePart}]`
+          ? `[VietOCR Pro + AI Fix${timePart}]`
           : `[VietOCR Pro${timePart}]`
         : `[Tesseract Trình duyệt${timePart}]`;
     const extraNote = extracted.detectedPositionHpNote
@@ -448,7 +448,7 @@ export function useCardForm({
       : "";
     setAutoFillNotice(
       filledItems.length > 0
-        ? `${engineBadge} Đã tự động điền: ${filledItems.join(" • ")}${extraNote}`
+        ? `${engineBadge} Autofill: ${filledItems.join(" • ")}${extraNote}`
         : `${engineBadge} Đã quét ảnh xong nhưng chưa trích xuất đủ trường; bạn có thể kiểm tra và sửa thủ công.`
     );
   };

@@ -343,7 +343,7 @@ export function CardSkillsSection({
         );
         setAiStatusMap((prev) => ({
           ...prev,
-          [skillId]: { text: `Đã sửa chính tả AI${sec}` },
+          [skillId]: { text: `Đã AI Fix${sec}` },
         }));
       } else {
         // Still sync any missing detected tags/frequency even when text was already accurate
@@ -372,7 +372,7 @@ export function CardSkillsSection({
         ...prev,
         [skillId]: {
           text:
-            err instanceof Error ? err.message : "Sửa chính tả AI thất bại.",
+            err instanceof Error ? err.message : "AI Fix thất bại.",
           isError: true,
         },
       }));
@@ -397,7 +397,7 @@ export function CardSkillsSection({
     });
     setAiStatusMap((prev) => ({
       ...prev,
-      [skillId]: { text: "Đã hoàn tác văn bản trước khi sửa AI" },
+      [skillId]: { text: "Đã hoàn tác văn bản trước khi AI Fix" },
     }));
   };
 
@@ -474,7 +474,7 @@ export function CardSkillsSection({
                       type="button"
                       onClick={() => handleUndoAiSpellFix(skill.id)}
                       className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 cursor-pointer"
-                      title="Khôi phục lại đoạn mô tả trước khi bấm Sửa AI"
+                      title="Khôi phục lại đoạn mô tả trước khi bấm AI Fix"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       Hoàn tác
@@ -503,7 +503,7 @@ export function CardSkillsSection({
                     ) : (
                       <Sparkles className="h-3.5 w-3.5" />
                     )}
-                    {aiFixingIds[skill.id] ? "Đang sửa AI..." : "Sửa AI"}
+                    {aiFixingIds[skill.id] ? "Đang AI Fix..." : "AI Fix"}
                   </button>
                   {skills.length > 1 && (
                     <button

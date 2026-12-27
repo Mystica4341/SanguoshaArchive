@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   const rawText = typeof body?.text === "string" ? body.text.trim() : "";
   if (!rawText) {
     return NextResponse.json(
-      { error: "Vui lòng nhập mô tả kỹ năng trước khi sửa AI." },
+      { error: "Vui lòng nhập mô tả kỹ năng trước khi chạy AI Fix." },
       { status: 400 }
     );
   }
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
 
       if (!data?.ok || typeof data.text !== "string") {
         return NextResponse.json(
-          { error: data?.error || "Sửa chính tả AI thất bại." },
+          { error: data?.error || "AI Fix thất bại." },
           { status: 502 }
         );
       }

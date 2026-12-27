@@ -338,7 +338,7 @@ export function CardDetailClient({
       const data = await res.json();
       if (!res.ok) {
         throw new Error(
-          data.error || "Cập nhật trạng thái kiểm duyệt thất bại."
+          data.error || "Cập nhật trạng thái Verify thất bại."
         );
       }
       setIsVerified(Boolean(data.is_verified));
@@ -347,7 +347,7 @@ export function CardDetailClient({
       router.refresh();
     } catch (err) {
       setActionError(
-        err instanceof Error ? err.message : "Cập nhật kiểm duyệt thất bại."
+        err instanceof Error ? err.message : "Cập nhật trạng thái Verify thất bại."
       );
     } finally {
       setVerifying(false);
@@ -433,8 +433,8 @@ export function CardDetailClient({
               onClick={handleToggleVerify}
               title={
                 isVerified
-                  ? "Bỏ đánh dấu đã kiểm duyệt (Admin)"
-                  : "Đánh dấu tướng đã kiểm tra & không lỗi (Admin)"
+                  ? "Bỏ trạng thái Verified (Admin)"
+                  : "Đánh dấu Verified — không lỗi (Admin)"
               }
               className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
                 isVerified
@@ -451,7 +451,7 @@ export function CardDetailClient({
                   }`}
                 />
               )}
-              {isVerified ? "Đã kiểm duyệt" : "Đánh dấu không lỗi"}
+              {isVerified ? "Verified" : "Verify"}
             </button>
           )}
 

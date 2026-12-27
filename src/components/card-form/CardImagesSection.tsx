@@ -145,7 +145,7 @@ export function CardImagesSection({
               className="h-3.5 w-3.5"
             />
             <Sparkles className="h-3.5 w-3.5" />
-            Tự điền khi thả ảnh
+            Autofill
           </label>
 
           <label
@@ -159,7 +159,7 @@ export function CardImagesSection({
               className="h-3.5 w-3.5"
             />
             <Wand2 className="h-3.5 w-3.5" />
-            Sửa chính tả AI
+            AI Fix
           </label>
 
           <label
@@ -226,7 +226,7 @@ export function CardImagesSection({
             </div>
             <p className="mt-3 text-sm font-semibold">
               {isDraggingImg
-                ? "Thả ảnh vào đây để tải lên Cloudinary & Tự động điền"
+                ? "Thả ảnh vào đây để tải lên Cloudinary & Autofill"
                 : "Kéo & thả ảnh thẻ bài vào đây, hoặc bấm để chọn tệp"}
             </p>
             <p className="mt-1 text-xs text-[var(--text-secondary)]">
@@ -410,7 +410,7 @@ export function CardImagesSection({
                     title="Chạy OCR tự động từ ảnh này để điền lại các ô trong form"
                   >
                     <Wand2 className="h-3.5 w-3.5" />
-                    Quét &amp; tự điền form
+                    Scan &amp; Autofill
                   </button>
                   <div className="flex items-center justify-between gap-1">
                     <button

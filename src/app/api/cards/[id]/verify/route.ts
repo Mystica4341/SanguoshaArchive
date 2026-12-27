@@ -12,7 +12,7 @@ export async function PATCH(
 ) {
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
-      { error: "Chế độ xem trước: Cần cấu hình Supabase để lưu trạng thái kiểm duyệt." },
+      { error: "Chế độ xem trước: Cần cấu hình Supabase để lưu trạng thái Verify." },
       { status: 503 }
     );
   }
@@ -21,7 +21,7 @@ export async function PATCH(
   const { user, profile } = await getCurrentUserWithProfile();
   if (!user || !profile || profile.role !== "admin") {
     return NextResponse.json(
-      { error: "Chỉ Admin mới có quyền đánh dấu kiểm duyệt lá bài." },
+      { error: "Chỉ Admin mới có quyền Verify lá bài." },
       { status: 403 }
     );
   }

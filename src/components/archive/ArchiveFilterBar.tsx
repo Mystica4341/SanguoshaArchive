@@ -258,7 +258,7 @@ export function ArchiveFilterBar({
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-emerald-400 mr-1">
             <BadgeCheck className="h-3.5 w-3.5" />
-            Kiểm duyệt (Admin):
+            Verify (Admin):
           </span>
           {(
             [
@@ -268,11 +268,11 @@ export function ArchiveFilterBar({
               },
               {
                 key: "verified",
-                label: `Đã duyệt (${verifiedCounts.verified})`,
+                label: `Verified (${verifiedCounts.verified})`,
               },
               {
                 key: "unverified",
-                label: `Chưa duyệt (${verifiedCounts.unverified})`,
+                label: `Unverified (${verifiedCounts.unverified})`,
               },
             ] as const
           ).map((opt) => (

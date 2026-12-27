@@ -132,16 +132,16 @@ export function CardInfoPanel({
             className="inline-flex items-center gap-1 rounded-md border border-emerald-500/45 bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-400"
             title={
               effectiveVerifiedByName
-                ? `Admin ${effectiveVerifiedByName} đã kiểm duyệt — Không có lỗi${
+                ? `Verified bởi Admin ${effectiveVerifiedByName}${
                     effectiveVerifiedAt
                       ? ` (${formatDateVi(effectiveVerifiedAt)})`
                       : ""
                   }`
-                : "Đã được Admin kiểm duyệt — Không có lỗi"
+                : "Verified bởi Admin"
             }
           >
             <BadgeCheck className="h-3.5 w-3.5 shrink-0" />
-            Đã kiểm duyệt
+            Verified
           </span>
         )}
       </div>

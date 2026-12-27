@@ -105,8 +105,8 @@ export function ArchiveCardTable({
                       className="inline-flex shrink-0 text-emerald-400"
                       title={
                         card.extra_metadata.verified_by_name
-                          ? `Đã kiểm duyệt không lỗi (Admin: ${card.extra_metadata.verified_by_name})`
-                          : "Đã kiểm duyệt (Không lỗi)"
+                          ? `Verified (Admin: ${card.extra_metadata.verified_by_name})`
+                          : "Verified"
                       }
                     >
                       <BadgeCheck className="h-4 w-4" />
