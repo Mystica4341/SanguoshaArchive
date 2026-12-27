@@ -1,37 +1,34 @@
-# Sanguosha Archive — Card Archive, Community Wiki & Unlimited Browser OCR
+# Sanguosha Archive — Card Archive, Community Wiki & AI-Assisted OCR
 
-A web archive, community wiki, and client-side OCR workspace for indexing, browsing, comparing, and managing **Sanguosha (Tam Quốc Sát)** general cards across **Guozhan (Quốc Chiến)**, **Standard / Dynasty (Vương Triều)**, and **DIY** formats.
+A web archive, community wiki, and hybrid OCR workspace for indexing, browsing, comparing, and managing **Sanguosha (Tam Quốc Sát)** general cards across **Guozhan (Quốc Chiến)**, **Standard / Dynasty (Vương Triều)**, and **DIY** formats.
 
 ## Key Features
 
 - **Mode-First Classification (`Guozhan` / `Standard` / `DIY`):**
   - Top-level navigation split into **Guozhan** (`/` — default home), **Standard / Dynasty** (`/standard`), and **DIY** (`/diy`).
-  - Inside Guozhan and Standard, filter cleanly between **All / Official / DIY**, then by the **5 default factions** (_Wei, Shu, Wu, Qun, Jin_, including Guozhan dual-faction support), and finally by **Pack** (_Standard, Limit Break, Formation/Trận, Momentum/Thế, Authority/Quyền, Change/Biến, Stratagem/Tung Hoành, Jin, DIY packs..._).
-  - **Explicit DIY Badges:** Every DIY card displays a prominent `DIY` badge directly on its card image frame for instant visual distinction.
-  - **Manual Card Indexing:** Card codes and pack numbers are manually entered by contributors and naturally sorted within each pack.
-- **Community Pack Creation:** Any logged-in member can create new Official or DIY packs directly from the filter bar or card editor and edit packs they created (deletion remains Admin-only).
-- **Unlimited Client-Side Browser OCR (`/ocr` & Integrated in Card Detail / Editor):**
-  - Powered by `tesseract.js` running 100% in the browser — **$0 cost and zero API quota**.
-  - Supports **Vietnamese**, **Simplified Chinese**, **Traditional Chinese**, and **vertical Chinese text**.
-  - Interactive **Crop box**, **90° rotation**, **Canvas image preprocessing** (grayscale, contrast, background threshold, invert, 2x upscale, plus a 1-click _Sanguosha Skill Box_ preset), **CN → VN translation**, and automatic Sanguosha skill parser.
-- **Cloudinary Multi-Image Gallery & Drag-and-Drop Upload:**
-  - Drag & drop, browse multiple files, or paste (`Ctrl+V`) card artwork straight to Cloudinary (Vietnamese editions, Chinese originals, skins, backs) with automatic cleanup on Admin deletion.
-- **General Variants & Side-by-Side Comparison (`/compare`):**
-  - Automatically links all variants sharing the same general name on the card detail page for instant switching and side-by-side stat/skill diff comparison.
-- **Open Wiki Editing, Auto-Diff Change Logs & Admin Rollback:**
-  - Logged-in members can add and edit cards directly; every edit automatically computes a field-by-field diff (`Old → New`) with optional editor notes.
-  - In-app **Notification Bell** + optional **Discord Webhook** embeds on every create/edit/rollback.
-  - Admins can **Rollback** any card to any previous revision snapshot, manage factions/packs/roles, and **Import/Export JSON** backups.
-- **User Profiles & Avatars (`/profile`):**
-  - Displays Discord/Google OAuth avatars (or colored initials fallback) across the navbar and card comments, with custom display name and Cloudinary avatar uploads.
-- **Modern Ancient-Themed UI:** Default dark mode with light mode toggle, soft-refresh button on the navbar, and Grid / Table archive views.
+  - Inside Guozhan and Standard, filter cleanly between **All / Official / DIY**, by the **5 default factions** (_Wei, Shu, Wu, Qun, Jin_, including Guozhan dual-faction support), by **Pack** (_Standard, Limit Break, Formation/Trận, Momentum/Thế, Authority/Quyền, Change/Biến, Stratagem/Tung Hoành, Jin, searchable DIY packs..._), and by **Error** / **Verify** status.
+  - **Explicit DIY Badges & 3-Digit `XXX` Indexing:** Every DIY card displays a `DIY` badge on its frame; pack numbers and card codes automatically normalize to 3-digit zero-padded indices (`001`, `014`, `015a`, `G.WU 005`).
+- **Self-Hosted Python OCR (`VietOCR` + `RapidOCR` + `AI Fix`) with Browser Fallback (`/ocr` & Autofill):**
+  - Powered by a standalone Docker-ready FastAPI microservice (`ocr-service/`, deployable on Hugging Face Spaces) combining **VietOCR (`vgg_seq2seq`)**, 4-suit (`♥ ♦ ♣ ♠`) CV detection, red `»Skill Name«` span extraction, and batched CPU **AI Fix** (`bmd1905/vietnamese-correction-v2`), with automatic zero-quota fallback to browser **`tesseract.js`**.
+  - Dragging or pasting a card into the editor runs **Autofill** across card zones to populate Game Mode, Faction/Dual-Faction, Code, Title, Name, Companion (`Châu Liên`), Position/Standard HP, and structured Skills with automatic leading tag periods (`Tỏa Định Kỹ.`) and ending periods.
+- **Interactive Skill Links, Special Mechanic Tooltips & Domain Spell-Checker:**
+  - **`»Skill Name«` Hover & Redirect:** Hovering referenced skills displays a tooltip with the full skill text and owner general; clicking jumps directly to the owner's card (auto-scrolling and highlighting the skill) or scrolls to on-card Derivative skills.
+  - **Special Mechanic Keyword Tooltips:** Inline highlights & rule tooltips for `[Trọng Chú]`, `»Tung Hoành«`, `»Bối Thủy«`, and `»Thừa Thế«` (plus Admin-managed custom keywords, skill tags, and trigger frequencies).
+  - **Archive Error Badges & Manual Per-Error Mute:** Automatically surfaces `MISSING` taxonomy, pending image reports, unbalanced brackets, and domain spelling issues on Archive Grid/Table views with per-error manual dismiss/restore.
+- **Cloudinary Multi-Image Gallery, Server Watermarks & High-Res QR Export:**
+  - Zero-orphan deferred signed direct uploads with client-side **WebP 92%** optimization, blur-up LQIP progressive loading, interactive **1x–4x Zoom Lightbox**, and Sharp server-baked watermarks (with Admin unwatermarked originals & orphan cleaner).
+  - Export **1024px QR Code PNGs** (styled faction card or pure transparent/white QR) for physical print layouts.
+- **Edit Proposals, Verify Workflow, 5-Version Change Logs & Admin Panel (`/admin`):**
+  - Separate **Direct Edit** (Admin / DIY owner) and **Propose Edit** (community members) workflows with word-level visual diffs (`RichDiffViewer`), **Verify** status badges, automatic **5-version Change Log** retention with Admin Rollback, in-app Notification Bell + Discord Webhook alerts, and an Admin-only private **Maintenance Handbook**.
+- **Dynamic Open Graph Previews, Comparison (`/compare`) & Web Changelog (`/changelog`):**
+  - Dynamic `1200×630` Open Graph social preview images for the homepage and every individual general card, side-by-side variant comparison, Roboto Vietnamese typography, Material Dark/Light themes, and a filterable `/changelog` page.
 
 ## Tech Stack
 
 - **Framework:** Next.js (App Router, TypeScript, Tailwind CSS)
-- **Database & Auth:** Supabase, Discord Auth
-- **Image Storage:** Cloudinary
-- **OCR Engine:** Tesseract.js
+- **Database & Auth:** Supabase (PostgreSQL + RLS), Discord Auth
+- **Image Storage & Processing:** Cloudinary, Sharp, Next.js `ImageResponse` (Satori)
+- **OCR & AI Pipeline:** Self-hosted Python FastAPI (`VietOCR`, `RapidOCR`, `bmd1905/vietnamese-correction-v2` on Hugging Face Spaces) + Browser `Tesseract.js` fallback
 - **Deployment:** Vercel
 
 ## Getting Started
@@ -39,6 +36,43 @@ A web archive, community wiki, and client-side OCR workspace for indexing, brows
 See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 ## Changelog
+
+> You can also browse the interactive release timeline directly on the website at **`/changelog`**.
+
+### v0.12.5
+
+- **Special Mechanic Keyword Tooltips (`[Trọng Chú]`, `»Tung Hoành«`, `»Bối Thủy«`, `»Thừa Thế«`):** Added configurable inline keyword highlights and hover rule tooltips inside skill descriptions (`kind = "keyword"` in `skill_taxonomy`, `008_skill_taxonomy_keywords.sql`), pre-seeded with 4 built-in defaults and full Admin create/edit/delete & custom color management in `/admin → Skill Tags & Frequencies`.
+- **QC 2026 Domain Spell-Checker & Standards Upgrade (`sanguosha-skill-standards.json` + `skill-spellcheck.ts`):** Audited all live cards alongside 36 real 2026 print editions to add strict `[Card Name]` / `[Marker]` exact-match rules (canonical `[Thiết Tác Liên Hoàn]`, `[Quyết Đấu]`, `[Tiên Khu]`, `[Âm Dương Ngư]`, `[Châu Liên Hợp Bích]`, `[Huyết Chiến]`), OCR `forbiddenWords` (`mát → mất`, `hài → bài`, `thi → thì`, ...), `contextualFixes`, 216 mined `standardPhrases`, and bracket exemptions for Chuyển Hoán Kỹ `«1»` / `«2»`.
+- **Automatic Leading Skill-Tag Periods (`ensureSkillTagPeriods`):** Autofill and the skill editor now automatically append `.` after leading skill tags (e.g., `Tỏa Định Kỹ.`, `Trận Pháp Kỹ.`, `Chủ Tướng Kỹ (-0.5 Âm Dương Ngư).`) without altering plain `"kỹ năng"` prose or mid-sentence mentions.
+- **UI Terminology Standardization & Dedicated `/changelog` Page:** Standardized labels across the app to **`Verify` / `Verified` / `Unverified`**, **`Autofill`**, and **`AI Fix`**, and added an interactive, filterable `/changelog` page linked from the site footer.
+
+### v0.12.4
+
+- **5-Version Change Log Retention (`007_changelog_retention_5.sql`):** Increased per-card Change Log retention from 3 to **5** recent versions via centralized `MAX_CARD_CHANGELOGS = 5`, an updated PostgreSQL `AFTER INSERT` trigger, and synced tab labels.
+
+### v0.12.3
+
+- **Dynamic Open Graph (`1200×630`) Social Previews:** Added bundled Vietnamese Roboto fonts and dynamic `ImageResponse` generators for the homepage (`/opengraph-image`, showcasing 3 live watermarked cards) and every general card (`/cards/[slug]/opengraph-image` + per-card `generateMetadata`).
+- **Modular Server Refactoring:** Extracted shared server watermark & Cloudinary fetch helpers (`server-image-watermark.ts`), reusable OG layout primitives (`og-components.tsx`), unified card relation selects, and `loadArchivePageData(mode)`.
+- **Private Admin Maintenance Handbook:** Added an Admin-only Maintenance Handbook card in `/admin → Settings & Backup` backed by `app_settings` (`/api/admin/maintenance`) with inline editing, file upload, and 1-click `.md` download (keeping local `MAINTENANCE.md` gitignored).
+
+### v0.12.2
+
+- **9x Faster Shaded-Background OCR (`ocr-service/`):** Added local morphological background subtraction, top/bottom border-bar suppression, single-line height capping, and batched CPU `correct_vietnamese_texts_batch` — reducing shaded armor cards like _Tào Hồng_ from ~47s to **~5.5s with AI Fix** (~3.9s without).
+- **3-Digit `XXX` Card Number Normalization:** Added automatic zero-padding (`001`, `014`, `015a`, `G.WU 005`) on input blur, Autofill, form save, API schema validation, and all legacy display views (Grid, Table, Detail, Variants, Compare, QR).
+- **Automatic Skill Ending Period (`ensureSkillEndingPeriod`):** Automatically appends a missing `.` to the final line of a skill description on blur/Autofill while preserving multi-line option lists and `. (...)` parenthetical notes.
+
+### v0.12.1
+
+- **OCR Visual `»Skill Name«` Detection:** Upgraded `ocr-service` to detect bright-red `»Skill Name«` spans directly from card pixels (separating red skill references from red faction labels like `Thục`), run batched inner VietOCR, and auto-wrap matching skill names via `/api/ocr/auto-fill`.
+- **Interactive Skill Hover Previews & Cross-Card Redirects (`SkillDescriptionRenderer`):** References wrapped in `»Skill Name«` now render as interactive links — hover to preview the target skill's full description and owner general, click to navigate to the owner's card (auto-scrolling and highlighting the skill) or scroll directly to same-card Derivative skills.
+- **Editor `»«` Quick-Insert & Manual Pin Overrides:** Added a `»«` quick-wrap button in the skill editor plus optional manual `skill_links` pinning when multiple cards share the same skill name.
+
+### v0.12.0
+
+- **Archive Error Badges & Manual Per-Error Mute (`card-errors.ts` + `/api/cards/[id]/ignored-errors`):** Automatically flags `MISSING` tags/frequencies, pending image reports, missing core fields, unbalanced brackets, and high-confidence spelling issues directly on Archive Grid & Table cards with a **`⚠ Có lỗi`** quick filter. Admins and DIY owners can dismiss/restore individual spelling warnings while `MISSING` and image reports remain locked until resolved.
+- **Skill Taxonomy Cascade Sync & `MISSING` Tracking:** Renaming a Skill Tag or Trigger Frequency in `/admin` automatically cascades to all affected cards; deleting an in-use entry marks affected cards as `MISSING` for immediate cleanup. Trigger frequencies are now sorted alphabetically.
+- **Roboto Typography, Layout & Minimalist Polish:** Switched site typography to Vietnamese-optimized **Roboto** with balanced scaling, enlarged grid corner badges, positioned **Châu Liên (Quốc Chiến)** prominently below Skills on card details, skipped pure math operators (`-`, `=`, `>`, `<`, `<=`, `=>`) in spellcheck, fixed `extra_metadata` preservation on edits/approvals, and streamlined minimal Navbar & OCR controls.
 
 ### v0.11.1
 

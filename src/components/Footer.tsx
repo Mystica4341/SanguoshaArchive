@@ -3,12 +3,14 @@ import {
   Crown,
   ExternalLink,
   GitCompare,
+  History,
   Plus,
   ScanText,
   ScrollText,
   Sparkles,
   Swords,
 } from "lucide-react";
+import { LATEST_APP_VERSION } from "@/data/changelog";
 
 const GITHUB_URL = "https://github.com/Mystica4341/SanguoshaArchive";
 
@@ -18,6 +20,7 @@ const EXPLORE_LINKS = [
   { href: "/diy", label: "Kho bài DIY", icon: Sparkles },
   { href: "/compare", label: "So sánh Biến thể", icon: GitCompare },
   { href: "/ocr", label: "Công cụ Quét OCR", icon: ScanText },
+  { href: "/changelog", label: "Lịch sử cập nhật", icon: History },
 ];
 
 export function Footer() {
@@ -139,17 +142,26 @@ export function Footer() {
       {/* Bottom Copyright & Disclaimer Bar */}
       <div className="border-t gold-border bg-black/15">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-[var(--text-secondary)] sm:flex-row sm:px-6">
-          <p>
-            © {year} <span className="font-semibold text-[var(--text-primary)]">Tam Quốc Sát Archive</span>. Phát triển bởi{" "}
-            <a
-              href={GITHUB_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-[var(--accent-gold)] hover:underline"
+          <p className="flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
+            <span>
+              © {year} <span className="font-semibold text-[var(--text-primary)]">Tam Quốc Sát Archive</span>. Phát triển bởi{" "}
+              <a
+                href={GITHUB_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[var(--accent-gold)] hover:underline"
+              >
+                Mirera
+              </a>
+              .
+            </span>
+            <Link
+              href="/changelog"
+              title="Xem lịch sử cập nhật"
+              className="inline-flex items-center rounded-full border border-[var(--accent-gold)]/40 bg-[var(--accent-gold-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-gold)] hover:opacity-85 transition-opacity"
             >
-              Mirera
-            </a>
-            .
+              {LATEST_APP_VERSION}
+            </Link>
           </p>
           <p className="text-center sm:text-right text-xs opacity-80">
             Dự án cộng đồng phi lợi nhuận • Bản quyền nguyên tác thuộc Yoka Games &amp; các tác giả bản dịch/DIY.
