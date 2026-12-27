@@ -26,7 +26,7 @@ A web archive, community wiki, and hybrid OCR workspace for indexing, browsing, 
 ## Tech Stack
 
 - **Framework:** Next.js (App Router, TypeScript, Tailwind CSS)
-- **Database & Auth:** Supabase (PostgreSQL + RLS), Discord Auth
+- **Database & Auth:** Supabase (PostgreSQL + RLS), Discord & Google OAuth (with linked accounts)
 - **Image Storage & Processing:** Cloudinary, Sharp, Next.js `ImageResponse` (Satori)
 - **OCR & AI Pipeline:** Self-hosted Python FastAPI (`VietOCR`, `RapidOCR`, `bmd1905/vietnamese-correction-v2` on Hugging Face Spaces) + Browser `Tesseract.js` fallback
 - **Deployment:** Vercel
@@ -38,6 +38,16 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 ## Changelog
 
 > You can also browse the interactive release timeline directly on the website at **`/changelog`**.
+
+### v0.12.6
+
+- **CV Semicolon (`;`) & Leading Bullet (`•`) OCR + Dual-General Name Recognition (`ocr-service/` + Web):**
+  - Added high-resolution OpenCV detectors for semicolons (`;`) and leading bullets (`•`) directly on upscaled skill lines before VietOCR recognition, preserving multi-item choice lists (`• ...;`) and mid-sentence semicolons cleanly without blank-crop hallucinations.
+  - Dynamically extended the general name crop box down to the first skill pill (`y ≈ 0.705`), added right-edge artwork & Qun silver-jade ornament filtering (fixing cards like _Thái Văn Cơ_), split 4–6 line dual-general stacks cleanly at `&` (`Nhan Lương & Văn Xú`, `Trương Chiêu & Trương Hoành`, `Tưởng Uyển & Phí Y`...), expanded the QC 2026 dual-general catalog, and upgraded `resolveGeneralNameFromOcr` while keeping DIY names protected.
+- **Automatic 2-Way Companion Linking (`Châu Liên`) & Unified Picker:** Automatically resolves fallback companion names 2-way on card detail pages (prioritizing same Mode → same Official/DIY → same Faction → core Pack), auto-promotes matching fallback names into concrete `companion_ids` in the database on card creation/save, and consolidates the companion selector into a single searchable input with inline `+ Add "<name>"` / `Enter` support.
+- **Google OAuth Login, Linked Accounts & Full-Page Swagger API Docs:** Added Google OAuth sign-in alongside Discord with multi-provider account linking and interactive full-page Swagger API documentation.
+- **Live Spell-Check Suggestions in `/ocr`, `[Card Name]` Square-Bracket Rules & Terminology Polish:** Shared the zero-lag client-side spell-check suggestion bar (`SpellCheckSuggestionsBar`) with `/ocr`, added square-bracket `[...]` normalization suggestions for wrong brackets (`(Cẩm Nang)` → `[Cẩm Nang]`) and bare card names / 3 card types (`[Cơ Bản]`, `[Cẩm Nang]`, `[Trang Bị]`) / sub-types / markers with safe Vietnamese context guards, added `tát → tất` & `đói với → đối với`, and standardized **`Thể lực` → `Sinh lực`** / **`Giới hạn máu` → `Giới hạn sinh lực`** across UI and spellcheck rules.
+- **Bundled Local Roboto Font (`next/font/local`):** Switched `src/app/layout.tsx` from `next/font/google` to `next/font/local` using the bundled Vietnamese `Roboto-Regular.ttf` & `Roboto-Bold.ttf` fonts, resolving the Next.js 15.5 Turbopack `next/font/google` build error permanently.
 
 ### v0.12.5
 

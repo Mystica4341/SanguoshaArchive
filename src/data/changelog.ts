@@ -15,16 +15,56 @@ export interface ChangelogRelease {
   items: ChangelogItem[];
 }
 
-export const LATEST_APP_VERSION = "v0.12.5";
+export const LATEST_APP_VERSION = "v0.12.6";
 
 export const APP_CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "v0.12.6",
+    date: "27/12/2026",
+    title:
+      "OCR dấu chấm phẩy `;` & Song tướng `&`, Châu Liên tự liên kết 2 chiều, Google OAuth & Sửa lỗi font Turbopack",
+    summary:
+      "Nâng cấp nhận diện dấu chấm phẩy `;`, dấu đầu dòng `•` và tên 2 tướng 1 lá trong Python OCR; tự động liên kết Châu Liên 2 chiều; thêm đăng nhập Google OAuth & Swagger API docs; bổ sung thanh đề xuất chính tả cho `/ocr`, chuẩn ngoặc vuông `[...]` và chuyển sang font Roboto nội bộ.",
+    isLatest: true,
+    items: [
+      {
+        category: "ocr",
+        title: "Nhận diện CV dấu `;` & dấu đầu dòng `•`",
+        text: "Thêm bộ phát hiện hình học độ phân giải cao cho dấu chấm phẩy `;` và dấu chấm đầu dòng `•` ngay trên ảnh trước khi đưa vào VietOCR, bảo toàn chuẩn cấu trúc danh sách nhiều hạng mục (`• ...;`) và dấu `;` giữa câu.",
+      },
+      {
+        category: "ocr",
+        title: "Nhận diện tên 2 tướng 1 lá chuẩn dấu `&` & Lọc nền thông minh",
+        text: "Mở rộng động vùng crop tên tướng xuống sát khung kỹ năng (`y ≈ 0.705`), tự tách tên 4–6 dòng tại ký tự `&` (`Nhan Lương & Văn Xú`, `Trương Chiêu & Trương Hoành`, `Tưởng Uyển & Phí Y`...), lọc áo choàng trắng/vòng ngọc bạc phe Quần (sửa lỗi trên `Thái Văn Cơ`) và cập nhật đầy đủ danh mục song tướng QC 2026.",
+      },
+      {
+        category: "feature",
+        title: "Châu Liên tự động liên kết 2 chiều & Gộp gọn 1 ô tìm kiếm",
+        text: "Tự động liên kết tên Châu Liên dự phòng thành chip bấm có ảnh đại diện cả 2 chiều theo thứ tự ưu tiên (Cùng Mode → Chính thức/DIY → Thế lực → Pack chuẩn), tự nâng cấp thành `companion_ids` trong DB khi tạo thẻ mới và gộp ô chọn Châu Liên thành 1 ô duy nhất.",
+      },
+      {
+        category: "feature",
+        title: "Đăng nhập Google OAuth, Liên kết tài khoản & Swagger API Docs",
+        text: "Bổ sung đăng nhập bằng Google bên cạnh Discord, hỗ trợ liên kết nhiều phương thức đăng nhập trên cùng tài khoản và trang tài liệu Swagger API toàn màn hình.",
+      },
+      {
+        category: "feature",
+        title: "Đề xuất chính tả cho `/ocr`, Chuẩn ngoặc vuông `[...]` & Sinh lực",
+        text: "Tái sử dụng thanh đề xuất chính tả không độ trễ trên `/ocr`; thêm gợi ý bọc ngoặc vuông `[...]` cho tên lá bài, 3 loại bài (`[Cơ Bản]`, `[Cẩm Nang]`, `[Trang Bị]`), loại phụ và tiêu ký (chặn bắt nhầm `Sát thương`, `khu trang bị`, `(-0.5 Âm Dương Ngư)`); thêm `tát → tất`, `đói với → đối với` và đổi toàn bộ `Thể lực` → `Sinh lực`.",
+      },
+      {
+        category: "fix",
+        title: "Chuyển sang font Roboto cục bộ (`next/font/local`)",
+        text: "Dùng trực tiếp bộ font Roboto tiếng Việt đã đóng gói sẵn trong repo thay cho `next/font/google`, khắc phục triệt để lỗi build Turbopack trên Next.js 15.5.",
+      },
+    ],
+  },
   {
     version: "v0.12.5",
     date: "27/12/2026",
     title: "Tooltip thuật ngữ cơ chế, Chuẩn chính tả QC 2026 & Trang Changelog",
     summary:
-      "Bổ sung hệ thống tooltip cho các thuật ngữ cơ chế đặc biệt, chuẩn hóa bộ kiểm tra chính tả theo bản in Quốc Chiến 2026, thống nhất nhãn Verify / Autofill / AI Fix và ra mắt trang Lịch sử cập nhật.",
-    isLatest: true,
+      "Bổ sung hệ thống tooltip cho các thuật ngữ cơ chế đặc biệt, chuẩn hóa bộ kiểm tra chính tả theo bản in Quốc Chiến 2026, thống nhất nhãn Verify / Autofill / AI Fix và ra mắt trang Changelog.",
     items: [
       {
         category: "feature",
