@@ -303,3 +303,84 @@ export function ensureSkillEndingPeriod(text?: string | null): string {
   }
   return `${raw}.`;
 }
+
+function escapeRegexChars(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Ensures every leading skill-type tag ending in "Kỹ" (e.g. "Tỏa Định Kỹ",
+ * "Trận Pháp Kỹ", "Hạn Định Kỹ", "Chủ Tướng Kỹ (-0.5 Âm Dương Ngư)", plus any
+ * dynamic Admin tag ending in "Kỹ") is followed by a period `.`.
+ *
+ * Strictly scans only the leading tag chain at the start of the description
+ * and stops as soon as body text begins, so plain "kỹ năng" phrases or
+ * mid-sentence tag mentions are never touched.
+ */
+export function ensureSkillTagPeriods(
+  text?: string | null,
+  customTags: string[] = []
+): string {
+  const raw = text ?? "";
+  if (!raw.trim()) return raw;
+
+  const seen = new Set<string>();
+  const tagCandidates: string[] = [];
+  for (const t of [...SKILL_TAG_OPTIONS, ...customTags]) {
+    const clean = t.trim().replace(/\s+/g, " ");
+    if (!/\s+kỹ$/i.test(clean)) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tagCandidates.push(clean);
+  }
+  if (tagCandidates.length === 0) return raw;
+
+  tagCandidates.sort((a, b) => b.length - a.length);
+  const alternation = tagCandidates
+    .map((t) =>
+      t
+        .split(" ")
+        .map((w) => escapeRegexChars(w))
+        .join("\\s+")
+    )
+    .join("|");
+
+  const leadingTagRe = new RegExp(
+    `^(${alternation})(?![\\p{L}\\p{N}])(\\s*\\([^()\\n]{1,40}\\))?([ \\t]*[.,;:])?([ \\t]*)`,
+    "iu"
+  );
+
+  const leadingWsMatch = raw.match(/^[ \t]*/);
+  const leadingWs = leadingWsMatch ? leadingWsMatch[0] : "";
+  let rest = raw.slice(leadingWs.length);
+  const prefixParts: string[] = [];
+
+  for (let guard = 0; guard < 5; guard++) {
+    const m = rest.match(leadingTagRe);
+    if (!m) break;
+
+    const matchedTag = m[1];
+    const parenPart = m[2] ? ` ${m[2].trim()}` : "";
+    const afterRest = rest.slice(m[0].length);
+
+    if (/^năng(?![\p{L}\p{N}])/iu.test(afterRest)) break;
+
+    prefixParts.push(`${matchedTag}${parenPart}.`);
+    rest = afterRest;
+    if (!rest) break;
+  }
+
+  if (prefixParts.length === 0) return raw;
+  const joinedPrefix = prefixParts.join(" ");
+  if (!rest) return `${leadingWs}${joinedPrefix}`;
+  if (rest.startsWith("\n")) return `${leadingWs}${joinedPrefix}${rest}`;
+  return `${leadingWs}${joinedPrefix} ${rest}`;
+}
+
+export function formatSkillDescription(
+  text?: string | null,
+  customTags: string[] = []
+): string {
+  return ensureSkillEndingPeriod(ensureSkillTagPeriods(text, customTags));
+}

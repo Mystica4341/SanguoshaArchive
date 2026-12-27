@@ -13,9 +13,9 @@ import type {
   SkillTaxonomyItem,
 } from "@/types/database";
 import {
-  ensureSkillEndingPeriod,
   formatCardCode,
   formatPackNumber,
+  formatSkillDescription,
   getEffectiveGameMode,
   normalizeName,
   SKILL_FREQUENCY_OPTIONS,
@@ -272,12 +272,13 @@ export function useCardForm({
       if (found) setFactionId(found.id);
     }
     if (parsed.skills.length > 0) {
+      const tagNames = dynamicTags.map((t) => t.name);
       setSkillsExternalNonce((n) => n + 1);
       setSkills(
         parsed.skills.map((s, idx) => ({
           ...s,
           id: `ocr-${Date.now()}-${idx}`,
-          description: ensureSkillEndingPeriod(s.description),
+          description: formatSkillDescription(s.description, tagNames),
         }))
       );
     }
@@ -397,11 +398,12 @@ export function useCardForm({
     }
 
     if (extracted.skills.length > 0) {
+      const tagNames = dynamicTags.map((t) => t.name);
       setSkillsExternalNonce((n) => n + 1);
       setSkills(
         extracted.skills.map((s) => ({
           ...s,
-          description: ensureSkillEndingPeriod(s.description),
+          description: formatSkillDescription(s.description, tagNames),
         }))
       );
       filledItems.push(`${extracted.skills.length} kỹ năng`);
@@ -610,6 +612,7 @@ export function useCardForm({
       return;
     }
 
+    const tagNames = dynamicTags.map((t) => t.name);
     const validSkills = skills
       .filter((s) => s.name.trim() || s.description.trim())
       .map((s, i) => ({
@@ -617,7 +620,7 @@ export function useCardForm({
         id: s.id || `sk-${i + 1}`,
         name: s.name.trim() || `Kỹ năng ${i + 1}`,
         name_zh: s.name_zh?.trim() || null,
-        description: ensureSkillEndingPeriod(s.description.trim()),
+        description: formatSkillDescription(s.description.trim(), tagNames),
       }));
 
     const parsedHp = hp.trim() ? parseFloat(hp) : null;

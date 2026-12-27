@@ -18,7 +18,7 @@ import type {
   SkillTaxonomyItem,
 } from "@/types/database";
 import {
-  ensureSkillEndingPeriod,
+  formatSkillDescription,
   getEffectiveGameMode,
   SKILL_TAXONOMY_DEFAULT_DESCRIPTIONS,
 } from "@/lib/utils";
@@ -313,7 +313,8 @@ export function CardSkillsSection({
           : "";
 
       // Re-detect any skill tags (e.g. Tỏa Định Kỹ) & trigger frequency from the corrected description
-      const nextDesc = ensureSkillEndingPeriod(data.text as string);
+      const tagNames = dynamicTags.map((t) => t.name);
+      const nextDesc = formatSkillDescription(data.text as string, tagNames);
       const detectedTags = detectSkillTags(
         nextDesc,
         dynamicTags.map((t) => t.name)
@@ -663,7 +664,10 @@ export function CardSkillsSection({
                   updateSkill(idx, { description: e.target.value })
                 }
                 onBlur={(e) => {
-                  const formatted = ensureSkillEndingPeriod(e.target.value);
+                  const formatted = formatSkillDescription(
+                    e.target.value,
+                    dynamicTags.map((t) => t.name)
+                  );
                   if (formatted !== skill.description) {
                     updateSkill(idx, { description: formatted });
                   }
