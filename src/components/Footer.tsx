@@ -17,10 +17,10 @@ const GITHUB_URL = "https://github.com/Mystica4341/SanguoshaArchive";
 const EXPLORE_LINKS = [
   { href: "/", label: "Quốc Chiến", icon: Swords },
   { href: "/standard", label: "Vương Triều", icon: Crown },
-  { href: "/diy", label: "Kho bài DIY", icon: Sparkles },
-  { href: "/compare", label: "So sánh Biến thể", icon: GitCompare },
-  { href: "/ocr", label: "Công cụ Quét OCR", icon: ScanText },
-  { href: "/changelog", label: "Lịch sử cập nhật", icon: History },
+  { href: "/diy", label: "DIY", icon: Sparkles },
+  { href: "/compare", label: "So sánh", icon: GitCompare },
+  { href: "/ocr", label: "OCR", icon: ScanText },
+  { href: "/changelog", label: "Changelog", icon: History },
 ];
 
 export function Footer() {
@@ -157,7 +157,7 @@ export function Footer() {
             </span>
             <Link
               href="/changelog"
-              title="Xem lịch sử cập nhật"
+              title="Xem Changelog"
               className="inline-flex items-center rounded-full border border-[var(--accent-gold)]/40 bg-[var(--accent-gold-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-gold)] hover:opacity-85 transition-opacity"
             >
               {LATEST_APP_VERSION}

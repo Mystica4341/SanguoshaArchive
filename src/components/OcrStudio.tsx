@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
@@ -22,6 +22,13 @@ import {
   parseSanguoshaOcrText,
   type ParsedOcrResult,
 } from "@/lib/ocr-parser";
+import {
+  applyAllSpellFixes,
+  applySingleSpellFix,
+  checkSkillText,
+  type SpellIssue,
+} from "@/lib/skill-spellcheck";
+import { SpellCheckSuggestionsBar } from "@/components/SpellCheckSuggestionsBar";
 
 interface OcrStudioProps {
   /** Optional initial image URL (e.g., when opened from Card Detail page) */
@@ -88,6 +95,8 @@ export function OcrStudio({
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
   const imgContainerRef = useRef<HTMLDivElement>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+  const rawTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const translatedTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   // OCR state
   const [running, setRunning] = useState(false);
@@ -99,7 +108,11 @@ export function OcrStudio({
     "python-vietocr" | "browser-tesseract" | null
   >(null);
   const [rawText, setRawText] = useState("");
+  const [debouncedRawText, setDebouncedRawText] = useState("");
   const [translatedText, setTranslatedText] = useState("");
+  const [debouncedTranslatedText, setDebouncedTranslatedText] = useState("");
+  const skipRawSpellDebounceRef = useRef(false);
+  const skipTranslatedSpellDebounceRef = useRef(false);
   const [translating, setTranslating] = useState(false);
   const [parsed, setParsed] = useState<ParsedOcrResult | null>(null);
   const [copied, setCopied] = useState(false);
@@ -113,6 +126,82 @@ export function OcrStudio({
       })
       .catch(() => setPythonOnline(false));
   }, []);
+
+  // Debounced Vietnamese spell-check for rawText & translatedText (zero scan overhead)
+  useEffect(() => {
+    if (skipRawSpellDebounceRef.current) {
+      skipRawSpellDebounceRef.current = false;
+      setDebouncedRawText(rawText);
+      return;
+    }
+    const timer = window.setTimeout(() => setDebouncedRawText(rawText), 280);
+    return () => window.clearTimeout(timer);
+  }, [rawText]);
+
+  useEffect(() => {
+    if (skipTranslatedSpellDebounceRef.current) {
+      skipTranslatedSpellDebounceRef.current = false;
+      setDebouncedTranslatedText(translatedText);
+      return;
+    }
+    const timer = window.setTimeout(
+      () => setDebouncedTranslatedText(translatedText),
+      280
+    );
+    return () => window.clearTimeout(timer);
+  }, [translatedText]);
+
+  const rawSpell = useMemo(() => {
+    if (lang !== "vie" || debouncedRawText.trim().length < 3) return null;
+    return checkSkillText(debouncedRawText, "description");
+  }, [lang, debouncedRawText]);
+
+  const translatedSpell = useMemo(() => {
+    if (debouncedTranslatedText.trim().length < 3) return null;
+    return checkSkillText(debouncedTranslatedText, "description");
+  }, [debouncedTranslatedText]);
+
+  const focusIssueInTextarea = (
+    ref: React.RefObject<HTMLTextAreaElement | null>,
+    issue: SpellIssue
+  ) => {
+    const el = ref.current;
+    if (!el) return;
+    el.focus();
+    try {
+      el.setSelectionRange(issue.start, issue.end);
+    } catch {
+      // Ignore if range out of bounds
+    }
+  };
+
+  const handleApplyRawSingleFix = (issue: SpellIssue) => {
+    skipRawSpellDebounceRef.current = true;
+    const next = applySingleSpellFix(rawText, issue);
+    setRawText(next);
+    if (!translatedText.trim()) setParsed(parseSanguoshaOcrText(next));
+  };
+
+  const handleApplyRawAllFixes = () => {
+    skipRawSpellDebounceRef.current = true;
+    const next = applyAllSpellFixes(rawText, 0, "description").text;
+    setRawText(next);
+    if (!translatedText.trim()) setParsed(parseSanguoshaOcrText(next));
+  };
+
+  const handleApplyTranslatedSingleFix = (issue: SpellIssue) => {
+    skipTranslatedSpellDebounceRef.current = true;
+    const next = applySingleSpellFix(translatedText, issue);
+    setTranslatedText(next);
+    setParsed(parseSanguoshaOcrText(next));
+  };
+
+  const handleApplyTranslatedAllFixes = () => {
+    skipTranslatedSpellDebounceRef.current = true;
+    const next = applyAllSpellFixes(translatedText, 0, "description").text;
+    setTranslatedText(next);
+    setParsed(parseSanguoshaOcrText(next));
+  };
 
   useEffect(() => {
     if (initialImageUrl) {
@@ -875,16 +964,31 @@ export function OcrStudio({
             </div>
 
             <textarea
+              ref={rawTextareaRef}
               rows={6}
+              lang={lang === "vie" ? "vi" : undefined}
+              spellCheck={lang === "vie"}
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
               placeholder="Kết quả OCR sẽ hiển thị tại đây..."
               className="w-full rounded-xl border gold-border bg-[var(--bg-canvas)] p-3 text-sm leading-relaxed focus:border-[var(--accent-gold)] focus:outline-none"
             />
 
+            {/* Live Vietnamese Spell-Check Suggestions (same as Card Editor, 0 scan overhead) */}
+            {rawSpell && (
+              <SpellCheckSuggestionsBar
+                spell={rawSpell}
+                onApplySingleFix={handleApplyRawSingleFix}
+                onApplyAllFixes={handleApplyRawAllFixes}
+                onFocusIssue={(issue) =>
+                  focusIssueInTextarea(rawTextareaRef, issue)
+                }
+              />
+            )}
+
             {/* Optional Translated Vietnamese box */}
             {translatedText && (
-              <div className="space-y-1.5 pt-2 border-t gold-border">
+              <div className="space-y-2 pt-2 border-t gold-border">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-sky-400">
                     Bản dịch tiếng Việt (có thể sửa tay rồi bấm &ldquo;Tách lại Skill&rdquo;)
@@ -898,11 +1002,24 @@ export function OcrStudio({
                   </button>
                 </div>
                 <textarea
+                  ref={translatedTextareaRef}
                   rows={5}
+                  lang="vi"
+                  spellCheck
                   value={translatedText}
                   onChange={(e) => setTranslatedText(e.target.value)}
                   className="w-full rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 text-sm leading-relaxed focus:border-sky-400 focus:outline-none"
                 />
+                {translatedSpell && (
+                  <SpellCheckSuggestionsBar
+                    spell={translatedSpell}
+                    onApplySingleFix={handleApplyTranslatedSingleFix}
+                    onApplyAllFixes={handleApplyTranslatedAllFixes}
+                    onFocusIssue={(issue) =>
+                      focusIssueInTextarea(translatedTextareaRef, issue)
+                    }
+                  />
+                )}
               </div>
             )}
           </div>

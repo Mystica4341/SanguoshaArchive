@@ -7,7 +7,7 @@ import { APP_CHANGELOG, LATEST_APP_VERSION } from "@/data/changelog";
 const GITHUB_URL = "https://github.com/Mystica4341/SanguoshaArchive";
 
 export const metadata: Metadata = {
-  title: "Lịch sử cập nhật (Changelog) — Tam Quốc Sát Archive",
+  title: "Changelog — Tam Quốc Sát Archive",
   description:
     "Theo dõi các tính năng mới, cải tiến OCR/AI, nâng cấp giao diện và sửa lỗi qua từng phiên bản của Tam Quốc Sát Archive.",
 };
@@ -56,7 +56,7 @@ export default function ChangelogPage() {
         </div>
 
         <h1 className="font-serif-title text-2xl sm:text-3xl font-bold tracking-wide text-[var(--text-primary)]">
-          Lịch sử cập nhật
+          Changelog
         </h1>
         <p className="mt-2 max-w-2xl text-sm sm:text-base leading-relaxed text-[var(--text-secondary)]">
           Tổng hợp toàn bộ tính năng mới, cải tiến công cụ OCR &amp; AI Fix, tối
