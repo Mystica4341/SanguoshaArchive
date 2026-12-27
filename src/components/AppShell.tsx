@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { BackToTopButton } from "@/components/BackToTopButton";
 
 interface AppShellProps {
   navbar: ReactNode;
@@ -35,6 +36,7 @@ export function AppShell({
         {children}
       </main>
       {footer}
+      <BackToTopButton />
     </div>
   );
 }
