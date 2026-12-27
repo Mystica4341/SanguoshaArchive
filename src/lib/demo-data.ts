@@ -203,7 +203,7 @@ export const DEMO_CARDS: CardWithRelations[] = [
         name: "Hồn Tư",
         name_zh: "魂姿",
         tags: ["Phó Tướng Kỹ", "Hạn Định Kỹ"],
-        description: "Giai đoạn chuẩn bị, nếu bạn là Phó tướng và máu hiện tại bằng 1, bạn có thể giảm 1 giới hạn máu để nhận kỹ năng [Anh Tư] và [Anh Hồn].",
+        description: "Giai đoạn chuẩn bị, nếu bạn là Phó tướng và máu hiện tại bằng 1, bạn có thể giảm 1 giới hạn sinh lực để nhận kỹ năng [Anh Tư] và [Anh Hồn].",
       },
     ],
     images: [],

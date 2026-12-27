@@ -237,7 +237,7 @@ export function CompareClient({
               }`}
             >
               <span className="text-xs uppercase text-[var(--text-secondary)] block mb-1">
-                Thể lực (Máu)
+                Sinh lực (Máu)
               </span>
               <span className="inline-flex items-center gap-1 text-sm font-bold text-rose-400">
                 <Heart className="h-3.5 w-3.5 fill-rose-500 text-rose-500 shrink-0" />

@@ -72,7 +72,7 @@ export function parseSanguoshaOcrText(rawText: string): ParsedOcrResult {
 
   // Detect HP hint e.g. "4 máu", "3.5 HP", "体力：3"
   let hp: number | undefined;
-  const hpMatch = cleaned.match(/(\d(?:\.5)?)\s*(?:máu|mau|hp|thể lực|体力)/i);
+  const hpMatch = cleaned.match(/(\d(?:\.5)?)\s*(?:máu|mau|hp|sinh lực|thể lực|体力)/i);
   if (hpMatch) {
     const val = parseFloat(hpMatch[1]);
     if (!Number.isNaN(val) && val > 0 && val <= 10) {

@@ -174,7 +174,7 @@ export function detectCardErrors(
         key: "missing_data:hp",
         kind: "missing_data",
         shortLabel: "Thiếu máu",
-        message: "Thiếu thông tin thể lực (HP)",
+        message: "Thiếu thông tin sinh lực (HP)",
         dismissible: true,
       });
     }

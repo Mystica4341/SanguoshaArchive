@@ -174,8 +174,8 @@ export function CardInfoPanel({
         <div className="rounded-xl surface-elevated p-3">
           <span className="text-[var(--text-secondary)] block">
             {card.extra_metadata?.hp_mode === "position"
-              ? "Thể lực (Chủ / Phó)"
-              : "Thể lực (Máu)"}
+              ? "Sinh lực (Chủ / Phó)"
+              : "Sinh lực (Máu)"}
           </span>
           <span className="mt-1 inline-flex items-center gap-1 text-base font-bold text-rose-400">
             <Heart className="h-4 w-4 fill-rose-500 text-rose-500 shrink-0" />

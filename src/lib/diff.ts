@@ -129,7 +129,7 @@ export function computeCardDiff(
   );
   compareScalar(
     "hp",
-    "Thể lực (Máu)",
+    "Sinh lực (Máu)",
     formatHp(before.hp, before.hp_max, before.extra_metadata?.hp_mode ?? "standard"),
     formatHp(after.hp, after.hp_max, after.extra_metadata?.hp_mode ?? "standard")
   );

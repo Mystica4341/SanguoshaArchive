@@ -2185,7 +2185,7 @@ export async function extractCardFromImage(
       }
 
       // 2. TOP HP BAR (Yin-Yang for Guozhan, Colored & Silver/Empty Magatama for Standard)
-      progress("Đang đếm thể lực (Âm Dương Ngư / Câu Ngọc)...", 40);
+      progress("Đang đếm sinh lực (Âm Dương Ngư / Câu Ngọc)...", 40);
       if (sample600) {
         if (result.gameMode === "standard") {
           const stdHp = detectStandardHpFromSample(

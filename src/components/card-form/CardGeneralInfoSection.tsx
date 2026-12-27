@@ -234,7 +234,7 @@ export function CardGeneralInfoSection({
       <div className="rounded-xl border gold-border bg-[var(--bg-canvas)]/70 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold text-[var(--accent-gold)]">
-            Thể lực (Máu) — Chọn kiểu máu
+            Sinh lực (Máu) — Chọn kiểu máu
           </span>
           <div className="inline-flex rounded-lg border gold-border bg-[var(--bg-surface)] p-0.5 text-xs">
             <button
@@ -287,7 +287,7 @@ export function CardGeneralInfoSection({
             <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
               {hpMode === "position"
                 ? "Máu Phó tướng (tăng/giảm theo vị trí)"
-                : "Giới hạn máu (nếu khác)"}
+                : "Giới hạn sinh lực (Máu, nếu khác)"}
             </label>
             <input
               type="number"

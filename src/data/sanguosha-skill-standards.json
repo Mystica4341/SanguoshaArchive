@@ -419,6 +419,18 @@
       "confidence": 0.96
     },
     {
+      "pattern": "(?<![\\p{L}\\p{N}])thể\\s+lực(?![\\p{L}\\p{N}])",
+      "replace": "sinh lực",
+      "reason": "Chuẩn hóa thuật ngữ \"thể lực\" → \"sinh lực\"",
+      "confidence": 0.95
+    },
+    {
+      "pattern": "(?<![\\p{L}\\p{N}])giới\\s+hạn\\s+máu(?![\\p{L}\\p{N}])",
+      "replace": "giới hạn sinh lực",
+      "reason": "Chuẩn hóa thuật ngữ \"giới hạn máu\" → \"giới hạn sinh lực\"",
+      "confidence": 0.95
+    },
+    {
       "pattern": "(?<![\\p{L}\\p{N}])(Tỏa\\s+Định|Hạn\\s+Định|Chủ\\s+Tướng|Phó\\s+Tướng|Trận\\s+Pháp|Chủ\\s+Công|Quân\\s+Chủ|Chuyển\\s+Hoán|Giác\\s+Tỉnh|Ẩn\\s+Nặc|Sứ\\s+Mệnh|Vận\\s+Luật|Súc\\s+Lực|Dã\\s+Tâm|Diễn\\s+Sinh)\\s+K[ỳì](?![\\p{L}\\p{N}])",
       "replace": "$1 Kỹ",
       "reason": "Chuẩn hóa dấu thanh tag kỹ năng (... Kỹ)",
