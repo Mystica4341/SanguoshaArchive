@@ -85,8 +85,7 @@
     "Âm Dương Ngư",
     "Châu Liên Hợp Bích",
     "Huyết Chiến",
-    "Dã Tâm Gia",
-    "Trọng Chú"
+    "Dã Tâm Gia"
   ],
   "standardPhrases": [
     "Giai đoạn chuẩn bị",
@@ -363,10 +362,22 @@
       "confidence": 0.96
     },
     {
+      "pattern": "(?:\\[|\\()?(?<![\\p{L}\\p{N}])(?:toong|tọng|tròng|trong|trọng)\\s+ch[uúùủũụ](?![\\p{L}\\p{N}])(?:\\]|\\))?",
+      "replace": "Trọng Chú",
+      "reason": "Chuẩn hóa cơ chế: Trọng Chú (không bọc ngoặc vuông)",
+      "confidence": 0.96
+    },
+    {
       "pattern": "(?<![\\p{L}\\p{N}])(rút|bỏ|lấy|đem|mở|giao|nhận|thu\\s+lấy|tự\\s+bỏ)\\s+(\\d+|[XYZ])\\s+là(?![\\p{L}\\p{N}])",
       "replace": "$1 $2 lá",
       "reason": "Sửa nhầm \"là\" → \"lá\" (số lá bài)",
       "confidence": 0.95
+    },
+    {
+      "pattern": "(?<![\\p{L}\\p{N}])là\\s+(đó|này|bài)(?![\\p{L}\\p{N}])",
+      "replace": "lá $1",
+      "reason": "Sửa nhầm \"là\" → \"lá\"",
+      "confidence": 0.94
     },
     {
       "pattern": "(?<![\\p{L}\\p{N}])(có)\\s+thế(?![\\p{L}\\p{N}])",
@@ -477,6 +488,7 @@
       "Tung Hoành",
       "Bối Thủy",
       "Thừa Thế",
+      "Trọng Chú",
       "Tầm Đánh",
       "Ứng Biến",
       "Hiệu quả Ứng Biến",

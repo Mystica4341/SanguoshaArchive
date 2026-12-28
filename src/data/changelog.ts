@@ -51,7 +51,7 @@ export const APP_CHANGELOG: ChangelogRelease[] = [
     items: [
       {
         category: "feature",
-        text: "Thêm chú thích nổi khi di chuột/chạm cho các thuật ngữ cơ chế đặc biệt như [Trọng Chú], »Tung Hoành«, »Bối Thủy« và »Thừa Thế«.",
+        text: "Thêm chú thích nổi khi di chuột/chạm cho các thuật ngữ cơ chế đặc biệt như Trọng Chú, »Tung Hoành«, »Bối Thủy« và »Thừa Thế«.",
       },
       {
         category: "feature",

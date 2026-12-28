@@ -341,7 +341,7 @@ const INLINE_TOKEN_RE = /»([^«\n]{1,32})«|>>([^<\n]{1,32})<<|\[([^\]\n]{1,40}
 
 /**
  * Renders a skill description with:
- * - Special mechanic keyword tooltips (`[Trọng Chú]`, `»Tung Hoành«`, `»Bối Thủy«`, `»Thừa Thế«`, + custom Admin keywords)
+ * - Special mechanic keyword tooltips (`Trọng Chú`, `»Tung Hoành«`, `»Bối Thủy«`, `»Thừa Thế«`, + custom Admin keywords)
  * - Interactive `»Skill Name«` cross-card links + hover preview tooltips
  */
 export function SkillDescriptionRenderer({
@@ -350,15 +350,57 @@ export function SkillDescriptionRenderer({
   skillTaxonomy = [],
   onJumpToSelfSkill,
 }: SkillDescriptionRendererProps) {
-  const { squareMap, guillemetMap } = useMemo(
+  const { squareMap, guillemetMap, plainList } = useMemo(
     () => buildSpecialKeywordLookup(skillTaxonomy),
     [skillTaxonomy]
   );
+
+  const plainRegex = useMemo(() => {
+    if (plainList.length === 0) return null;
+    const alt = plainList
+      .map((kw) =>
+        kw.innerText
+          .trim()
+          .split(/\s+/)
+          .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+          .join("\\s+")
+      )
+      .join("|");
+    return new RegExp(`(?<![\\p{L}\\p{N}])(${alt})(?![\\p{L}\\p{N}])`, "giu");
+  }, [plainList]);
 
   type Part =
     | { type: "text"; value: string }
     | { type: "keyword"; display: string; keyword: SpecialKeywordTooltip }
     | { type: "skillRef"; name: string };
+
+  const pushTextWithPlainKeywords = (raw: string, out: Part[]) => {
+    if (!raw) return;
+    if (!plainRegex) {
+      out.push({ type: "text", value: raw });
+      return;
+    }
+    const pr = new RegExp(plainRegex.source, "giu");
+    let pLast = 0;
+    let pm: RegExpExecArray | null;
+    while ((pm = pr.exec(raw)) !== null) {
+      if (pm.index > pLast) {
+        out.push({ type: "text", value: raw.slice(pLast, pm.index) });
+      }
+      const matched = pm[0];
+      const norm = normalizeSkillRefKey(matched);
+      const kw = plainList.find((k) => k.innerKey === norm);
+      if (kw) {
+        out.push({ type: "keyword", display: matched, keyword: kw });
+      } else {
+        out.push({ type: "text", value: matched });
+      }
+      pLast = pm.index + matched.length;
+    }
+    if (pLast < raw.length) {
+      out.push({ type: "text", value: raw.slice(pLast) });
+    }
+  };
 
   const parts: Part[] = [];
   const re = new RegExp(INLINE_TOKEN_RE.source, "g");
@@ -367,7 +409,7 @@ export function SkillDescriptionRenderer({
 
   while ((m = re.exec(description)) !== null) {
     if (m.index > lastIdx) {
-      parts.push({ type: "text", value: description.slice(lastIdx, m.index) });
+      pushTextWithPlainKeywords(description.slice(lastIdx, m.index), parts);
     }
 
     const full = m[0];
@@ -398,7 +440,7 @@ export function SkillDescriptionRenderer({
   }
 
   if (lastIdx < description.length) {
-    parts.push({ type: "text", value: description.slice(lastIdx) });
+    pushTextWithPlainKeywords(description.slice(lastIdx), parts);
   }
 
   if (parts.length === 0) {

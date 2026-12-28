@@ -466,11 +466,11 @@ export function AdminTaxonomyTab({
               Thuật ngữ &amp; Tooltip đặc biệt trong mô tả ({keywordItems.length})
             </h2>
             <p className="text-xs text-[var(--text-secondary)]">
-              Khi mô tả kỹ năng chứa đúng cụm ngoặc vuông (vd{" "}
+              Khi mô tả kỹ năng chứa cụm thuật ngữ (vd chữ thường{" "}
               <code className="rounded bg-[var(--bg-elevated)] px-1 font-mono text-cyan-300">
-                [Trọng Chú]
+                Trọng Chú
               </code>
-              ) hoặc ngoặc nhọn (vd{" "}
+              , ngoặc vuông hoặc ngoặc nhọn như{" "}
               <code className="rounded bg-[var(--bg-elevated)] px-1 font-mono text-amber-300">
                 »Tung Hoành«
               </code>
@@ -501,7 +501,7 @@ export function AdminTaxonomyTab({
                 required
                 value={newKwName}
                 onChange={(e) => setNewKwName(e.target.value)}
-                placeholder="Tên kèm ngoặc (vd: [Trọng Chú] hoặc »Bối Thủy«)..."
+                placeholder="Tên thuật ngữ (vd: Trọng Chú hoặc »Bối Thủy«)..."
                 className="flex-1 min-w-[220px] rounded-lg border gold-border bg-[var(--bg-canvas)] px-3 py-1.5 text-xs"
               />
               <input

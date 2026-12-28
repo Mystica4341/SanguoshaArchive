@@ -27,10 +27,12 @@ export interface ResolvedSkillRef {
 }
 
 export interface SpecialKeywordTooltip {
-  /** Display label stored in Admin, e.g. "[Trọng Chú]" or "»Tung Hoành«" */
+  /** Display label stored in Admin, e.g. "Trọng Chú" or "»Tung Hoành«" */
   name: string;
-  /** Bracket style: "square" for `[...]` or "guillemet" for `»...«` / `>>...<<` */
-  bracket: "square" | "guillemet";
+  /** Bracket style: "plain" for unbracketed words (e.g. Trọng Chú), "square" for `[...]`, or "guillemet" for `»...«` / `>>...<<` */
+  bracket: "plain" | "square" | "guillemet";
+  /** Clean text without brackets (used for plain regex matching) */
+  innerText: string;
   /** Inner normalized lookup key (accent-stripped lowercase) */
   innerKey: string;
   colorHex: string;
@@ -67,12 +69,12 @@ export function extractSkillRefNames(text: string): string[] {
 }
 
 /**
- * Parses a special keyword definition name such as "[Trọng Chú]", "»Tung Hoành«",
+ * Parses a special keyword definition name such as "Trọng Chú", "[Marker]", "»Tung Hoành«",
  * or ">>Bối Thủy<<" into its bracket kind + normalized inner key.
  */
 export function parseSpecialKeywordName(
   rawName: string
-): { bracket: "square" | "guillemet"; innerText: string; innerKey: string } {
+): { bracket: "plain" | "square" | "guillemet"; innerText: string; innerKey: string } {
   const trimmed = rawName.trim();
   const sq = trimmed.match(/^\[([^\]\n]+)\]$/);
   if (sq) {
@@ -93,7 +95,7 @@ export function parseSpecialKeywordName(
     };
   }
   return {
-    bracket: "guillemet",
+    bracket: "plain",
     innerText: trimmed,
     innerKey: normalizeSkillRefKey(trimmed),
   };
@@ -108,6 +110,7 @@ export function buildSpecialKeywordLookup(
 ): {
   squareMap: Map<string, SpecialKeywordTooltip>;
   guillemetMap: Map<string, SpecialKeywordTooltip>;
+  plainList: SpecialKeywordTooltip[];
 } {
   const dbKeywords = skillTaxonomy.filter((t) => t.kind === "keyword");
   const source: Array<{
@@ -121,6 +124,7 @@ export function buildSpecialKeywordLookup(
 
   const squareMap = new Map<string, SpecialKeywordTooltip>();
   const guillemetMap = new Map<string, SpecialKeywordTooltip>();
+  const plainMap = new Map<string, SpecialKeywordTooltip>();
 
   for (const item of source) {
     if (!item.name?.trim()) continue;
@@ -129,18 +133,25 @@ export function buildSpecialKeywordLookup(
     const entry: SpecialKeywordTooltip = {
       name: item.name.trim(),
       bracket: parsed.bracket,
+      innerText: parsed.innerText,
       innerKey: parsed.innerKey,
       colorHex:
         item.color_hex ||
-        (parsed.bracket === "square" ? "#22d3ee" : "#f59e0b"),
+        (parsed.bracket === "guillemet" ? "#f59e0b" : "#22d3ee"),
       description: item.description?.trim() || "",
     };
     if (parsed.bracket === "square") {
       squareMap.set(parsed.innerKey, entry);
-    } else {
+    } else if (parsed.bracket === "guillemet") {
       guillemetMap.set(parsed.innerKey, entry);
+    } else {
+      plainMap.set(parsed.innerKey, entry);
     }
   }
 
-  return { squareMap, guillemetMap };
+  const plainList = Array.from(plainMap.values()).sort(
+    (a, b) => b.innerText.length - a.innerText.length
+  );
+
+  return { squareMap, guillemetMap, plainList };
 }

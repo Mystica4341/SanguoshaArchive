@@ -1,7 +1,7 @@
 -- ============================================================
 -- Migration 008: Special Inline Keyword Tooltips in skill_taxonomy
 -- Run this once in Supabase SQL Editor to manage special mechanic
--- tooltips ([Trọng Chú], »Tung Hoành«, »Bối Thủy«, »Thừa Thế«...)
+-- tooltips (Trọng Chú, »Tung Hoành«, »Bối Thủy«, »Thừa Thế«...)
 -- directly in Admin -> Tag Kỹ năng & Tần suất.
 -- ============================================================
 
@@ -18,7 +18,7 @@ insert into public.skill_taxonomy (kind, name, color_hex, description, sort_orde
 values
   (
     'keyword',
-    '[Trọng Chú]',
+    'Trọng Chú',
     '#22d3ee',
     'Đặt lá bài này vào chồng bài bỏ (không tính là sử dụng hay bỏ bài), sau đó bạn rút 1 lá.',
     1

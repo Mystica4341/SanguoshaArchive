@@ -242,7 +242,7 @@ export const SPECIAL_KEYWORD_DEFAULTS: Array<{
   description: string;
 }> = [
   {
-    name: "[Trọng Chú]",
+    name: "Trọng Chú",
     color_hex: "#22d3ee",
     description:
       "Đặt lá bài này vào chồng bài bỏ (không tính là sử dụng hay bỏ bài), sau đó bạn rút 1 lá.",
