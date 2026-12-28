@@ -39,6 +39,13 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 > You can also browse the interactive release timeline directly on the website at **`/changelog`**.
 
+### v0.12.7
+
+- **Admin-Synced Dynamic Spell-Checking (`skill-spellcheck.ts`):** Wired live `skillTaxonomy` (`kind = "keyword"` and custom `kind = "tag"`) into Card Editor, `/ocr`, Archive Grid error badges, and Autofill post-processing with highest priority over static JSON defaults — adding or editing a keyword in Admin (e.g. `Phú Giáp`, `Trọng Chú`, `»Tung Hoành«`, `[Tiên Khu]`) immediately synchronizes capitalization, diacritic, bracket, and 1-char OCR typo suggestions across the entire app.
+- **Plain-Text Special Mechanic Tooltips & Strict Format Matching (`skill-link-types.ts` + `SkillDescriptionRenderer.tsx`):** Added unbracketed (`plain`) keyword tooltip support alongside `[...]` and `»...«` (switching `Trọng Chú` to plain text with cyan highlight & hover tooltip) with strict matching against the exact format configured in Admin.
+- **Slash Phrase & Diacritic Spell-Check Fixes (`sanguosha-skill-standards.json`):** Prevented slash-joined phrases (`sử dụng/đả xuất`, `nhận/gây Sát thương`) from matching non-slash phrases, and added targeted fixes for `tương dương → tương đương`, `tương → tướng`, `ban gãy → bạn gây`, `gãy → gây`, and `là đó / là này → lá đó / lá này`.
+- **Floating Back-to-Top Button & Clean User-Facing `/changelog`:** Added a global floating `BackToTopButton` in `AppShell` and streamlined `/changelog` into a concise, non-technical release feed.
+
 ### v0.12.6
 
 - **CV Semicolon (`;`) & Leading Bullet (`•`) OCR + Dual-General Name Recognition (`ocr-service/` + Web):**

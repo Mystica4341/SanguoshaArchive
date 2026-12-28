@@ -13,14 +13,33 @@ export interface ChangelogRelease {
   items: ChangelogItem[];
 }
 
-export const LATEST_APP_VERSION = "v0.12.6";
+export const LATEST_APP_VERSION = "v0.12.7";
 
 export const APP_CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "v0.12.7",
+    date: "28/12/2026",
+    title: "Đồng bộ soát chính tả theo thuật ngữ mới & Cải thiện chú thích",
+    isLatest: true,
+    items: [
+      {
+        category: "feature",
+        text: "Hỗ trợ chú thích nổi cho cả thuật ngữ viết thường không ngoặc (như Trọng Chú) và khớp chính xác theo đúng định dạng đã thiết lập.",
+      },
+      {
+        category: "feature",
+        text: "Tự động đồng bộ gợi ý sửa chính tả, hoa/thường và kiểu ngoặc theo các thuật ngữ và nhãn kỹ năng mới thêm.",
+      },
+      {
+        category: "fix",
+        text: "Cải thiện độ chính xác bộ kiểm tra chính tả cho các cụm có dấu gạch chéo (sử dụng/đả xuất, nhận/gây Sát thương) và các lỗi dấu dễ nhầm (Tướng, tương đương, gây...).",
+      },
+    ],
+  },
   {
     version: "v0.12.6",
     date: "27/12/2026",
     title: "Cải thiện Quét OCR, Châu Liên tự động & Đăng nhập Google",
-    isLatest: true,
     items: [
       {
         category: "feature",
