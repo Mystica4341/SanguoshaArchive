@@ -118,14 +118,23 @@
     "Sau khi bạn mở tướng này lần đầu tiên",
     "Sau khi nhận Sát thương",
     "Sau khi gây Sát thương",
+    "Sau khi nhận/gây Sát thương",
+    "Sau khi bạn nhận/gây Sát thương",
     "Sau khi bạn sử dụng",
+    "Sau khi bạn sử dụng/đả xuất",
     "Sau khi bạn mất bài ngoài lượt",
     "Sau khi thoát hấp hối",
     "Sau khi bạn giết 1 người chơi",
     "Khi bạn sử dụng",
+    "Khi bạn sử dụng/đả xuất",
     "Khi bạn hấp hối",
     "Khi bạn nhận Sát thương",
     "Khi bạn gây Sát thương",
+    "Khi bạn nhận/gây Sát thương",
+    "Khi nhận/gây Sát thương",
+    "nhận/gây Sát thương",
+    "nhận/gây 1 Sát thương",
+    "bạn có thể sử dụng/đả xuất",
     "Khi bạn loại bỏ tướng này",
     "bạn có thể",
     "bạn có thể rút 1 lá",
@@ -337,7 +346,8 @@
     "dang": "đang",
     "lân": "lần",
     "môi": "mỗi",
-    "tuy": "tùy"
+    "tuy": "tùy",
+    "gãy": "gây"
   },
   "contextualFixes": [
     {
@@ -395,10 +405,22 @@
       "confidence": 0.96
     },
     {
+      "pattern": "(?<![\\p{L}\\p{N}])(ban|hạn)\\s+gãy(?![\\p{L}\\p{N}])",
+      "replace": "bạn gây",
+      "reason": "Sửa nhầm \"ban gãy\" → \"bạn gây\"",
+      "confidence": 0.96
+    },
+    {
       "pattern": "(?<![\\p{L}\\p{N}])(ban|hạn)\\s+(có\\s+thể|sử\\s+dụng|rút|bỏ|lệnh|chọn|nhận|gây|mất|hồi|mở|úp)(?![\\p{L}\\p{N}])",
       "replace": "bạn $2",
       "reason": "Sửa nhầm đại từ \"bạn\"",
       "confidence": 0.95
+    },
+    {
+      "pattern": "(?<![\\p{L}\\p{N}])ban(?!\\s+(?:đầu|chơi)(?![\\p{L}\\p{N}]))(?![\\p{L}\\p{N}])",
+      "replace": "bạn",
+      "reason": "Sửa nhầm \"ban\" → \"bạn\"",
+      "confidence": 0.94
     },
     {
       "pattern": "(?<![\\p{L}\\p{N}])ho\\s+(có\\s+thể|sử\\s+dụng|rút|bỏ|lệnh|chọn|nhận|gây|mất|hồi|không|phải)(?![\\p{L}\\p{N}])",
@@ -428,6 +450,12 @@
       "pattern": "(?<![\\p{L}\\p{N}])giới\\s+hạn\\s+máu(?![\\p{L}\\p{N}])",
       "replace": "giới hạn sinh lực",
       "reason": "Chuẩn hóa thuật ngữ \"giới hạn máu\" → \"giới hạn sinh lực\"",
+      "confidence": 0.95
+    },
+    {
+      "pattern": "(?<![\\p{L}\\p{N}])tương(?!\\s+(?:ứng|tự|đương|tác|đối)(?![\\p{L}\\p{N}]))(?![\\p{L}\\p{N}])",
+      "replace": "tướng",
+      "reason": "Sửa nhầm \"tương\" → \"tướng\"",
       "confidence": 0.95
     },
     {

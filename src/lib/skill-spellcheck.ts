@@ -914,6 +914,7 @@ export function checkSkillText(
         for (let pIdx = 0; pIdx < phrases.length; pIdx++) {
           const phrase = phrases[pIdx];
           if (slice === phrase.canonical) continue;
+          if (slice.includes("/") !== phrase.canonical.includes("/")) continue;
           if (sliceDigits !== phrase.digits) continue;
 
           // Ultra-fast length pre-filter (rejects ~80% in O(1))
