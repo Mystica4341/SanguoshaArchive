@@ -503,6 +503,7 @@ export function useCardForm({
         aiSpellFix: aiSpellFixOnOcr,
         customTags: dynamicTags.map((t) => t.name),
         customFrequencies: dynamicFrequencies.map((f) => f.name),
+        skillTaxonomy,
         extraKnownNames: availableCards.map((c) => ({
           name: c.name,
           factions: [c.faction?.slug, c.secondary_faction?.slug].filter(

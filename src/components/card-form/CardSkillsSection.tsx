@@ -105,10 +105,10 @@ export function CardSkillsSection({
     () =>
       debouncedDescriptions.map((desc) =>
         desc.trim().length >= 3
-          ? checkSkillText(desc, "description")
+          ? checkSkillText(desc, "description", { skillTaxonomy })
           : { issues: [], fixableCount: 0, warningCount: 0 }
       ),
-    [debouncedDescriptions]
+    [debouncedDescriptions, skillTaxonomy]
   );
 
   const totalFixableSkillIssues = useMemo(
@@ -172,8 +172,9 @@ export function CardSkillsSection({
         i === idx
           ? {
               ...s,
-              description: applyAllSpellFixes(s.description, 0, "description")
-                .text,
+              description: applyAllSpellFixes(s.description, 0, "description", {
+                skillTaxonomy,
+              }).text,
             }
           : s
       )
@@ -185,7 +186,9 @@ export function CardSkillsSection({
     setSkills((prev) =>
       prev.map((s) => ({
         ...s,
-        description: applyAllSpellFixes(s.description, 0, "description").text,
+        description: applyAllSpellFixes(s.description, 0, "description", {
+          skillTaxonomy,
+        }).text,
       }))
     );
   };

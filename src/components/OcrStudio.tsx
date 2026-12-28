@@ -29,12 +29,15 @@ import {
   type SpellIssue,
 } from "@/lib/skill-spellcheck";
 import { SpellCheckSuggestionsBar } from "@/components/SpellCheckSuggestionsBar";
+import type { SkillTaxonomyItem } from "@/types/database";
 
 interface OcrStudioProps {
   /** Optional initial image URL (e.g., when opened from Card Detail page) */
   initialImageUrl?: string | null;
   /** Optional callback when embedded inside Card Detail / Editor */
   onApplyParsed?: (parsed: ParsedOcrResult) => void;
+  /** Dynamic Admin taxonomy (keywords & tags) for synced spellcheck suggestions */
+  skillTaxonomy?: SkillTaxonomyItem[];
   compact?: boolean;
 }
 
@@ -71,6 +74,7 @@ function cleanOcrTextForLanguage(text: string, lang: string): string {
 export function OcrStudio({
   initialImageUrl,
   onApplyParsed,
+  skillTaxonomy,
   compact = false,
 }: OcrStudioProps) {
   const router = useRouter();
@@ -153,13 +157,15 @@ export function OcrStudio({
 
   const rawSpell = useMemo(() => {
     if (lang !== "vie" || debouncedRawText.trim().length < 3) return null;
-    return checkSkillText(debouncedRawText, "description");
-  }, [lang, debouncedRawText]);
+    return checkSkillText(debouncedRawText, "description", { skillTaxonomy });
+  }, [lang, debouncedRawText, skillTaxonomy]);
 
   const translatedSpell = useMemo(() => {
     if (debouncedTranslatedText.trim().length < 3) return null;
-    return checkSkillText(debouncedTranslatedText, "description");
-  }, [debouncedTranslatedText]);
+    return checkSkillText(debouncedTranslatedText, "description", {
+      skillTaxonomy,
+    });
+  }, [debouncedTranslatedText, skillTaxonomy]);
 
   const focusIssueInTextarea = (
     ref: React.RefObject<HTMLTextAreaElement | null>,
@@ -184,7 +190,9 @@ export function OcrStudio({
 
   const handleApplyRawAllFixes = () => {
     skipRawSpellDebounceRef.current = true;
-    const next = applyAllSpellFixes(rawText, 0, "description").text;
+    const next = applyAllSpellFixes(rawText, 0, "description", {
+      skillTaxonomy,
+    }).text;
     setRawText(next);
     if (!translatedText.trim()) setParsed(parseSanguoshaOcrText(next));
   };
@@ -198,7 +206,9 @@ export function OcrStudio({
 
   const handleApplyTranslatedAllFixes = () => {
     skipTranslatedSpellDebounceRef.current = true;
-    const next = applyAllSpellFixes(translatedText, 0, "description").text;
+    const next = applyAllSpellFixes(translatedText, 0, "description", {
+      skillTaxonomy,
+    }).text;
     setTranslatedText(next);
     setParsed(parseSanguoshaOcrText(next));
   };

@@ -1,5 +1,13 @@
 import standards from "@/data/sanguosha-skill-standards.json";
 import viSyllables from "@/data/vi-syllables.json";
+import type { SkillTaxonomyItem } from "@/types/database";
+import { parseSpecialKeywordName } from "@/lib/skill-link-types";
+import { SPECIAL_KEYWORD_DEFAULTS } from "@/lib/utils";
+
+export interface SpellCheckOptions {
+  /** Dynamic Admin taxonomy items (kind === "keyword" and kind === "tag") */
+  skillTaxonomy?: SkillTaxonomyItem[];
+}
 
 export type SpellIssueKind =
   | "standard_phrase"
@@ -651,11 +659,148 @@ function isRangeOccupied(
   return false;
 }
 
+// Pre-compiled dynamic Admin taxonomy (keywords + custom tags), memoized by fingerprint
+interface CompiledDynamicKeyword {
+  canonical: string;
+  bracket: "plain" | "square" | "guillemet";
+  innerText: string;
+  innerLower: string;
+  innerStripped: string;
+  innerCompact: string;
+  wordsStripped: string[];
+  wordCount: number;
+}
+
+interface CompiledDynamicTaxonomy {
+  fingerprint: string;
+  keywords: CompiledDynamicKeyword[];
+  keywordsByLen: Map<number, CompiledDynamicKeyword[]>;
+  keywordByInnerKey: Map<string, CompiledDynamicKeyword>;
+  maxKeywordWords: number;
+  extraTagsByLen: Map<number, CompiledPhrase[]>;
+  maxExtraTagWords: number;
+}
+
+const STATIC_SKILL_TAG_LOWER = new Set(
+  standards.skillTags.map((t) => t.trim().toLowerCase())
+);
+
+const dynamicTaxonomyCache = new Map<string, CompiledDynamicTaxonomy>();
+
+function compileDynamicTaxonomy(
+  skillTaxonomy?: SkillTaxonomyItem[]
+): CompiledDynamicTaxonomy {
+  const dbKeywords = (skillTaxonomy ?? []).filter(
+    (t) => t.kind === "keyword" && t.name?.trim()
+  );
+  const kwSource: Array<{ name: string }> =
+    dbKeywords.length > 0 ? dbKeywords : SPECIAL_KEYWORD_DEFAULTS;
+
+  const extraTagNames = (skillTaxonomy ?? [])
+    .filter(
+      (t) =>
+        t.kind === "tag" &&
+        t.name?.trim() &&
+        !STATIC_SKILL_TAG_LOWER.has(t.name.trim().toLowerCase())
+    )
+    .map((t) => t.name.trim());
+
+  const fingerprint =
+    kwSource.map((k) => k.name.trim()).join("|") +
+    "||" +
+    extraTagNames.join("|");
+
+  const cached = dynamicTaxonomyCache.get(fingerprint);
+  if (cached) return cached;
+
+  const keywords: CompiledDynamicKeyword[] = [];
+  const keywordsByLen = new Map<number, CompiledDynamicKeyword[]>();
+  const keywordByInnerKey = new Map<string, CompiledDynamicKeyword>();
+  let maxKeywordWords = 1;
+
+  for (const item of kwSource) {
+    const parsed = parseSpecialKeywordName(item.name);
+    if (!parsed.innerKey || !parsed.innerText) continue;
+    const canonical =
+      parsed.bracket === "square"
+        ? `[${parsed.innerText}]`
+        : parsed.bracket === "guillemet"
+        ? `»${parsed.innerText}«`
+        : parsed.innerText;
+    const innerLower = parsed.innerText.toLowerCase();
+    const innerStripped = stripAllAccents(innerLower);
+    const wordsStripped = innerStripped.split(/\s+/).filter(Boolean);
+    const wordCount = wordsStripped.length;
+    if (wordCount === 0) continue;
+
+    const entry: CompiledDynamicKeyword = {
+      canonical,
+      bracket: parsed.bracket,
+      innerText: parsed.innerText,
+      innerLower,
+      innerStripped,
+      innerCompact: innerStripped.replace(/\s+/g, ""),
+      wordsStripped,
+      wordCount,
+    };
+    keywords.push(entry);
+    keywordByInnerKey.set(parsed.innerKey, entry);
+    if (wordCount > maxKeywordWords) maxKeywordWords = wordCount;
+    const list = keywordsByLen.get(wordCount) ?? [];
+    list.push(entry);
+    keywordsByLen.set(wordCount, list);
+  }
+
+  const extraTagsByLen = new Map<number, CompiledPhrase[]>();
+  let maxExtraTagWords = 0;
+  const seenTag = new Set<string>();
+  for (const rawTag of extraTagNames) {
+    const trimmed = rawTag.replace(/[.,:;!?]+$/, "").trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seenTag.has(key)) continue;
+    seenTag.add(key);
+    const words = trimmed.split(/\s+/);
+    const entry: CompiledPhrase = {
+      canonical: trimmed,
+      lower: key,
+      stripped: stripAllAccents(trimmed),
+      wordsLower: words.map((w) => w.toLowerCase()),
+      wordsStripped: words.map((w) => stripAllAccents(w)),
+      wordCount: words.length,
+      digits: extractDigits(trimmed),
+      forceCase: true,
+    };
+    if (entry.wordCount > maxExtraTagWords) maxExtraTagWords = entry.wordCount;
+    const arr = extraTagsByLen.get(entry.wordCount) ?? [];
+    arr.push(entry);
+    extraTagsByLen.set(entry.wordCount, arr);
+  }
+
+  const compiled: CompiledDynamicTaxonomy = {
+    fingerprint,
+    keywords,
+    keywordsByLen,
+    keywordByInnerKey,
+    maxKeywordWords,
+    extraTagsByLen,
+    maxExtraTagWords,
+  };
+
+  if (dynamicTaxonomyCache.size >= 24) {
+    const oldest = dynamicTaxonomyCache.keys().next().value;
+    if (oldest) dynamicTaxonomyCache.delete(oldest);
+  }
+  dynamicTaxonomyCache.set(fingerprint, compiled);
+  return compiled;
+}
+
 // LRU Cache so unchanged skill descriptions return instantaneously (<0.001ms)
 const spellResultCache = new Map<string, SpellCheckResult>();
 
 /**
  * Analyze a skill description or skill name against:
+ *  0.5. Dynamic Admin keywords (`kind = "keyword"`) & custom tags (`kind = "tag"`) — highest priority
  *  1. `[CardName]` & `»SkillRef«` standards from `sanguosha-skill-standards.json`
  *  2. Dynamic n-gram fuzzy phrase matching against `standardPhrases` & `skillTags`
  *  3. Formatting & bracket balance checks (`[...]`, `»...«`, `(...)`, `“...”`, spacing)
@@ -663,13 +808,15 @@ const spellResultCache = new Map<string, SpellCheckResult>();
  */
 export function checkSkillText(
   text: string,
-  mode: "description" | "name" = "description"
+  mode: "description" | "name" = "description",
+  options?: SpellCheckOptions
 ): SpellCheckResult {
   if (!text || !text.trim()) {
     return { issues: [], fixableCount: 0, warningCount: 0 };
   }
 
-  const cacheKey = `${mode}:${text}`;
+  const dyn = compileDynamicTaxonomy(options?.skillTaxonomy);
+  const cacheKey = `${mode}:${dyn.fingerprint}:${text}`;
   const cached = spellResultCache.get(cacheKey);
   if (cached) return cached;
 
@@ -685,7 +832,9 @@ export function checkSkillText(
     issues.push({ ...issue, id: nextId() });
   };
 
-  // ==================== PASS 1: `[Card Name / Marker]` & `»Skill Ref«` ====================
+  const tokens = tokenizeWords(text);
+
+  // ==================== PASS 1: Admin Dynamic Keywords, `[Card Name / Marker]` & `»Skill Ref«` ====================
   // Protected bracketed ranges that forbiddenWords should never touch (proper names/markers)
   const bracketProtectedRanges: Array<{ start: number; end: number }> = [];
 
@@ -698,6 +847,201 @@ export function checkSkillText(
           start: pm.index,
           end: pm.index + pm[0].length,
         });
+      }
+    }
+
+    // PASS 0.5A: Dynamic Admin Keywords inside ANY brackets ([...], (...), {...}, »...«, >>...<<)
+    // Always runs FIRST so Admin keyword format overrides static JSON defaults!
+    if (dyn.keywords.length > 0) {
+      const anyBracketKwRe =
+        />>([^<\n]{1,40})<<|([(\[{»])([^()\[\]{}»«\n]{1,40})([)\]}«])/g;
+      let kwm: RegExpExecArray | null;
+      while ((kwm = anyBracketKwRe.exec(text)) !== null) {
+        const start = kwm.index;
+        const end = start + kwm[0].length;
+        if (isRangeOccupied(occupied, start, end)) continue;
+
+        const innerRaw = (kwm[1] ?? kwm[3] ?? "").trim();
+        if (!innerRaw) continue;
+        const innerLower = innerRaw.toLowerCase();
+        const innerStripped = stripAllAccents(innerLower);
+        const innerCompact = innerStripped.replace(/\s+/g, "");
+        const innerWords = innerStripped.split(/\s+/).filter(Boolean);
+
+        let matchedKw: {
+          kw: CompiledDynamicKeyword;
+          exactStripped: boolean;
+          sim: number;
+        } | null = null;
+
+        for (const kw of dyn.keywords) {
+          if (kw.innerStripped === innerStripped || kw.innerCompact === innerCompact) {
+            matchedKw = { kw, exactStripped: true, sim: 1.0 };
+            break;
+          }
+          if (kw.wordCount >= 2 && innerWords.length === kw.wordCount) {
+            const exactWordHits = innerWords.filter(
+              (w, idx) => w === kw.wordsStripped[idx]
+            ).length;
+            if (exactWordHits === 0) continue;
+            const maxDist = Math.min(1.5, Math.max(1.0, kw.innerText.length * 0.18));
+            const dist = ocrEditDistanceFast(
+              innerLower,
+              innerStripped,
+              kw.innerLower,
+              kw.innerStripped,
+              maxDist
+            );
+            if (dist <= maxDist) {
+              const sim = Math.max(
+                0,
+                1 - dist / Math.max(innerRaw.length, kw.innerText.length)
+              );
+              if (sim >= 0.80 && (!matchedKw || sim > matchedKw.sim)) {
+                matchedKw = { kw, exactStripped: false, sim };
+              }
+            }
+          }
+        }
+
+        if (!matchedKw) continue;
+        bracketProtectedRanges.push({ start, end });
+        if (kwm[0] === matchedKw.kw.canonical) {
+          occupied.push({ start, end });
+        } else {
+          addIssue({
+            start,
+            end,
+            original: kwm[0],
+            suggestion: matchedKw.kw.canonical,
+            kind: "card_name",
+            confidence: matchedKw.exactStripped ? 0.95 : 0.91,
+            reason: `Chuẩn hóa thuật ngữ theo Admin: ${matchedKw.kw.canonical}`,
+          });
+        }
+      }
+
+      // PASS 0.5B: Dynamic Admin Keywords appearing bare (unbracketed) in text
+      if (tokens.length > 0) {
+        for (let i = 0; i < tokens.length; i++) {
+          const maxLenHere = Math.min(dyn.maxKeywordWords, tokens.length - i);
+          let bestKwMatch: {
+            len: number;
+            start: number;
+            end: number;
+            slice: string;
+            kw: CompiledDynamicKeyword;
+            exactStripped: boolean;
+            sim: number;
+          } | null = null;
+
+          for (let len = maxLenHere; len >= 1; len--) {
+            const list = dyn.keywordsByLen.get(len);
+            if (!list || list.length === 0) continue;
+
+            const firstTok = tokens[i];
+            const lastTok = tokens[i + len - 1];
+            if (isRangeOccupied(occupied, firstTok.start, lastTok.end)) continue;
+            if (isRangeOccupied(bracketProtectedRanges, firstTok.start, lastTok.end)) {
+              continue;
+            }
+
+            const slice = text.slice(firstTok.start, lastTok.end);
+            if (/[.;:\n\[\]»«()<>\/]/.test(slice)) continue;
+            const prevCh = firstTok.start > 0 ? text[firstTok.start - 1] : "";
+            const nextCh = lastTok.end < text.length ? text[lastTok.end] : "";
+            if (
+              prevCh === "[" ||
+              prevCh === "»" ||
+              nextCh === "]" ||
+              nextCh === "«"
+            ) {
+              continue;
+            }
+
+            const sliceLower = slice.toLowerCase();
+            const sliceStripped = stripAllAccents(sliceLower);
+            const sliceCompact = sliceStripped.replace(/\s+/g, "");
+
+            for (const kw of list) {
+              if (slice === kw.canonical) {
+                // Exact match for plain Admin keyword — reserve so downstream passes don't touch it
+                occupied.push({ start: firstTok.start, end: lastTok.end });
+                bestKwMatch = null;
+                i += len - 1;
+                len = 0; // break outer len loop
+                break;
+              }
+
+              if (
+                sliceStripped === kw.innerStripped ||
+                sliceCompact === kw.innerCompact
+              ) {
+                bestKwMatch = {
+                  len,
+                  start: firstTok.start,
+                  end: lastTok.end,
+                  slice,
+                  kw,
+                  exactStripped: true,
+                  sim: 1.0,
+                };
+                break;
+              }
+
+              // Light 1-char OCR fuzzy match ONLY for multi-word (>= 2 words) Admin keywords
+              if (len >= 2) {
+                let exactWordHits = 0;
+                for (let k = 0; k < len; k++) {
+                  if (tokens[i + k].stripped === kw.wordsStripped[k]) {
+                    exactWordHits++;
+                  }
+                }
+                if (exactWordHits === 0) continue;
+                const maxDist = Math.min(1.25, Math.max(0.95, kw.innerText.length * 0.16));
+                const dist = ocrEditDistanceFast(
+                  sliceLower,
+                  sliceStripped,
+                  kw.innerLower,
+                  kw.innerStripped,
+                  maxDist
+                );
+                if (dist <= maxDist) {
+                  const sim = Math.max(
+                    0,
+                    1 - dist / Math.max(slice.length, kw.innerText.length)
+                  );
+                  if (sim >= 0.80 && (!bestKwMatch || sim > bestKwMatch.sim)) {
+                    bestKwMatch = {
+                      len,
+                      start: firstTok.start,
+                      end: lastTok.end,
+                      slice,
+                      kw,
+                      exactStripped: false,
+                      sim,
+                    };
+                  }
+                }
+              }
+            }
+
+            if (bestKwMatch?.exactStripped) break;
+          }
+
+          if (bestKwMatch) {
+            addIssue({
+              start: bestKwMatch.start,
+              end: bestKwMatch.end,
+              original: bestKwMatch.slice,
+              suggestion: bestKwMatch.kw.canonical,
+              kind: "card_name",
+              confidence: bestKwMatch.exactStripped ? 0.94 : 0.90,
+              reason: `Chuẩn hóa thuật ngữ theo Admin: ${bestKwMatch.kw.canonical}`,
+            });
+            i += bestKwMatch.len - 1;
+          }
+        }
       }
     }
 
@@ -879,9 +1223,11 @@ export function checkSkillText(
   }
 
   // ==================== PASS 2: Fast Pre-Filtered N-Gram Matching ====================
-  const tokens = tokenizeWords(text);
-
   if (mode === "description" && tokens.length >= 2) {
+    const effectiveMaxPhraseWords = Math.max(
+      MAX_PHRASE_WORDS,
+      dyn.maxExtraTagWords
+    );
     for (let i = 0; i < tokens.length; i++) {
       let bestMatch: {
         len: number;
@@ -894,11 +1240,16 @@ export function checkSkillText(
         score: number;
       } | null = null;
 
-      const maxLenHere = Math.min(MAX_PHRASE_WORDS, tokens.length - i);
+      const maxLenHere = Math.min(effectiveMaxPhraseWords, tokens.length - i);
 
       for (let len = maxLenHere; len >= 2; len--) {
-        const phrases = COMPILED_PHRASES_BY_LEN.get(len);
-        if (!phrases) continue;
+        const staticPhrases = COMPILED_PHRASES_BY_LEN.get(len);
+        const dynTagPhrases = dyn.extraTagsByLen.get(len);
+        if (!staticPhrases && !dynTagPhrases) continue;
+        const phrases =
+          staticPhrases && dynTagPhrases
+            ? [...dynTagPhrases, ...staticPhrases]
+            : dynTagPhrases ?? staticPhrases!;
 
         const firstTok = tokens[i];
         const lastTok = tokens[i + len - 1];
@@ -913,7 +1264,13 @@ export function checkSkillText(
 
         for (let pIdx = 0; pIdx < phrases.length; pIdx++) {
           const phrase = phrases[pIdx];
-          if (slice === phrase.canonical) continue;
+          if (slice === phrase.canonical) {
+            if (dynTagPhrases && pIdx < dynTagPhrases.length) {
+              // Exact match for custom Admin tag — reserve so PASS 4 never marks its words unknown
+              occupied.push({ start: firstTok.start, end: lastTok.end });
+            }
+            continue;
+          }
           if (slice.includes("/") !== phrase.canonical.includes("/")) continue;
           if (sliceDigits !== phrase.digits) continue;
 
@@ -1148,9 +1505,15 @@ export function checkSkillText(
         const s = cm.index;
         const e = s + cm[0].length;
         if (isRangeOccupied(occupied, s, e)) continue;
+        let effectiveReplace = cRule.replace;
+        // If Admin defined Trọng Chú with a specific format (plain vs [] vs »«), follow Admin!
+        if (effectiveReplace === "Trọng Chú") {
+          const adminTrongChu = dyn.keywordByInnerKey.get("trong chu");
+          if (adminTrongChu) effectiveReplace = adminTrongChu.canonical;
+        }
         const rawRepl = cm[0].replace(
           new RegExp(cRule.re.source, "iu"),
-          cRule.replace
+          effectiveReplace
         );
         // Preserve leading uppercase if original started uppercase (except forced canonical brackets/tags)
         const sug =
@@ -1434,13 +1797,14 @@ export function applySingleSpellFix(text: string, issue: SpellIssue): string {
 export function applyAllSpellFixes(
   text: string,
   minConfidence = 0,
-  mode: "description" | "name" = "description"
+  mode: "description" | "name" = "description",
+  options?: SpellCheckOptions
 ): { text: string; appliedCount: number } {
   let current = text;
   let totalApplied = 0;
 
   for (let pass = 0; pass < 2; pass++) {
-    const { issues } = checkSkillText(current, mode);
+    const { issues } = checkSkillText(current, mode, options);
     const fixable = issues
       .filter((i) => i.suggestion !== null && i.confidence >= minConfidence)
       .sort((a, b) => b.start - a.start);

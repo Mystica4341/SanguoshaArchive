@@ -1,6 +1,6 @@
 "use client";
 
-import type { CardSkill, HpMode } from "@/types/database";
+import type { CardSkill, HpMode, SkillTaxonomyItem } from "@/types/database";
 import { resolveGeneralNameFromOcr } from "./sanguosha-generals";
 import { applyAllSpellFixes } from "./skill-spellcheck";
 import {
@@ -1951,6 +1951,7 @@ export async function extractCardFromImage(
     aiSpellFix?: boolean;
     customTags?: string[];
     customFrequencies?: string[];
+    skillTaxonomy?: SkillTaxonomyItem[];
     extraKnownNames?: Array<{ name: string; factions?: string[] }>;
     onProgress?: ProgressCallback;
   } = {}
@@ -1962,6 +1963,7 @@ export async function extractCardFromImage(
   const aiSpellFix = options.aiSpellFix ?? true;
   const customTags = options.customTags ?? [];
   const customFrequencies = options.customFrequencies ?? [];
+  const skillTaxonomy = options.skillTaxonomy;
   const extraKnownNames = options.extraKnownNames ?? [];
   const progress = options.onProgress ?? (() => {});
 
@@ -2015,14 +2017,15 @@ export async function extractCardFromImage(
           }
         }
 
-        // Apply high-confidence Sanguosha standard phrase & formatting polish
+        // Apply high-confidence Sanguosha standard phrase, Admin keyword & formatting polish
         if (Array.isArray(ext.skills)) {
           ext.skills = ext.skills.map((sk) => ({
             ...sk,
             description: applyAllSpellFixes(
               sk.description ?? "",
               0.88,
-              "description"
+              "description",
+              { skillTaxonomy }
             ).text,
           }));
         }

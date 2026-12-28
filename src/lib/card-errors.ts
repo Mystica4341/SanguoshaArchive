@@ -15,6 +15,7 @@ export {
 export interface CardErrorCheckContext {
   tagSet: Set<string>;
   freqSet: Set<string>;
+  skillTaxonomy: SkillTaxonomyItem[];
   pendingImageReports: Record<string, ImageProposalNote[]>;
 }
 
@@ -65,7 +66,7 @@ export function buildCardErrorContext(
   const freqSet = new Set(
     skillTaxonomy.filter((t) => t.kind === "frequency").map((t) => t.name)
   );
-  return { tagSet, freqSet, pendingImageReports };
+  return { tagSet, freqSet, skillTaxonomy, pendingImageReports };
 }
 
 /**
@@ -227,8 +228,10 @@ export function detectCardErrors(
       });
     }
 
-    // 5. High-confidence spelling / standard phrase / illegal syllable errors — individually dismissible
-    const { issues } = checkSkillText(skDesc, "description");
+    // 5. High-confidence spelling / standard phrase / Admin keyword / illegal syllable errors — individually dismissible
+    const { issues } = checkSkillText(skDesc, "description", {
+      skillTaxonomy: ctx.skillTaxonomy,
+    });
     for (const iss of issues) {
       const origTrim = iss.original.trim();
       if (!origTrim || OPERATOR_ONLY_RE.test(origTrim)) continue;

@@ -1,11 +1,16 @@
 import { ScanText } from "lucide-react";
 import { OcrStudio } from "@/components/OcrStudio";
+import { getSkillTaxonomy } from "@/lib/data-service";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "OCR — Tam Quốc Sát Archive",
 };
 
-export default function OcrPage() {
+export default async function OcrPage() {
+  const skillTaxonomy = await getSkillTaxonomy();
+
   return (
     <div className="space-y-5">
       <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl surface-card px-5 py-4">
@@ -24,7 +29,7 @@ export default function OcrPage() {
         </p>
       </section>
 
-      <OcrStudio />
+      <OcrStudio skillTaxonomy={skillTaxonomy} />
     </div>
   );
 }

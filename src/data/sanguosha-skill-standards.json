@@ -464,6 +464,12 @@
       "confidence": 0.95
     },
     {
+      "pattern": "(?<![\\p{L}\\p{N}])(?:tương\\s+dương|tướng\\s+[dđ]ương)(?![\\p{L}\\p{N}])",
+      "replace": "tương đương",
+      "reason": "Sửa nhầm thành \"tương đương\"",
+      "confidence": 0.96
+    },
+    {
       "pattern": "(?<![\\p{L}\\p{N}])tương(?!\\s+(?:ứng|tự|đương|tác|đối)(?![\\p{L}\\p{N}]))(?![\\p{L}\\p{N}])",
       "replace": "tướng",
       "reason": "Sửa nhầm \"tương\" → \"tướng\"",
