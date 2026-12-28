@@ -705,10 +705,16 @@ function compileDynamicTaxonomy(
     )
     .map((t) => t.name.trim());
 
+  const adminFreqNames = (skillTaxonomy ?? [])
+    .filter((t) => t.kind === "frequency" && t.name?.trim())
+    .map((t) => t.name.trim());
+
   const fingerprint =
     kwSource.map((k) => k.name.trim()).join("|") +
     "||" +
-    extraTagNames.join("|");
+    extraTagNames.join("|") +
+    "||" +
+    adminFreqNames.join("|");
 
   const cached = dynamicTaxonomyCache.get(fingerprint);
   if (cached) return cached;
@@ -753,29 +759,31 @@ function compileDynamicTaxonomy(
 
   const extraTagsByLen = new Map<number, CompiledPhrase[]>();
   let maxExtraTagWords = 0;
-  const seenTag = new Set<string>();
-  for (const rawTag of extraTagNames) {
-    const trimmed = rawTag.replace(/[.,:;!?]+$/, "").trim();
-    if (!trimmed) continue;
-    const key = trimmed.toLowerCase();
-    if (seenTag.has(key)) continue;
-    seenTag.add(key);
+  const seenDynPhrase = new Set<string>();
+  const addDynPhrase = (raw: string, forceCase: boolean) => {
+    const trimmed = raw.replace(/[.,:;!?]+$/, "").trim();
+    if (!trimmed) return;
+    const key = `${trimmed.toLowerCase()}|${forceCase ? 1 : 0}`;
+    if (seenDynPhrase.has(key)) return;
+    seenDynPhrase.add(key);
     const words = trimmed.split(/\s+/);
     const entry: CompiledPhrase = {
       canonical: trimmed,
-      lower: key,
+      lower: trimmed.toLowerCase(),
       stripped: stripAllAccents(trimmed),
       wordsLower: words.map((w) => w.toLowerCase()),
       wordsStripped: words.map((w) => stripAllAccents(w)),
       wordCount: words.length,
       digits: extractDigits(trimmed),
-      forceCase: true,
+      forceCase,
     };
     if (entry.wordCount > maxExtraTagWords) maxExtraTagWords = entry.wordCount;
     const arr = extraTagsByLen.get(entry.wordCount) ?? [];
     arr.push(entry);
     extraTagsByLen.set(entry.wordCount, arr);
-  }
+  };
+  for (const rawTag of extraTagNames) addDynPhrase(rawTag, true);
+  for (const rawFreq of adminFreqNames) addDynPhrase(rawFreq, false);
 
   const compiled: CompiledDynamicTaxonomy = {
     fingerprint,
@@ -1469,12 +1477,6 @@ export function checkSkillText(
         replace: (m) => `${m[1]} bàn chơi`,
         confidence: 0.94,
         reason: 'Sửa nhầm "bạn chơi" → "bàn chơi"',
-      },
-      {
-        re: /\b(Mỗi\s+(?:lượt|vòng(?:\s+chơi)?|người\s+chơi|hạng\s+mục|giai\s+đoạn|ván(?:\s+đấu)?))\s+(\d+\s+lần)\b/gi,
-        replace: (m) => `${m[1]} giới hạn ${m[2]}`,
-        confidence: 0.78,
-        reason: 'Quy chuẩn tần suất: nên có chữ "giới hạn" (trừ Giai đoạn ra bài)',
       },
     ];
 

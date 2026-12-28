@@ -72,21 +72,61 @@ const SKILL_FREQ_DETECTORS: Array<{ re: RegExp; freq: string }> = [
   { re: /mỗi\s*lượt\s*(?:tối\s*đa\s*)?2\s*lần|每回合限两次/i, freq: "Mỗi lượt tối đa 2 lần" },
 ];
 
+function normalizeFreqMatchText(input: string, stripAccents = false): string {
+  let s = input
+    .toLowerCase()
+    .replace(/\bmột\b/gi, "1")
+    .replace(/\bgiới\s+hạn\b/gi, " ")
+    .replace(/\bgioi\s+han\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (stripAccents) {
+    s = s
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d");
+  }
+  return s;
+}
+
 export function detectSkillFrequency(
   desc: string,
   customFrequencies: string[] = []
 ): string | null {
-  // First check longest Admin-configured custom frequencies (exact case-insensitive match)
-  const sortedCustom = [...customFrequencies].sort((a, b) => b.length - a.length);
-  const descLower = desc.toLowerCase().replace(/\s+/g, " ");
-  for (const freq of sortedCustom) {
-    const fLower = freq.trim().toLowerCase().replace(/\s+/g, " ");
-    if (fLower.length >= 4 && descLower.includes(fLower)) {
-      return freq;
+  if (!desc?.trim()) return null;
+  const sortedCustom = [...customFrequencies]
+    .map((f) => f.trim())
+    .filter((f) => f.length >= 4)
+    .sort((a, b) => b.length - a.length);
+
+  if (sortedCustom.length > 0) {
+    // Pass 1: exact case-insensitive match ignoring optional "giới hạn" and "một" -> "1"
+    const descNorm = normalizeFreqMatchText(desc, false);
+    for (const freq of sortedCustom) {
+      const fNorm = normalizeFreqMatchText(freq, false);
+      if (fNorm.length >= 4 && descNorm.includes(fNorm)) {
+        return freq;
+      }
+    }
+    // Pass 2: accent-stripped match (catches OCR slips like "Mỗi lượt 1 lân" -> "Mỗi lượt 1 lần")
+    const descAscii = normalizeFreqMatchText(desc, true);
+    for (const freq of sortedCustom) {
+      const fAscii = normalizeFreqMatchText(freq, true);
+      if (fAscii.length >= 4 && descAscii.includes(fAscii)) {
+        return freq;
+      }
     }
   }
+
   for (const { re, freq } of SKILL_FREQ_DETECTORS) {
-    if (re.test(desc)) return freq;
+    if (re.test(desc)) {
+      if (sortedCustom.length === 0) return freq;
+      // Only return hardcoded fallback if it exists in Admin's active frequency list
+      const matchInAdmin = sortedCustom.find(
+        (cf) => normalizeFreqMatchText(cf, true) === normalizeFreqMatchText(freq, true)
+      );
+      if (matchInAdmin) return matchInAdmin;
+    }
   }
   return null;
 }
@@ -2017,17 +2057,39 @@ export async function extractCardFromImage(
           }
         }
 
-        // Apply high-confidence Sanguosha standard phrase, Admin keyword & formatting polish
+        // Apply high-confidence Sanguosha standard phrase, Admin keyword & formatting polish,
+        // then re-run frequency & tag auto-detection on the cleaned description!
         if (Array.isArray(ext.skills)) {
-          ext.skills = ext.skills.map((sk) => ({
-            ...sk,
-            description: applyAllSpellFixes(
+          ext.skills = ext.skills.map((sk) => {
+            const polishedDesc = applyAllSpellFixes(
               sk.description ?? "",
               0.88,
               "description",
               { skillTaxonomy }
-            ).text,
-          }));
+            ).text;
+            const reDetectedFreq = detectSkillFrequency(
+              polishedDesc,
+              customFrequencies
+            );
+            const mergedTags = Array.from(
+              new Set([
+                ...(sk.tags ?? []),
+                ...detectSkillTags(polishedDesc, customTags),
+              ])
+            );
+            return {
+              ...sk,
+              description: polishedDesc,
+              tags: mergedTags,
+              frequency:
+                reDetectedFreq ??
+                (sk.frequency &&
+                (customFrequencies.length === 0 ||
+                  customFrequencies.includes(sk.frequency))
+                  ? sk.frequency
+                  : null),
+            };
+          });
         }
 
         progress("Hoàn tất Autofill bằng VietOCR Pro!", 100);

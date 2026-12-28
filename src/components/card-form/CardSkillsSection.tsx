@@ -154,12 +154,37 @@ export function CardSkillsSection({
     setSkills((prev) => prev.filter((_, i) => i !== idx));
   };
 
+  const enrichSkillAutoDetect = (
+    sk: CardSkill,
+    nextDesc: string
+  ): CardSkill => {
+    const detectedFreq = !sk.frequency
+      ? detectSkillFrequency(
+          nextDesc,
+          dynamicFrequencies.map((f) => f.name)
+        )
+      : null;
+    const detectedTags = detectSkillTags(
+      nextDesc,
+      dynamicTags.map((t) => t.name)
+    );
+    const mergedTags = Array.from(
+      new Set([...(sk.tags ?? []), ...detectedTags])
+    );
+    return {
+      ...sk,
+      description: nextDesc,
+      tags: mergedTags,
+      ...(detectedFreq ? { frequency: detectedFreq } : {}),
+    };
+  };
+
   const handleApplySingleSkillFix = (idx: number, issue: SpellIssue) => {
     skipNextDebounceRef.current = true;
     setSkills((prev) =>
       prev.map((s, i) =>
         i === idx
-          ? { ...s, description: applySingleSpellFix(s.description, issue) }
+          ? enrichSkillAutoDetect(s, applySingleSpellFix(s.description, issue))
           : s
       )
     );
@@ -170,12 +195,12 @@ export function CardSkillsSection({
     setSkills((prev) =>
       prev.map((s, i) =>
         i === idx
-          ? {
-              ...s,
-              description: applyAllSpellFixes(s.description, 0, "description", {
+          ? enrichSkillAutoDetect(
+              s,
+              applyAllSpellFixes(s.description, 0, "description", {
                 skillTaxonomy,
-              }).text,
-            }
+              }).text
+            )
           : s
       )
     );
@@ -184,12 +209,14 @@ export function CardSkillsSection({
   const handleApplyAllFixesAllSkills = () => {
     skipNextDebounceRef.current = true;
     setSkills((prev) =>
-      prev.map((s) => ({
-        ...s,
-        description: applyAllSpellFixes(s.description, 0, "description", {
-          skillTaxonomy,
-        }).text,
-      }))
+      prev.map((s) =>
+        enrichSkillAutoDetect(
+          s,
+          applyAllSpellFixes(s.description, 0, "description", {
+            skillTaxonomy,
+          }).text
+        )
+      )
     );
   };
 
@@ -678,8 +705,35 @@ export function CardSkillsSection({
                     e.target.value,
                     dynamicTags.map((t) => t.name)
                   );
-                  if (formatted !== skill.description) {
-                    updateSkill(idx, { description: formatted });
+                  const detectedFreq = !skill.frequency
+                    ? detectSkillFrequency(
+                        formatted,
+                        dynamicFrequencies.map((f) => f.name)
+                      )
+                    : null;
+                  const detectedTags = detectSkillTags(
+                    formatted,
+                    dynamicTags.map((t) => t.name)
+                  );
+                  const missingTags = detectedTags.filter(
+                    (t) => !(skill.tags ?? []).includes(t)
+                  );
+                  if (
+                    formatted !== skill.description ||
+                    detectedFreq ||
+                    missingTags.length > 0
+                  ) {
+                    updateSkill(idx, {
+                      description: formatted,
+                      ...(detectedFreq ? { frequency: detectedFreq } : {}),
+                      ...(missingTags.length > 0
+                        ? {
+                            tags: Array.from(
+                              new Set([...(skill.tags ?? []), ...missingTags])
+                            ),
+                          }
+                        : {}),
+                    });
                   }
                 }}
                 placeholder="Mô tả chi tiết hiệu ứng kỹ năng..."
