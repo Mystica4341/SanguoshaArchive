@@ -50,6 +50,7 @@ interface GameTableProps {
   gameView: ClientGameView;
   yourSeatIndex: number;
   isHost: boolean;
+  isAdmin?: boolean;
   onAction: (action: GameAction) => void;
   onToggleShowBotHands: (next: boolean) => void;
   onResetMatch: () => void;
@@ -124,6 +125,7 @@ export function GameTable({
   gameView,
   yourSeatIndex,
   isHost,
+  isAdmin = false,
   onAction,
   onToggleShowBotHands,
   onResetMatch,
@@ -1870,6 +1872,7 @@ export function GameTable({
         open={deckOpen}
         onClose={() => setDeckOpen(false)}
         gameView={gameView}
+        isAdmin={isAdmin}
       />
       <DiscardPileModal
         open={discardOpen}

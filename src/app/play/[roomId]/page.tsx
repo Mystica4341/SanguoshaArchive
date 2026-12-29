@@ -99,6 +99,7 @@ export default function PlayRoomPage({
           gameView={gameView}
           yourSeatIndex={yourSeatIndex}
           isHost={isHost}
+          isAdmin={archiveAccount?.role === "admin"}
           onAction={(action) =>
             send({
               type: "game_action",

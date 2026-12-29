@@ -489,7 +489,11 @@ export default function PlayLobbyPage() {
         </div>
       </div>
 
-      <PlayingDeckModal open={deckOpen} onClose={() => setDeckOpen(false)} />
+      <PlayingDeckModal
+        open={deckOpen}
+        onClose={() => setDeckOpen(false)}
+        isAdmin={archiveAccount?.role === "admin"}
+      />
     </div>
   );
 }

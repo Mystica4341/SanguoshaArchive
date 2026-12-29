@@ -51,6 +51,8 @@ interface PlayingDeckModalProps {
   /** Optional live match state: enables card-tracker dimming & live general portraits */
   gameView?: ClientGameView | null;
   initialTab?: "generals" | "cards";
+  /** Only Admins can see & use the UVN But Long 2 live title calibrator */
+  isAdmin?: boolean;
 }
 
 type DeckCategoryTab =
@@ -212,6 +214,7 @@ export function PlayingDeckModal({
   onClose,
   gameView = null,
   initialTab = "cards",
+  isAdmin = false,
 }: PlayingDeckModalProps) {
   const [mainTab, setMainTab] = useState<"generals" | "cards">(initialTab);
 
@@ -900,8 +903,8 @@ export function PlayingDeckModal({
                       </div>
                     </div>
 
-                    {/* Toggle Live Calibrator for non-basic/non-horse cards */}
-                    {activeTitleSpec && (
+                    {/* Toggle Live Calibrator (Admin-only) for non-basic/non-horse cards */}
+                    {isAdmin && activeTitleSpec && (
                       <button
                         type="button"
                         onClick={() => setCalibratorOpen((v) => !v)}
@@ -912,14 +915,16 @@ export function PlayingDeckModal({
                         }`}
                       >
                         <SlidersHorizontal className="h-3.5 w-3.5" />
-                        {calibratorOpen ? "Ẩn chỉnh tay chữ" : "Chỉnh tay chữ (UVN)"}
+                        {calibratorOpen
+                          ? "Ẩn chỉnh tay chữ"
+                          : "Chỉnh tay chữ (Admin)"}
                       </button>
                     )}
                   </div>
                 </div>
 
-                {/* Live UVN But Long 2 Title Calibration Drawer */}
-                {calibratorOpen && activeTitleSpec && (
+                {/* Live UVN But Long 2 Title Calibration Drawer (Admin-only) */}
+                {isAdmin && calibratorOpen && activeTitleSpec && (
                   <div className="rounded-xl border border-amber-400/45 bg-black/45 p-3.5 space-y-3 text-xs">
                     <div className="flex items-center justify-between">
                       <span className="font-black text-amber-300">
