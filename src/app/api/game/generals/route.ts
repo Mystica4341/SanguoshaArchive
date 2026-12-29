@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -6,8 +8,47 @@ import {
   type FactionCode,
   type GeneralVariant,
 } from "@/game-engine";
+import { gameAssetUrl } from "@/lib/game-assets";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+function resolvePreCroppedPortraitUrl(generalId: string): string | null {
+  const localFile = path.join(
+    process.cwd(),
+    "public",
+    "game-assets",
+    "portraits",
+    `${generalId}.webp`
+  );
+  if (fs.existsSync(localFile)) {
+    const mtime = Math.floor(fs.statSync(localFile).mtimeMs);
+    return `${gameAssetUrl(`portraits/${generalId}.webp`)}?v=${mtime}`;
+  }
+  const baseUrl = process.env.NEXT_PUBLIC_GAME_ASSETS_BASE_URL ?? "";
+  if (baseUrl.startsWith("http://") || baseUrl.startsWith("https://")) {
+    try {
+      const metaPath = path.join(
+        process.cwd(),
+        "src",
+        "data",
+        "portrait-crops.json"
+      );
+      if (fs.existsSync(metaPath)) {
+        const parsed = JSON.parse(fs.readFileSync(metaPath, "utf8")) as {
+          crops?: Record<string, { updatedAt?: number }>;
+        };
+        const entry = parsed.crops?.[generalId];
+        if (entry) {
+          return `${gameAssetUrl(`portraits/${generalId}.webp`)}?v=${entry.updatedAt ?? 1}`;
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return null;
+}
 
 function normalizeVietnamese(str: string): string {
   return str
@@ -99,15 +140,20 @@ export async function GET() {
         return (a.pack?.sort_order ?? 999) - (b.pack?.sort_order ?? 999);
       });
 
+      const preCropped = resolvePreCroppedPortraitUrl(base.id);
       const primaryMatch = matches[0];
-      if (!primaryMatch) return base;
+      if (!primaryMatch) {
+        return preCropped ? { ...base, imageUrl: preCropped } : base;
+      }
 
       const primaryImg =
         primaryMatch.images?.find((img) => img.is_primary) ??
         primaryMatch.images?.[0];
-      const imageUrl = primaryImg
-        ? `/api/game/portrait/${primaryMatch.id}/${encodeURIComponent(primaryImg.id)}`
-        : null;
+      const imageUrl =
+        preCropped ??
+        (primaryImg
+          ? `/api/game/portrait/${primaryMatch.id}/${encodeURIComponent(primaryImg.id)}`
+          : null);
       const secondaryFaction = mapFactionSlug(
         primaryMatch.secondary_faction?.slug ??
           primaryMatch.secondary_faction?.name
@@ -136,7 +182,7 @@ export async function GET() {
 
     return NextResponse.json(
       { generals: enriched },
-      { headers: { "Cache-Control": "public, max-age=120" } }
+      { headers: { "Cache-Control": "no-store" } }
     );
   } catch {
     return NextResponse.json({ generals: DEFAULT_OFFICIAL_GENERALS });

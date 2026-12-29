@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Bot,
+  Crop,
   Layers,
   LogIn,
   Plus,
@@ -120,6 +121,15 @@ export default function PlayLobbyPage() {
               <Layers className="h-4 w-4 text-amber-300" />
               Kho Tướng &amp; Bài
             </button>
+            {archiveAccount?.role === "admin" && (
+              <Link
+                href="/play/portrait-cropper"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-purple-400/60 bg-purple-500/15 px-3.5 py-1.5 text-xs font-bold text-purple-200 hover:bg-purple-500/30 transition-colors"
+              >
+                <Crop className="h-4 w-4 text-purple-300" />
+                Cắt ảnh tướng (Admin)
+              </Link>
+            )}
             <div
               className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold ${
                 connected

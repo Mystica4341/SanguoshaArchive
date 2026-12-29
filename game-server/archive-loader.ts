@@ -6,6 +6,44 @@ import {
   type FactionCode,
   type GeneralVariant,
 } from "../src/game-engine";
+import { gameAssetUrl } from "../src/lib/game-assets";
+
+function resolvePreCroppedPortraitUrl(generalId: string): string | null {
+  const localFile = path.join(
+    process.cwd(),
+    "public",
+    "game-assets",
+    "portraits",
+    `${generalId}.webp`
+  );
+  if (fs.existsSync(localFile)) {
+    const mtime = Math.floor(fs.statSync(localFile).mtimeMs);
+    return `${gameAssetUrl(`portraits/${generalId}.webp`)}?v=${mtime}`;
+  }
+  const baseUrl = process.env.NEXT_PUBLIC_GAME_ASSETS_BASE_URL ?? "";
+  if (baseUrl.startsWith("http://") || baseUrl.startsWith("https://")) {
+    try {
+      const metaPath = path.join(
+        process.cwd(),
+        "src",
+        "data",
+        "portrait-crops.json"
+      );
+      if (fs.existsSync(metaPath)) {
+        const parsed = JSON.parse(fs.readFileSync(metaPath, "utf8")) as {
+          crops?: Record<string, { updatedAt?: number }>;
+        };
+        const entry = parsed.crops?.[generalId];
+        if (entry) {
+          return `${gameAssetUrl(`portraits/${generalId}.webp`)}?v=${entry.updatedAt ?? 1}`;
+        }
+      }
+    } catch {
+      // ignore metadata read errors
+    }
+  }
+  return null;
+}
 
 function loadEnvLocal(): void {
   const envPath = path.join(process.cwd(), ".env.local");
@@ -83,7 +121,7 @@ let cachedAt = 0;
 export async function loadOfficialGeneralCatalog(
   forceRefresh = false
 ): Promise<GeneralVariant[]> {
-  if (!forceRefresh && cachedCatalog && Date.now() - cachedAt < 5 * 60 * 1000) {
+  if (!forceRefresh && cachedCatalog && Date.now() - cachedAt < 15 * 1000) {
     return cachedCatalog;
   }
 
@@ -156,7 +194,8 @@ export async function loadOfficialGeneralCatalog(
       });
 
       if (matches.length === 0) {
-        enriched.push(base);
+        const preCropped = resolvePreCroppedPortraitUrl(base.id);
+        enriched.push(preCropped ? { ...base, imageUrl: preCropped } : base);
         continue;
       }
 
@@ -166,11 +205,16 @@ export async function loadOfficialGeneralCatalog(
       );
 
       distinctMatches.slice(0, 3).forEach((row, idx) => {
+        const variantId = idx === 0 ? base.id : `${base.id}_v${idx + 1}`;
+        const preCropped =
+          idx === 0 ? resolvePreCroppedPortraitUrl(base.id) : null;
         const primaryImg =
           row.images?.find((img) => img.is_primary) ?? row.images?.[0];
-        const imageUrl = primaryImg
-          ? `/api/game/portrait/${row.id}/${encodeURIComponent(primaryImg.id)}`
-          : null;
+        const imageUrl =
+          preCropped ??
+          (primaryImg
+            ? `/api/game/portrait/${row.id}/${encodeURIComponent(primaryImg.id)}`
+            : null);
         const secondaryFaction = mapFactionSlug(
           row.secondary_faction?.slug ?? row.secondary_faction?.name
         );
@@ -185,7 +229,7 @@ export async function loadOfficialGeneralCatalog(
 
         enriched.push({
           ...base,
-          id: idx === 0 ? base.id : `${base.id}_v${idx + 1}`,
+          id: variantId,
           archiveCardId: row.id,
           title: row.title ?? base.title,
           packName: row.pack?.name ?? base.packName,
