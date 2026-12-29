@@ -33,7 +33,7 @@ interface NavbarProps {
 }
 
 const NAV_ITEMS = [
-  { href: "/", label: "Quốc Chiến", icon: Swords, matchExact: true },
+  { href: "/guozhan", label: "Quốc Chiến", icon: Swords, matchExact: false },
   { href: "/standard", label: "Vương Triều", icon: Crown, matchExact: false },
   { href: "/diy", label: "DIY", icon: Sparkles, matchExact: false },
   { href: "/ocr", label: "OCR", icon: ScanText, matchExact: false },
@@ -96,8 +96,8 @@ export function Navbar({ profile, supabaseReady }: NavbarProps) {
     ? "/cards/new?mode=standard"
     : "/cards/new?mode=guozhan";
 
-  // Quốc Chiến (/) and Vương Triều (/standard) already display their own prominent "+ Thêm tướng" button
-  const hideAddCardBtn = pathname === "/" || pathname === "/standard";
+  // Quốc Chiến (/guozhan) and Vương Triều (/standard) already display their own prominent "+ Thêm tướng" button
+  const hideAddCardBtn = pathname === "/guozhan" || pathname === "/standard";
   const loginHref = buildLoginHref(pathname);
 
   return (

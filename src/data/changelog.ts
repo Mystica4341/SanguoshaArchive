@@ -13,14 +13,33 @@ export interface ChangelogRelease {
   items: ChangelogItem[];
 }
 
-export const LATEST_APP_VERSION = "v0.12.8";
+export const LATEST_APP_VERSION = "v0.12.9";
 
 export const APP_CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "v0.12.9",
+    date: "29/12/2026",
+    title: "Trang chủ Landing Page mới với ảnh nền ngẫu nhiên & Changelog nổi bật",
+    isLatest: true,
+    items: [
+      {
+        category: "ui",
+        text: "Ra mắt Trang chủ mới (/) với banner ảnh nền Tam Quốc Sát full-width đổi ngẫu nhiên không lặp mỗi lần truy cập cùng logo Sanguosha ARCHIVE ở góc trên trái.",
+      },
+      {
+        category: "ui",
+        text: "Hiển thị trực tiếp các bản cập nhật Changelog mới nhất ngay dưới banner trang chủ kèm nút xem toàn bộ lịch sử thay đổi.",
+      },
+      {
+        category: "feature",
+        text: "Tách riêng kho bài Quốc Chiến sang đường dẫn /guozhan và đồng bộ lại toàn bộ liên kết điều hướng.",
+      },
+    ],
+  },
   {
     version: "v0.12.8",
     date: "29/12/2026",
     title: "Nút chèn nhanh ký tự đặc biệt (≤, ≥, •) & Nâng cấp soát chính tả",
-    isLatest: true,
     items: [
       {
         category: "feature",

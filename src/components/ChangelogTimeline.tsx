@@ -45,39 +45,52 @@ const FILTER_OPTIONS: Array<{
   { id: "fix", label: "Sửa lỗi" },
 ];
 
-export function ChangelogTimeline() {
+interface ChangelogTimelineProps {
+  limit?: number;
+  showFilters?: boolean;
+}
+
+export function ChangelogTimeline({
+  limit,
+  showFilters = true,
+}: ChangelogTimelineProps = {}) {
   const [category, setCategory] = useState<"all" | ChangelogCategory>("all");
 
   const filteredReleases = useMemo(() => {
-    if (category === "all") return APP_CHANGELOG;
-    return APP_CHANGELOG.map((release) => ({
-      ...release,
-      items: release.items.filter((item) => item.category === category),
-    })).filter((release) => release.items.length > 0);
-  }, [category]);
+    const base =
+      category === "all"
+        ? APP_CHANGELOG
+        : APP_CHANGELOG.map((release) => ({
+            ...release,
+            items: release.items.filter((item) => item.category === category),
+          })).filter((release) => release.items.length > 0);
+    return typeof limit === "number" && limit > 0 ? base.slice(0, limit) : base;
+  }, [category, limit]);
 
   return (
     <div className="space-y-6">
       {/* Compact Category Filter */}
-      <div className="flex flex-wrap items-center gap-2">
-        {FILTER_OPTIONS.map((opt) => {
-          const active = category === opt.id;
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setCategory(opt.id)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all border cursor-pointer ${
-                active
-                  ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)] border-[var(--accent-gold)] shadow-sm"
-                  : "gold-border bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-gold)]/50"
-              }`}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
-      </div>
+      {showFilters && (
+        <div className="flex flex-wrap items-center gap-2">
+          {FILTER_OPTIONS.map((opt) => {
+            const active = category === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setCategory(opt.id)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all border cursor-pointer ${
+                  active
+                    ? "bg-[var(--accent-gold)] text-[var(--accent-on-primary)] border-[var(--accent-gold)] shadow-sm"
+                    : "gold-border bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-gold)]/50"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Timeline */}
       <div className="relative space-y-5 before:hidden md:before:block md:before:absolute md:before:left-[19px] md:before:top-4 md:before:bottom-4 md:before:w-px md:before:bg-[var(--border-subtle)]">

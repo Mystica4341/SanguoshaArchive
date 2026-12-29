@@ -15,7 +15,7 @@ import { LATEST_APP_VERSION } from "@/data/changelog";
 const GITHUB_URL = "https://github.com/Mystica4341/SanguoshaArchive";
 
 const EXPLORE_LINKS = [
-  { href: "/", label: "Quốc Chiến", icon: Swords },
+  { href: "/guozhan", label: "Quốc Chiến", icon: Swords },
   { href: "/standard", label: "Vương Triều", icon: Crown },
   { href: "/diy", label: "DIY", icon: Sparkles },
   { href: "/compare", label: "So sánh", icon: GitCompare },

@@ -5,7 +5,7 @@ A web archive, community wiki, and hybrid OCR workspace for indexing, browsing, 
 ## Key Features
 
 - **Mode-First Classification (`Guozhan` / `Standard` / `DIY`):**
-  - Top-level navigation split into **Guozhan** (`/` — default home), **Standard / Dynasty** (`/standard`), and **DIY** (`/diy`).
+  - Top-level navigation split into **Landing Home** (`/`), **Guozhan** (`/guozhan`), **Standard / Dynasty** (`/standard`), and **DIY** (`/diy`).
   - Inside Guozhan and Standard, filter cleanly between **All / Official / DIY**, by the **5 default factions** (_Wei, Shu, Wu, Qun, Jin_, including Guozhan dual-faction support), by **Pack** (_Standard, Limit Break, Formation/Trận, Momentum/Thế, Authority/Quyền, Change/Biến, Stratagem/Tung Hoành, Jin, searchable DIY packs..._), and by **Error** / **Verify** status.
   - **Explicit DIY Badges & 3-Digit `XXX` Indexing:** Every DIY card displays a `DIY` badge on its frame; pack numbers and card codes automatically normalize to 3-digit zero-padded indices (`001`, `014`, `015a`, `G.WU 005`).
 - **Self-Hosted Python OCR (`VietOCR` + `RapidOCR` + `AI Fix`) with Browser Fallback (`/ocr` & Autofill):**
@@ -38,6 +38,11 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 ## Changelog
 
 > You can also browse the interactive release timeline directly on the website at **`/changelog`**.
+
+### v0.12.9
+
+- **New Landing Page (`/`) with Random Non-Repeating Splash Art & Calligraphy Logo (`LandingHero.tsx`):** Replaced `/` with a minimalist full-width splash banner featuring the transparent `Sanguosha ARCHIVE` calligraphy logo in the top-left corner and optimized WebP artwork (`public/landing/`) that randomly rotates without consecutive repeats on every visit/reload, followed by the 4 most recent Changelog releases with a link to `/changelog`.
+- **Dedicated Guozhan Route (`/guozhan`):** Moved the Guozhan card archive browser to `/guozhan` and updated Navbar, Footer, Changelog, and 404 navigation links accordingly.
 
 ### v0.12.8
 
