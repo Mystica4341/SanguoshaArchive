@@ -66,7 +66,7 @@ export function DiscardPileModal({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-500/20 bg-[#140f0b] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <Archive className="h-5 w-5 text-amber-300" />
-            <h2 className="font-serif text-lg font-black tracking-wide text-amber-200">
+            <h2 className="font-serif-title text-lg font-black tracking-wide text-amber-200">
               CHỒNG BÀI BỎ ({discardPile.length} LÁ)
             </h2>
             <span className="text-[11px] text-stone-400">

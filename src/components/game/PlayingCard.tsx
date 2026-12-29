@@ -68,7 +68,7 @@ function ParchmentEmblem({ def }: { def: CardDefinition }) {
     return (
       <div className="flex flex-col items-center leading-none">
         <span
-          className={`font-serif text-2xl font-black ${
+          className={`font-serif-title text-2xl font-black ${
             isMinus ? "text-red-800" : "text-emerald-900"
           }`}
         >
@@ -144,7 +144,7 @@ function ParchmentCardFace({
       {/* Title shifted slightly right of top-left Suit/Rank badge */}
       <div className="relative z-10 pl-7 pr-0.5 pt-0.5 text-right">
         <p
-          className={`font-serif font-black leading-[1.08] tracking-tight text-[#2b180e] ${
+          className={`font-serif-title font-black leading-[1.08] tracking-tight text-[#2b180e] ${
             size === "sm" ? "text-[10px]" : size === "lg" ? "text-[13px]" : "text-[11.5px]"
           }`}
         >

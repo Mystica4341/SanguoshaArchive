@@ -113,12 +113,12 @@ function CardArtworkPreview({
   return (
     <div className="relative flex h-full w-full flex-col items-center justify-between bg-gradient-to-b from-[#efe5cd] via-[#e2d2b0] to-[#c9b288] p-2 text-center text-stone-900">
       <div className="pointer-events-none absolute inset-1 rounded border border-[#2e6b4e]/45" />
-      <p className="relative z-10 mt-1 font-serif text-sm font-black leading-tight text-[#2b180e]">
+      <p className="relative z-10 mt-1 font-serif-title text-sm font-black leading-tight text-[#2b180e]">
         {def.name}
       </p>
       <div className="relative z-10 flex flex-col items-center leading-none">
         <span
-          className={`font-serif text-3xl font-black ${
+          className={`font-serif-title text-3xl font-black ${
             isMinus ? "text-red-800" : "text-emerald-900"
           }`}
         >
@@ -241,7 +241,7 @@ export function PlayingDeckModal({
         {/* Top Header Bar (Ref: KHO BÀI ĐÁNH + Bài N badge + Đóng) */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-500/25 bg-[#140f0b] px-5 py-3.5">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="font-serif text-lg sm:text-xl font-black tracking-wider text-amber-300">
+            <h2 className="font-serif-title text-lg sm:text-xl font-black tracking-wider text-amber-300">
               KHO BÀI ĐÁNH
             </h2>
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/60 bg-gradient-to-b from-[#6e562f] to-[#46361b] px-3 py-1 text-xs font-black text-amber-100 shadow">
@@ -385,7 +385,7 @@ export function PlayingDeckModal({
                   <CardArtworkPreview def={activeEntry.def} />
                 </div>
                 <div className="min-w-0 flex-1 space-y-2">
-                  <h3 className="font-serif text-lg font-black uppercase tracking-wide text-amber-200 leading-tight">
+                  <h3 className="font-serif-title text-lg font-black uppercase tracking-wide text-amber-200 leading-tight">
                     {activeEntry.def.name}
                   </h3>
                   <div className="space-y-1 text-xs">

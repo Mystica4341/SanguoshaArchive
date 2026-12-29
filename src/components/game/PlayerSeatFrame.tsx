@@ -104,7 +104,7 @@ function HiddenGeneralFace({
           />
         </svg>
         <span
-          className={`pointer-events-none absolute font-serif font-black tracking-tight text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] ${
+          className={`pointer-events-none absolute font-serif-title font-black tracking-tight text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] ${
             fullWidth ? "text-[19px]" : "text-[12.5px]"
           }`}
         >
@@ -159,7 +159,7 @@ function PortraitHalf({
     >
       {/* Subtle faction monogram fallback while portrait loads */}
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-        <span className="font-serif text-xl font-extrabold text-amber-100/75">
+        <span className="font-serif-title text-xl font-extrabold text-amber-100/75">
           {slot.name.slice(0, 1)}
         </span>
       </div>

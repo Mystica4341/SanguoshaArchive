@@ -210,7 +210,7 @@ export function GeneralDraftModal({
                         background: `linear-gradient(155deg, ${factionColor}55 0%, #1d1512 65%, #0c0908 100%)`,
                       }}
                     >
-                      <span className="font-serif text-3xl font-black text-amber-100/80">
+                      <span className="font-serif-title text-3xl font-black text-amber-100/80">
                         {current.name.slice(0, 1)}
                       </span>
                     </div>

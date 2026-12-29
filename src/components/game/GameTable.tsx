@@ -986,7 +986,7 @@ export function GameTable({
               );
               if (turnCards.length === 0) {
                 return (
-                  <p className="select-none font-serif text-3xl font-black tracking-[0.25em] text-amber-100/15">
+                  <p className="select-none font-serif-title text-3xl font-black tracking-[0.25em] text-amber-100/15">
                     {gameView.config.mode === "guozhan"
                       ? "QUỐC CHIẾN"
                       : "VƯƠNG TRIỀU"}
