@@ -23,6 +23,22 @@ const JOBS = [
   { src: "Dao.png", out: path.join(OUT_CARDS_DIR, "dao.webp"), width: 400, quality: 85 },
   { src: "Tuu.png", out: path.join(OUT_CARDS_DIR, "tuu.webp"), width: 400, quality: 85 },
   { src: "Qua Ha Sach Kieu.png", out: path.join(OUT_CARDS_DIR, "qua-ha-sach-kieu.webp"), width: 400, quality: 85 },
+  { src: "Thuan Thu Khien Duong.png", out: path.join(OUT_CARDS_DIR, "thuan-thu-khien-duong.webp"), width: 320, quality: 86 },
+  { src: "Vo Trung Sinh Huu.png", out: path.join(OUT_CARDS_DIR, "vo-trung-sinh-huu.webp"), width: 320, quality: 86 },
+  { src: "Quyet Dau.png", out: path.join(OUT_CARDS_DIR, "quyet-dau.webp"), width: 320, quality: 86 },
+  { src: "Nam Man Nhap Xam.png", out: path.join(OUT_CARDS_DIR, "nam-man-xam-nhap.webp"), width: 320, quality: 86 },
+  { src: "Van Tien Te Phat.png", out: path.join(OUT_CARDS_DIR, "van-tien-te-phat.webp"), width: 320, quality: 86 },
+  { src: "Dao Vien Ket Nghia.png", out: path.join(OUT_CARDS_DIR, "dao-vien-ket-nghia.webp"), width: 320, quality: 86 },
+  { src: "Vo Giai Kha Kich.png", out: path.join(OUT_CARDS_DIR, "vo-giai-kha-kich.webp"), width: 320, quality: 86 },
+  { src: "Gia Cat Lien No.png", out: path.join(OUT_CARDS_DIR, "gia-cat-lien-no.webp"), width: 320, quality: 86 },
+  { src: "Thanh Cong Kiem.png", out: path.join(OUT_CARDS_DIR, "thanh-hong-kiem.webp"), width: 320, quality: 86 },
+  { src: "Chu Tuoc Vu Phien.png", out: path.join(OUT_CARDS_DIR, "chu-tuoc-vu-phien.webp"), width: 320, quality: 86 },
+  { src: "Quan Thach Phu.png", out: path.join(OUT_CARDS_DIR, "quan-thach-phu.webp"), width: 320, quality: 86 },
+  { src: "Truong Bat Xa Mau.png", out: path.join(OUT_CARDS_DIR, "truong-bat-xa-mau.webp"), width: 320, quality: 86 },
+  { src: "Bat Quai Tran.png", out: path.join(OUT_CARDS_DIR, "bat-quai-tran.webp"), width: 320, quality: 86 },
+  { src: "Nhan Vuong Thuan.png", out: path.join(OUT_CARDS_DIR, "nhan-vuong-thuan.webp"), width: 320, quality: 86 },
+  { src: "Dang Giap.png", out: path.join(OUT_CARDS_DIR, "dang-giap.webp"), width: 320, quality: 86 },
+  { src: "Moc Nguu Luu Ma.png", out: path.join(OUT_CARDS_DIR, "moc-nguu-luu-ma.webp"), width: 320, quality: 86 },
 ];
 
 let totalSrc = 0;

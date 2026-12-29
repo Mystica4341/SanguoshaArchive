@@ -697,4 +697,183 @@ test("11. Scrolls (Vô Trung, Vô Giải LIFO), GuoZhan Markers & obtain_cards c
   assert.ok(verifyCardConservation(state).ok);
 });
 
-console.log(`\n=== Result: ${passed}/11 test suites passed ===\n`);
+test("12. 7 New Cards: Thuận Thủ, Đào Viên, Đằng Giáp + Chu Tước, Quán Thạch Phủ, Trượng Bát Xà Mâu & Mộc Ngưu Lưu Mã", () => {
+  let state = createMatch({
+    id: "wave3_7cards_test",
+    config: { mode: "guozhan", seed: 9303, debugMode: true },
+    seats: [
+      { playerId: "p1", displayName: "Tào Tháo", isBot: false },
+      { playerId: "p2", displayName: "Cam Ninh", isBot: false },
+    ],
+    presetGenerals: {
+      0: { primaryId: "gz_cao_cao", deputyId: "gz_guo_jia", reveal: true },
+      1: { primaryId: "gz_gan_ning", deputyId: "gz_lu_xun", reveal: true },
+    },
+  });
+
+  // 1) [Thuận Thủ Khiên Dương]: steal 1 card from seat 1 -> hand increases & obtain_cards event fires!
+  state = applyAction(state, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "scroll_snatch",
+    destination: "hand",
+  }).state;
+  const snatch = state.players[0].hand.find((c) => c.kind === "scroll_snatch")!;
+  const p1HandBefore = state.players[1].hand.length;
+  let res = applyAction(state, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [snatch.instanceId],
+    targetSeats: [1],
+  });
+  assert.ok(res.ok, res.error);
+  state = res.state;
+  if (state.pendingPrompt?.type === "respond_nullification") {
+    state = applyAction(state, {
+      type: "respond_cards",
+      seatIndex: state.pendingPrompt.seatIndex,
+      cardIds: [],
+      pass: true,
+    }).state;
+  }
+  assert.equal(state.pendingPrompt?.type, "choose_dismantle_card");
+  assert.equal(state.pendingPrompt?.meta?.mode, "obtain");
+  res = applyAction(state, {
+    type: "choose_dismantle",
+    seatIndex: 0,
+    zone: "hand",
+    handIndex: 0,
+  });
+  assert.ok(res.ok, res.error);
+  state = res.state;
+  assert.equal(state.players[1].hand.length, p1HandBefore - 1, "Snatch must take card from target");
+  assert.ok(verifyCardConservation(state).ok);
+
+  // 2) [Đằng Giáp] + [Chu Tước Vũ Phiến]: Fire conversion deals 2 damage (1 base + 1 Đằng Giáp fire weakness!)
+  state = applyAction(state, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "equip_zhuque_fan",
+    destination: "hand",
+  }).state;
+  const fan = state.players[0].hand.find((c) => c.kind === "equip_zhuque_fan")!;
+  state = applyAction(state, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [fan.instanceId],
+    targetSeats: [0],
+  }).state;
+  assert.equal(state.players[0].equip.weapon?.kind, "equip_zhuque_fan");
+
+  // Equip [Đằng Giáp] on seat 1 directly via draw->hand then give->swap for test speed
+  state = applyAction(state, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 1,
+    cardKind: "equip_vine_armor",
+    destination: "hand",
+  }).state;
+  const vineCard = state.players[1].hand.find((c) => c.kind === "equip_vine_armor")!;
+  state.players[1].hand = state.players[1].hand.filter((c) => c.instanceId !== vineCard.instanceId);
+  state.players[1].equip.armor = vineCard;
+
+  state = applyAction(state, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "slash_normal",
+    destination: "hand",
+  }).state;
+  const normSlash = state.players[0].hand.find((c) => c.kind === "slash_normal")!;
+  const p1HpBeforeFire = state.players[1].hp;
+  res = applyAction(state, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [normSlash.instanceId],
+    targetSeats: [1],
+  });
+  assert.ok(res.ok, res.error);
+  state = res.state;
+  assert.equal(state.pendingPrompt?.skillId, "equip_zhuque_fan");
+  res = applyAction(state, { type: "confirm_skill", seatIndex: 0, accept: true });
+  assert.ok(res.ok, res.error);
+  state = res.state;
+  if (state.pendingPrompt?.type === "respond_dodge") {
+    state = applyAction(state, { type: "respond_cards", seatIndex: 1, cardIds: [], pass: true }).state;
+  }
+  assert.equal(
+    state.players[1].hp,
+    p1HpBeforeFire - 2,
+    "[Chu Tước Vũ Phiến] Fire Slash vs [Đằng Giáp] MUST deal 2 damage!"
+  );
+
+  // 3) [Đào Viên Kết Nghĩa]: heals wounded player by +1 HP
+  const p1HpBeforeGarden = state.players[1].hp;
+  state = applyAction(state, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "scroll_peach_garden",
+    destination: "hand",
+  }).state;
+  const garden = state.players[0].hand.find((c) => c.kind === "scroll_peach_garden")!;
+  res = applyAction(state, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [garden.instanceId],
+    targetSeats: [0, 1],
+  });
+  assert.ok(res.ok, res.error);
+  state = res.state;
+  while (state.pendingPrompt?.type === "respond_nullification") {
+    state = applyAction(state, {
+      type: "respond_cards",
+      seatIndex: state.pendingPrompt.seatIndex,
+      cardIds: [],
+      pass: true,
+    }).state;
+  }
+  assert.equal(state.players[1].hp, p1HpBeforeGarden + 1, "Đào Viên Kết Nghĩa must heal wounded seat");
+
+  // 4) [Mộc Ngưu Lưu Mã]: equip treasure, store 1 hand card under wooden_ox & transfer to seat 1!
+  state = applyAction(state, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "equip_wooden_ox",
+    destination: "hand",
+  }).state;
+  const ox = state.players[0].hand.find((c) => c.kind === "equip_wooden_ox")!;
+  res = applyAction(state, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [ox.instanceId],
+    targetSeats: [0],
+  });
+  assert.ok(res.ok, res.error);
+  state = res.state;
+  assert.equal(state.players[0].equip.treasure?.kind, "equip_wooden_ox");
+
+  const cardToStore = state.players[0].hand[0];
+  res = applyAction(state, {
+    type: "wooden_ox_action",
+    seatIndex: 0,
+    cardId: cardToStore.instanceId,
+    targetSeat: 1,
+  });
+  assert.ok(res.ok, res.error);
+  state = res.state;
+  assert.equal(state.players[0].equip.treasure, null);
+  assert.equal(state.players[1].equip.treasure?.kind, "equip_wooden_ox");
+  assert.equal(state.players[1].specialPiles.wooden_ox?.length, 1);
+
+  // Sanitizer must hide seat 1's wooden_ox cards from seat 0 while exposing woodenOxCount = 1!
+  const v0 = sanitizeStateForSeat(state, 0);
+  assert.equal(v0.players[1].woodenOxCount, 1);
+  assert.equal(v0.players[1].specialPiles.wooden_ox.length, 0);
+  assert.ok(verifyCardConservation(state).ok);
+});
+
+console.log(`\n=== Result: ${passed}/12 test suites passed ===\n`);

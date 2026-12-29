@@ -9,6 +9,7 @@ import type {
 export interface SanitizedPlayerView extends Omit<PlayerState, "hand"> {
   handCount: number;
   hand: CardInstance[];
+  woodenOxCount: number;
 }
 
 export interface ClientGameView
@@ -73,8 +74,19 @@ export function sanitizeStateForSeat(
         (pk) => pk.targetSeat === p.seatIndex && pk.slot === "deputy"
       );
 
+    const sanitizedSpecialPiles: Record<string, CardInstance[]> = {};
+    for (const [k, pile] of Object.entries(p.specialPiles)) {
+      if (k === "wooden_ox" && !canSeeHand) {
+        sanitizedSpecialPiles[k] = [];
+      } else {
+        sanitizedSpecialPiles[k] = [...pile];
+      }
+    }
+
     return {
       ...p,
+      specialPiles: sanitizedSpecialPiles,
+      woodenOxCount: p.specialPiles.wooden_ox?.length ?? 0,
       peekedSlots: isSelf ? [...p.peekedSlots] : [],
       primary: sanitizeGeneralSlot(p.primary, canSeePrimary),
       deputy: sanitizeGeneralSlot(p.deputy, canSeeDeputy),

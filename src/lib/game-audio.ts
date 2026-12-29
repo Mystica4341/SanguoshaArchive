@@ -34,10 +34,12 @@ const CARD_AUDIO_FILE: Partial<Record<CardKind, string>> = {
   peach: "peach.ogg",
   alcohol: "analeptic.ogg",
   dismantle: "dismantlement.ogg",
+  scroll_snatch: "snatch.ogg",
   scroll_ex_nihilo: "ex_nihilo.ogg",
   scroll_duel: "duel.ogg",
   scroll_savage: "savage_assault.ogg",
   scroll_archery: "archery_attack.ogg",
+  scroll_peach_garden: "god_salvation.ogg",
   scroll_nullification: "nullification.ogg",
 };
 
@@ -335,7 +337,7 @@ class GameAudioManager {
     const file =
       slot === "weapon"
         ? "weapon.ogg"
-        : slot === "armor"
+        : slot === "armor" || slot === "treasure"
           ? "armor.ogg"
           : "horse.ogg";
     void this.playBuffer(gameAssetUrl(`audio/equip/${file}`), "sfx", {

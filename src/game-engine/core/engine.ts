@@ -52,6 +52,7 @@ import {
   moveCardToDiscard,
   moveCardToHand,
   moveCardToLimbo,
+  moveCardToSpecialPile,
   moveCardToTopOfDeck,
 } from "./zones";
 
@@ -414,7 +415,24 @@ function isCardForbiddenOnTarget(
   return false;
 }
 
-export function getPlayerViewAsSpecs(
+export function getUsableHandCards(player: PlayerState): CardInstance[] {
+  const ox = player.specialPiles.wooden_ox ?? [];
+  return ox.length > 0 ? [...player.hand, ...ox] : player.hand;
+}
+
+function flushWoodenOxCardsToDiscard(
+  state: GameState,
+  player: PlayerState
+): void {
+  const ox = player.specialPiles.wooden_ox;
+  if (!ox || ox.length === 0) return;
+  const ids = ox.map((c) => c.instanceId);
+  for (const cid of ids) {
+    moveCardToDiscard(state, cid);
+  }
+}
+
+function getPlayerViewAsSpecs(
   state: GameState,
   seatIndex: number,
   usage: "play_phase" | "respond_dodge" | "respond_slash" | "respond_dying",
@@ -433,6 +451,24 @@ export function getPlayerViewAsSpecs(
       usage,
     });
     specs.push(...found);
+  }
+  // Built-in Weapon ViewAs: [Trượng Bát Xà Mâu] (use 2 hand/ox cards as Normal Slash)
+  if (
+    player.equip.weapon?.kind === "equip_serpent_spear" &&
+    (usage === "play_phase" || usage === "respond_slash")
+  ) {
+    const usable = getUsableHandCards(player);
+    if (usable.length >= 2) {
+      specs.push({
+        skillId: "equip_serpent_spear",
+        skillName: "Trượng Bát Xà Mâu",
+        asKind: "slash_normal",
+        minCards: 2,
+        maxCards: 2,
+        allowedCardIds: usable.map((c) => c.instanceId),
+        description: "Dùng 2 lá bài trên tay xem như 1 [Sát] Thường.",
+      });
+    }
   }
   return specs;
 }
@@ -514,6 +550,26 @@ export function getLegalTargetsForCard(
       .map((p) => p.seatIndex);
   }
 
+  if (virtualKind === "scroll_snatch") {
+    const passiveOffense = getEffectiveOffenseDistanceDelta(
+      state,
+      actorSeat,
+      registry,
+      true
+    );
+    return state.players
+      .filter((p) => {
+        if (!p.alive || p.seatIndex === actorSeat) return false;
+        if (getPlayerZoneCardCount(state, p.seatIndex).total === 0) return false;
+        const dist = Math.max(
+          1,
+          getSeatDistance(state, actorSeat, p.seatIndex) + passiveOffense
+        );
+        return dist <= 1;
+      })
+      .map((p) => p.seatIndex);
+  }
+
   if (virtualKind === "scroll_duel") {
     return state.players
       .filter((p) => p.alive && p.seatIndex !== actorSeat)
@@ -524,6 +580,10 @@ export function getLegalTargetsForCard(
     return getClockwiseSeatsStartingFrom(state, actorSeat).filter(
       (s) => s !== actorSeat
     );
+  }
+
+  if (virtualKind === "scroll_peach_garden") {
+    return getClockwiseSeatsStartingFrom(state, actorSeat);
   }
 
   // scroll_nullification is response-only
@@ -559,7 +619,7 @@ export function getPlayPhaseAvailability(
     return { playableCardIds, cardTargets, viewAsSpecs: [], activeSkills: [] };
   }
 
-  for (const card of player.hand) {
+  for (const card of getUsableHandCards(player)) {
     const targets = getLegalTargetsForCard(state, seatIndex, card.kind, registry);
     if (targets.length > 0) {
       playableCardIds.push(card.instanceId);
@@ -867,6 +927,7 @@ function createPrimitives(
             "armor",
             "horse_plus",
             "horse_minus",
+            "treasure",
           ];
           if (equipSlots.some((s) => p.equip[s]?.instanceId === cid)) {
             detectedZone = "equip";
@@ -877,6 +938,10 @@ function createPrimitives(
             };
             entry.ids.push(cid);
             lostBySeat.set(p.seatIndex, entry);
+            // If [Mộc Ngưu Lưu Mã] is snatched/removed from treasure slot, flush its stored cards to discard
+            if (p.equip.treasure?.instanceId === cid) {
+              flushWoodenOxCardsToDiscard(state, p);
+            }
             break;
           }
           if (p.judge.some((c) => c.instanceId === cid)) {
@@ -1167,7 +1232,7 @@ function buildDyingPrompt(
   const dyingPlayer = state.players[dyingSeat];
   if (!responder?.alive || !dyingPlayer) return null;
 
-  const directIds = responder.hand
+  const directIds = getUsableHandCards(responder)
     .filter(
       (c) =>
         c.kind === "peach" ||
@@ -1220,7 +1285,7 @@ function buildDodgePrompt(
   const actor = state.players[actorSeat];
   if (!target?.alive || !actor) return null;
 
-  const directIds = target.hand
+  const directIds = getUsableHandCards(target)
     .filter((c) => c.kind === "dodge")
     .map((c) => c.instanceId);
   const viewAs = getPlayerViewAsSpecs(
@@ -1266,7 +1331,7 @@ function buildSlashPrompt(
   const opponent = state.players[opponentSeat];
   if (!responder?.alive || !opponent) return null;
 
-  const directIds = responder.hand
+  const directIds = getUsableHandCards(responder)
     .filter((c) => isSlashKind(c.kind))
     .map((c) => c.instanceId);
   const viewAs = getPlayerViewAsSpecs(
@@ -1312,7 +1377,7 @@ function buildNullificationPrompt(
   const target = state.players[targetSeat];
   if (!responder?.alive || !target) return null;
 
-  const nullIds = responder.hand
+  const nullIds = getUsableHandCards(responder)
     .filter((c) => c.kind === "scroll_nullification")
     .map((c) => c.instanceId);
   if (nullIds.length === 0) return null;
@@ -1339,7 +1404,9 @@ function buildNullificationPrompt(
 
 function anyAlivePlayerHasNullification(state: GameState): boolean {
   return state.players.some(
-    (p) => p.alive && p.hand.some((c) => c.kind === "scroll_nullification")
+    (p) =>
+      p.alive &&
+      getUsableHandCards(p).some((c) => c.kind === "scroll_nullification")
   );
 }
 
@@ -1349,6 +1416,25 @@ function buildPlayPhasePrompt(
   registry: SkillRegistry
 ): PendingPrompt {
   const avail = getPlayPhaseAvailability(state, seatIndex, registry);
+  const player = state.players[seatIndex];
+  const hasWoodenOx = player?.equip.treasure?.kind === "equip_wooden_ox";
+  const oxStored = player?.specialPiles.wooden_ox ?? [];
+  const woodenOxMeta = hasWoodenOx
+    ? {
+        usable:
+          (player.skillUsesThisPhase["equip_wooden_ox"] ?? 0) < 1 &&
+          player.hand.length > 0 &&
+          oxStored.length < 5,
+        storedCount: oxStored.length,
+        transferableSeats: state.players
+          .filter(
+            (p) =>
+              p.alive && p.seatIndex !== seatIndex && p.equip.treasure === null
+          )
+          .map((p) => p.seatIndex),
+      }
+    : undefined;
+
   return {
     id: nextId(state, "prompt"),
     type: "play_phase",
@@ -1361,6 +1447,7 @@ function buildPlayPhasePrompt(
       cardTargets: avail.cardTargets,
       viewAsSpecs: avail.viewAsSpecs,
       activeSkills: avail.activeSkills,
+      woodenOx: woodenOxMeta,
     },
   };
 }
@@ -1383,6 +1470,7 @@ function eliminatePlayer(
     ...(victim.equip.armor ? [victim.equip.armor.instanceId] : []),
     ...(victim.equip.horse_plus ? [victim.equip.horse_plus.instanceId] : []),
     ...(victim.equip.horse_minus ? [victim.equip.horse_minus.instanceId] : []),
+    ...(victim.equip.treasure ? [victim.equip.treasure.instanceId] : []),
     ...victim.judge.map((c) => c.instanceId),
   ];
   for (const pile of Object.values(victim.specialPiles)) {
@@ -1412,7 +1500,9 @@ function resetPerTargetUseFlags(
 ): void {
   frame.targetNullifiedChecked = undefined;
   frame.nullified = undefined;
+  frame.fanTried = undefined;
   frame.baguaTried = undefined;
+  frame.axeTried = undefined;
   frame.dodged = undefined;
   frame.slashed = undefined;
 }
@@ -1793,6 +1883,19 @@ export function advanceEngine(
           );
         } else if (frame.stage === "inflicting") {
           frame.stage = "apply_hp";
+          // [Đằng Giáp]: Fire damage taken is increased by +1!
+          if (
+            damage.element === "fire" &&
+            target.equip.armor?.kind === "equip_vine_armor"
+          ) {
+            damage.amount += 1;
+            appendLog(
+              state,
+              "skill",
+              `[Đằng Giáp] của ${target.displayName} gặp Sát thương Hỏa — sát thương tăng thêm +1 (thành ${damage.amount})!`,
+              { targetSeat: damage.targetSeat }
+            );
+          }
           enqueueTriggers(
             state,
             "damage_inflicting",
@@ -1878,21 +1981,31 @@ export function advanceEngine(
           break;
         }
         const equipSlots: Array<{ slot: EquipSlot; card: CardInstance }> = [];
-        for (const s of ["weapon", "armor", "horse_plus", "horse_minus"] as EquipSlot[]) {
+        for (const s of [
+          "weapon",
+          "armor",
+          "horse_plus",
+          "horse_minus",
+          "treasure",
+        ] as EquipSlot[]) {
           const eq = target.equip[s];
           if (eq) equipSlots.push({ slot: s, card: eq });
         }
+        const isSnatch = frame.mode === "obtain";
         state.pendingPrompt = {
           id: nextId(state, "prompt"),
           type: "choose_dismantle_card",
           seatIndex: frame.actorSeat,
-          message: `[Quá Hà Sách Kiều]: Chọn 1 lá bài của ${target.displayName} để bỏ.`,
+          message: isSnatch
+            ? `[Thuận Thủ Khiên Dương]: Chọn 1 lá bài của ${target.displayName} để thu lấy.`
+            : `[Quá Hà Sách Kiều]: Chọn 1 lá bài của ${target.displayName} để bỏ.`,
           timeoutSeconds: state.config.responseTimeoutSeconds,
           dismantleTargetSeat: frame.targetSeat,
           dismantleHandCount: target.hand.length,
           dismantleEquipSlots: equipSlots,
           dismantleJudgeCards: [...target.judge],
           canCancel: false,
+          meta: { mode: frame.mode ?? "discard" },
         };
         break;
       }
@@ -1936,6 +2049,9 @@ export function advanceEngine(
             if (eqCard) {
               const prev = actor.equip[def.equipSlot];
               if (prev) {
+                if (def.equipSlot === "treasure") {
+                  flushWoodenOxCardsToDiscard(state, actor);
+                }
                 actor.equip[def.equipSlot] = null;
                 state.discardPile.push(prev);
                 appendLog(
@@ -1991,12 +2107,31 @@ export function advanceEngine(
             }
           }
 
-          // 3. Slash resolution (with Nhân Vương Thuẫn, Thanh Hồng Kiếm & Bát Quái Trận!)
+          // 3. Slash resolution (Chu Tước Vũ Phiến, Thanh Hồng Kiếm, Nhân Vương Thuẫn, Đằng Giáp, Bát Quái Trận, Quán Thạch Phủ!)
           if (isSlashKind(frame.virtualKind)) {
+            // Optional [Chu Tước Vũ Phiến]: convert Normal Slash -> Fire Slash!
+            if (
+              frame.virtualKind === "slash_normal" &&
+              actor.equip.weapon?.kind === "equip_zhuque_fan" &&
+              !frame.fanTried
+            ) {
+              frame.fanTried = true;
+              state.pendingPrompt = {
+                id: nextId(state, "prompt"),
+                type: "confirm_skill",
+                seatIndex: frame.actorSeat,
+                skillId: "equip_zhuque_fan",
+                skillName: "Chu Tước Vũ Phiến",
+                message:
+                  "[Chu Tước Vũ Phiến]: Chuyển lá [Sát] Thường này thành [Sát Hỏa]?",
+                timeoutSeconds: state.config.responseTimeoutSeconds,
+                canCancel: true,
+              };
+              break;
+            }
+
             const ignoreArmor = actor.equip.weapon?.kind === "equip_qinggang";
-            const slashSuit =
-              frame.virtualSuit ??
-              state.allCardsById[frame.cardIds[0]]?.suit;
+            const slashSuit = frame.virtualSuit;
 
             if (
               !ignoreArmor &&
@@ -2008,6 +2143,23 @@ export function advanceEngine(
                 state,
                 "skill",
                 `${target.displayName} kích hoạt [Nhân Vương Thuẫn] — vô hiệu hóa [${def.name}] màu Đen!`,
+                { actorSeat: targetSeat }
+              );
+              if (actor.alcoholBuffActive) actor.alcoholBuffActive = false;
+              resetPerTargetUseFlags(frame);
+              frame.currentTargetIdx += 1;
+              break;
+            }
+
+            if (
+              !ignoreArmor &&
+              target.equip.armor?.kind === "equip_vine_armor" &&
+              frame.virtualKind === "slash_normal"
+            ) {
+              appendLog(
+                state,
+                "skill",
+                `${target.displayName} kích hoạt [Đằng Giáp] — vô hiệu hóa [Sát] Thường!`,
                 { actorSeat: targetSeat }
               );
               if (actor.alcoholBuffActive) actor.alcoholBuffActive = false;
@@ -2049,6 +2201,39 @@ export function advanceEngine(
                 break;
               }
               frame.dodged = false;
+            }
+
+            // Optional [Quán Thạch Phủ]: when Slash is dodged, discard 2 other cards to force damage!
+            if (
+              frame.dodged &&
+              actor.equip.weapon?.kind === "equip_guanshi_axe" &&
+              !frame.axeTried
+            ) {
+              const discardableIds: string[] = [
+                ...actor.hand.map((c) => c.instanceId),
+                ...(actor.equip.armor ? [actor.equip.armor.instanceId] : []),
+                ...(actor.equip.horse_plus ? [actor.equip.horse_plus.instanceId] : []),
+                ...(actor.equip.horse_minus ? [actor.equip.horse_minus.instanceId] : []),
+                ...(actor.equip.treasure ? [actor.equip.treasure.instanceId] : []),
+              ];
+              if (discardableIds.length >= 2) {
+                frame.axeTried = true;
+                state.pendingPrompt = {
+                  id: nextId(state, "prompt"),
+                  type: "choose_axe_discard",
+                  seatIndex: frame.actorSeat,
+                  skillId: "equip_guanshi_axe",
+                  skillName: "Quán Thạch Phủ",
+                  message: `[Quán Thạch Phủ]: Chọn bỏ 2 lá bài (trên tay hoặc trang bị khác) để buộc [${def.name}] vẫn gây sát thương lên ${target.displayName}?`,
+                  timeoutSeconds: state.config.responseTimeoutSeconds,
+                  minCards: 2,
+                  maxCards: 2,
+                  allowedCardIds: discardableIds,
+                  canCancel: true,
+                  meta: { targetSeat },
+                };
+                break;
+              }
             }
 
             if (frame.dodged) {
@@ -2106,7 +2291,30 @@ export function advanceEngine(
               actorSeat: frame.actorSeat,
               targetSeat,
               sourceCardIds: frame.cardIds,
+              mode: "discard",
             });
+            break;
+          }
+
+          if (frame.virtualKind === "scroll_snatch") {
+            resetPerTargetUseFlags(frame);
+            frame.currentTargetIdx += 1;
+            state.stack.push({
+              kind: "dismantle_pick",
+              actorSeat: frame.actorSeat,
+              targetSeat,
+              sourceCardIds: frame.cardIds,
+              mode: "obtain",
+            });
+            break;
+          }
+
+          if (frame.virtualKind === "scroll_peach_garden") {
+            if (target.hp < target.hpMax) {
+              primitives.recoverHp(targetSeat, 1, "Đào Viên Kết Nghĩa");
+            }
+            resetPerTargetUseFlags(frame);
+            frame.currentTargetIdx += 1;
             break;
           }
 
@@ -2132,6 +2340,17 @@ export function advanceEngine(
           }
 
           if (frame.virtualKind === "scroll_savage") {
+            if (target.equip.armor?.kind === "equip_vine_armor") {
+              appendLog(
+                state,
+                "skill",
+                `${target.displayName} kích hoạt [Đằng Giáp] — vô hiệu hóa [Nam Man Xâm Nhập]!`,
+                { actorSeat: targetSeat }
+              );
+              resetPerTargetUseFlags(frame);
+              frame.currentTargetIdx += 1;
+              break;
+            }
             if (frame.slashed === undefined) {
               const slashPrompt = buildSlashPrompt(
                 state,
@@ -2162,6 +2381,17 @@ export function advanceEngine(
           }
 
           if (frame.virtualKind === "scroll_archery") {
+            if (target.equip.armor?.kind === "equip_vine_armor") {
+              appendLog(
+                state,
+                "skill",
+                `${target.displayName} kích hoạt [Đằng Giáp] — vô hiệu hóa [Vạn Tiễn Tề Phát]!`,
+                { actorSeat: targetSeat }
+              );
+              resetPerTargetUseFlags(frame);
+              frame.currentTargetIdx += 1;
+              break;
+            }
             if (frame.dodged === undefined) {
               if (
                 target.equip.armor?.kind === "equip_bagua" &&
@@ -2395,7 +2625,13 @@ export function createMatch(
     flippedOver: false,
     chained: false,
     hand: [],
-    equip: { weapon: null, armor: null, horse_plus: null, horse_minus: null },
+    equip: {
+      weapon: null,
+      armor: null,
+      horse_plus: null,
+      horse_minus: null,
+      treasure: null,
+    },
     judge: [],
     specialPiles: {},
     marks: {},
@@ -2508,11 +2744,16 @@ function findActorHandOrEquipCard(
 ): CardInstance | undefined {
   const inHand = actor.hand.find((c) => c.instanceId === cid);
   if (inHand) return inHand;
+  const inOx = (actor.specialPiles.wooden_ox ?? []).find(
+    (c) => c.instanceId === cid
+  );
+  if (inOx) return inOx;
   const equipSlots: EquipSlot[] = [
     "weapon",
     "armor",
     "horse_plus",
     "horse_minus",
+    "treasure",
   ];
   for (const s of equipSlots) {
     if (actor.equip[s]?.instanceId === cid) {
@@ -2881,6 +3122,103 @@ export function applyAction(
     return { ok: true, state };
   }
 
+  if (action.type === "wooden_ox_action") {
+    if (prompt.type !== "play_phase") {
+      return {
+        ok: false,
+        error: "Chỉ có thể dùng [Mộc Ngưu Lưu Mã] trong giai đoạn ra bài.",
+        state: prevState,
+      };
+    }
+    if (actor.equip.treasure?.kind !== "equip_wooden_ox") {
+      return {
+        ok: false,
+        error: "Bạn chưa trang bị [Mộc Ngưu Lưu Mã].",
+        state: prevState,
+      };
+    }
+    if ((actor.skillUsesThisPhase["equip_wooden_ox"] ?? 0) >= 1) {
+      return {
+        ok: false,
+        error: "Mỗi giai đoạn ra bài chỉ dùng [Mộc Ngưu Lưu Mã] 1 lần.",
+        state: prevState,
+      };
+    }
+    const oxPile = actor.specialPiles.wooden_ox ?? [];
+    if (oxPile.length >= 5) {
+      return {
+        ok: false,
+        error: "[Mộc Ngưu Lưu Mã] đã chứa tối đa 5 lá bài.",
+        state: prevState,
+      };
+    }
+    const card = actor.hand.find((c) => c.instanceId === action.cardId);
+    if (!card) {
+      return {
+        ok: false,
+        error: "Hãy chọn 1 lá bài trên tay để đặt dưới [Mộc Ngưu Lưu Mã].",
+        state: prevState,
+      };
+    }
+
+    const hadHandBefore = actor.hand.length > 0;
+    actor.skillUsesThisPhase["equip_wooden_ox"] =
+      (actor.skillUsesThisPhase["equip_wooden_ox"] ?? 0) + 1;
+    moveCardToSpecialPile(state, card.instanceId, action.seatIndex, "wooden_ox");
+
+    appendLog(
+      state,
+      "skill",
+      `${actor.displayName} đặt 1 lá bài úp dưới [Mộc Ngưu Lưu Mã] (hiện có ${actor.specialPiles.wooden_ox.length} lá).`,
+      { actorSeat: action.seatIndex }
+    );
+
+    if (
+      action.targetSeat !== undefined &&
+      action.targetSeat !== action.seatIndex
+    ) {
+      const receiver = state.players[action.targetSeat];
+      if (receiver?.alive && receiver.equip.treasure === null) {
+        const oxTreasure = actor.equip.treasure;
+        actor.equip.treasure = null;
+        receiver.equip.treasure = oxTreasure;
+        const movingCards = actor.specialPiles.wooden_ox ?? [];
+        actor.specialPiles.wooden_ox = [];
+        receiver.specialPiles.wooden_ox = [
+          ...(receiver.specialPiles.wooden_ox ?? []),
+          ...movingCards,
+        ];
+        pushVisualEvent(state, {
+          kind: "equip_card",
+          actorSeat: action.targetSeat,
+          equipSlot: "treasure",
+          cards: oxTreasure ? [{ ...oxTreasure }] : [],
+          label: "Chuyển Mộc Ngưu",
+        });
+        appendLog(
+          state,
+          "skill",
+          `${actor.displayName} chuyển [Mộc Ngưu Lưu Mã] (kèm ${movingCards.length} lá bài) sang cho ${receiver.displayName}!`,
+          { actorSeat: action.seatIndex, targetSeat: action.targetSeat }
+        );
+      }
+    }
+
+    state.pendingPrompt = null;
+    enqueueTriggers(
+      state,
+      "cards_lost",
+      {
+        lostFromSeat: action.seatIndex,
+        lostCardIds: [card.instanceId],
+        hadHandBefore,
+      },
+      registry
+    );
+    advanceEngine(state, registry);
+    return { ok: true, state };
+  }
+
   if (action.type === "play_card") {
     if (prompt.type !== "play_phase") {
       return { ok: false, error: "Hiện không phải giai đoạn ra bài.", state: prevState };
@@ -2893,7 +3231,7 @@ export function applyAction(
       .map((cid) =>
         action.viaSkillId
           ? findActorHandOrEquipCard(actor, cid)
-          : actor.hand.find((c) => c.instanceId === cid)
+          : getUsableHandCards(actor).find((c) => c.instanceId === cid)
       )
       .filter((c): c is CardInstance => Boolean(c));
     if (cards.length !== action.cardIds.length) {
@@ -2989,8 +3327,14 @@ export function applyAction(
     }
 
     const hadHandBefore = actor.hand.length > 0;
-    const actionLabel = action.viaSkillId
-      ? `${registry.get(action.viaSkillId)?.name ?? action.viaSkillId} → ${def.name}`
+    const viaName =
+      action.viaSkillId === "equip_serpent_spear"
+        ? "Trượng Bát Xà Mâu"
+        : action.viaSkillId
+          ? registry.get(action.viaSkillId)?.name ?? action.viaSkillId
+          : undefined;
+    const actionLabel = viaName
+      ? `${viaName} → ${def.name}`
       : def.category === "equipment"
         ? `Trang bị ${def.name}`
         : def.name;
@@ -3035,8 +3379,8 @@ export function applyAction(
       `${actor.displayName} ${
         def.category === "equipment"
           ? `trang bị ${cards.map(formatCardLabel).join(", ")}`
-          : action.viaSkillId
-            ? `phát động [${registry.get(action.viaSkillId)?.name}] xem ${cards.map(formatCardLabel).join(", ")} như [${def.name}]`
+          : viaName
+            ? `phát động [${viaName}] xem ${cards.map(formatCardLabel).join(", ")} như [${def.name}]`
             : `sử dụng ${cards.map(formatCardLabel).join(", ")}`
       }${
         def.isAoeScroll
@@ -3054,13 +3398,24 @@ export function applyAction(
 
     state.pendingPrompt = null;
 
+    // Compute effective suit for multi-card ViewAs (e.g., Trượng Bát Xà Mâu):
+    // same color -> keeps color; mixed red+black -> colorless (undefined) so Nhân Vương Thuẫn won't falsely block!
+    const computedVirtualSuit =
+      cards.length === 1
+        ? cards[0].suit
+        : cards.every((c) => getCardColor(c.suit) === "red")
+          ? "heart"
+          : cards.every((c) => getCardColor(c.suit) === "black")
+            ? "spade"
+            : undefined;
+
     state.stack.push({
       kind: "use_card_resolve",
       actorSeat: action.seatIndex,
       cardIds: cards.map((c) => c.instanceId),
       virtualKind,
-      virtualSuit: cards[0].suit,
-      virtualRank: cards[0].rank,
+      virtualSuit: computedVirtualSuit,
+      virtualRank: cards.length === 1 ? cards[0].rank : undefined,
       targetSeats,
       currentTargetIdx: 0,
       viaSkillId: action.viaSkillId,
@@ -3184,7 +3539,7 @@ export function applyAction(
       state.pendingPrompt = null;
       if (!action.pass && action.cardIds.length > 0) {
         const cid = action.cardIds[0];
-        const card = actor.hand.find(
+        const card = getUsableHandCards(actor).find(
           (c) => c.instanceId === cid && c.kind === "scroll_nullification"
         );
         if (!card) {
@@ -3234,6 +3589,44 @@ export function applyAction(
       return { ok: true, state };
     }
 
+    if (prompt.type === "choose_axe_discard") {
+      const top = state.stack[state.stack.length - 1];
+      if (!top || top.kind !== "use_card_resolve") {
+        return { ok: false, error: "Trạng thái Quán Thạch Phủ không khớp.", state: prevState };
+      }
+      state.pendingPrompt = null;
+      if (!action.pass && action.cardIds.length === 2) {
+        const unique = Array.from(new Set(action.cardIds));
+        const valid =
+          unique.length === 2 &&
+          unique.every((cid) => prompt.allowedCardIds?.includes(cid));
+        if (!valid) {
+          return {
+            ok: false,
+            error: "Cần chọn đúng 2 lá bài hợp lệ cho [Quán Thạch Phủ].",
+            state: prevState,
+          };
+        }
+        // If discarding own Mộc Ngưu Lưu Mã for Quán Thạch Phủ, flush stored cards
+        if (
+          actor.equip.treasure &&
+          unique.includes(actor.equip.treasure.instanceId)
+        ) {
+          flushWoodenOxCardsToDiscard(state, actor);
+        }
+        primitives.discardCards(action.seatIndex, unique, "Quán Thạch Phủ");
+        top.dodged = false;
+        appendLog(
+          state,
+          "skill",
+          `${actor.displayName} kích hoạt [Quán Thạch Phủ] bỏ 2 lá — buộc [Sát] vẫn gây sát thương!`,
+          { actorSeat: action.seatIndex }
+        );
+      }
+      advanceEngine(state, registry);
+      return { ok: true, state };
+    }
+
     if (prompt.type === "respond_slash") {
       const top = state.stack[state.stack.length - 1];
       if (!top || (top.kind !== "duel_resolve" && top.kind !== "use_card_resolve")) {
@@ -3254,6 +3647,61 @@ export function applyAction(
         } else {
           top.slashed = false;
         }
+      } else if (
+        action.cardIds.length === 2 &&
+        actor.equip.weapon?.kind === "equip_serpent_spear"
+      ) {
+        const unique = Array.from(new Set(action.cardIds));
+        const usable = getUsableHandCards(actor);
+        const cards = unique
+          .map((cid) => usable.find((c) => c.instanceId === cid))
+          .filter((c): c is CardInstance => Boolean(c));
+        if (cards.length !== 2) {
+          return {
+            ok: false,
+            error: "[Trượng Bát Xà Mâu] cần 2 lá bài trên tay.",
+            state: prevState,
+          };
+        }
+        const hadHandBefore = actor.hand.length > 0;
+        for (const c of cards) moveCardToDiscard(state, c.instanceId);
+        recordTurnCenterCards(
+          state,
+          cards,
+          action.seatIndex,
+          "Trượng Bát Xà Mâu → Sát"
+        );
+        pushVisualEvent(state, {
+          kind: "respond_card",
+          actorSeat: action.seatIndex,
+          cards: cards.map((c) => ({ ...c })),
+          count: 2,
+          virtualKind: "slash_normal",
+          label: "Trượng Bát Xà Mâu → Sát",
+        });
+        appendLog(
+          state,
+          "skill",
+          `${actor.displayName} kích hoạt [Trượng Bát Xà Mâu] đả xuất ${cards.map(formatCardLabel).join(", ")} như [Sát]!`,
+          { actorSeat: action.seatIndex, cardIds: unique }
+        );
+        if (top.kind === "duel_resolve") {
+          const prevResponder = top.responderSeat;
+          top.responderSeat = top.otherSeat;
+          top.otherSeat = prevResponder;
+        } else {
+          top.slashed = true;
+        }
+        enqueueTriggers(
+          state,
+          "cards_lost",
+          {
+            lostFromSeat: action.seatIndex,
+            lostCardIds: unique,
+            hadHandBefore,
+          },
+          registry
+        );
       } else {
         const cid = action.cardIds[0];
         if (!prompt.allowedCardIds?.includes(cid)) {
@@ -3263,9 +3711,11 @@ export function applyAction(
         if (!card) {
           return { ok: false, error: "Lá bài không có trên tay.", state: prevState };
         }
-        const fromHand = actor.hand.some((c) => c.instanceId === cid);
+        const fromHandOrOx = getUsableHandCards(actor).some(
+          (c) => c.instanceId === cid
+        );
         let via: string | undefined;
-        if (!fromHand || !isSlashKind(card.kind)) {
+        if (!fromHandOrOx || !isSlashKind(card.kind)) {
           via =
             action.viaSkillId ??
             getPlayerViewAsSpecs(
@@ -3273,7 +3723,8 @@ export function applyAction(
               action.seatIndex,
               "respond_slash",
               registry
-            ).find((s) => s.allowedCardIds.includes(cid))?.skillId;
+            ).find((s) => s.minCards === 1 && s.allowedCardIds.includes(cid))
+              ?.skillId;
           if (!via) {
             return { ok: false, error: "Cần kỹ năng chuyển hóa để dùng lá này như [Sát].", state: prevState };
           }
@@ -3350,7 +3801,7 @@ export function applyAction(
         if (!card) {
           return { ok: false, error: "Lá bài không có trên tay.", state: prevState };
         }
-        const fromHand = actor.hand.some((c) => c.instanceId === cid);
+        const fromHand = getUsableHandCards(actor).some((c) => c.instanceId === cid);
         let via: string | undefined;
         if (!fromHand || card.kind !== "dodge") {
           via =
@@ -3425,7 +3876,7 @@ export function applyAction(
         if (!card) {
           return { ok: false, error: "Lá bài không có trên tay.", state: prevState };
         }
-        const fromHand = actor.hand.some((c) => c.instanceId === cid);
+        const fromHand = getUsableHandCards(actor).some((c) => c.instanceId === cid);
         const isSelfAlcohol =
           fromHand &&
           top.dyingSeat === action.seatIndex &&
@@ -3509,6 +3960,27 @@ export function applyAction(
       return { ok: false, error: "Không có lời nhắc kỹ năng nào.", state: prevState };
     }
     state.pendingPrompt = null;
+
+    // Special case: [Chu Tước Vũ Phiến] weapon fire-slash conversion
+    if (prompt.skillId === "equip_zhuque_fan") {
+      if (action.accept) {
+        for (let i = state.stack.length - 1; i >= 0; i -= 1) {
+          const f = state.stack[i];
+          if (f.kind === "use_card_resolve") {
+            f.virtualKind = "slash_fire";
+            appendLog(
+              state,
+              "skill",
+              `${actor.displayName} kích hoạt [Chu Tước Vũ Phiến] chuyển [Sát] thành [Sát Hỏa]!`,
+              { actorSeat: action.seatIndex }
+            );
+            break;
+          }
+        }
+      }
+      advanceEngine(state, registry);
+      return { ok: true, state };
+    }
 
     // Special case: [Bát Quái Trận] armor trigger
     if (prompt.skillId === "equip_bagua") {
@@ -3612,7 +4084,18 @@ export function applyAction(
 
     state.pendingPrompt = null;
     state.stack.pop();
-    primitives.discardCards(top.targetSeat, [targetCardId], "Quá Hà Sách Kiều");
+    if (top.mode === "obtain") {
+      primitives.moveCardsToHand(
+        [targetCardId],
+        top.actorSeat,
+        "Thuận Thủ Khiên Dương"
+      );
+    } else {
+      if (target.equip.treasure?.instanceId === targetCardId) {
+        flushWoodenOxCardsToDiscard(state, target);
+      }
+      primitives.discardCards(top.targetSeat, [targetCardId], "Quá Hà Sách Kiều");
+    }
     advanceEngine(state, registry);
     return { ok: true, state };
   }
@@ -3682,6 +4165,7 @@ export function computeStateHash(state: GameState): string {
         a: p.equip.armor?.instanceId ?? null,
         hp: p.equip.horse_plus?.instanceId ?? null,
         hm: p.equip.horse_minus?.instanceId ?? null,
+        tr: p.equip.treasure?.instanceId ?? null,
       },
       marks: p.marks,
     })),

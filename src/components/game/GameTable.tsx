@@ -8,8 +8,10 @@ import {
   Copy,
   Eye,
   Info,
+  Layers,
   LogOut,
   Music,
+  Package,
   RotateCcw,
   ScrollText,
   Settings2,
@@ -35,10 +37,12 @@ import {
 } from "@/game-engine";
 import type { RoomSnapshot } from "../../../game-server/protocol";
 import { CardFlightLayer } from "./CardFlightLayer";
+import { DiscardPileModal } from "./DiscardPileModal";
 import { EventStackLog } from "./EventStackLog";
 import { GeneralDraftModal } from "./GeneralDraftModal";
 import { PlayerSeatFrame } from "./PlayerSeatFrame";
 import { CardBack, PlayingCard } from "./PlayingCard";
+import { PlayingDeckModal } from "./PlayingDeckModal";
 import { TestSandboxDrawer } from "./TestSandboxDrawer";
 
 interface GameTableProps {
@@ -130,7 +134,7 @@ export function GameTable({
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
   const [selectedTargets, setSelectedTargets] = useState<number[]>([]);
   const [activeSkillMode, setActiveSkillMode] = useState<{
-    kind: "view_as" | "active";
+    kind: "view_as" | "active" | "wooden_ox";
     skillId: string;
     skillName: string;
     asKind?: CardKind;
@@ -142,6 +146,8 @@ export function GameTable({
   } | null>(null);
   const [handSortMode, setHandSortMode] = useState<"default" | "type">("default");
   const [logOpen, setLogOpen] = useState(false);
+  const [deckOpen, setDeckOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
   const [debugOpen, setDebugOpen] = useState(false);
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(() =>
@@ -282,6 +288,14 @@ export function GameTable({
     [];
   const activeSkills =
     (prompt?.meta?.activeSkills as ActiveSkillMeta[] | undefined) ?? [];
+  const woodenOxMeta = prompt?.meta?.woodenOx as
+    | { usable: boolean; storedCount: number; transferableSeats: number[] }
+    | undefined;
+  const selfWoodenOxCards = selfPlayer?.specialPiles.wooden_ox ?? [];
+  const allSelfUsableCards = useMemo(
+    () => [...(selfPlayer?.hand ?? []), ...selfWoodenOxCards],
+    [selfPlayer?.hand, selfWoodenOxCards]
+  );
 
   // Determine which hand cards are currently selectable
   const selectableCardIds = useMemo<Set<string>>(() => {
@@ -331,11 +345,19 @@ export function GameTable({
       return;
     }
 
+    const respondSpecs =
+      (prompt.meta?.viewAsSpecs as ViewAsSpec[] | undefined) ?? [];
+    const hasSerpentSpearRespond =
+      prompt.type === "respond_slash" &&
+      respondSpecs.some((s) => s.skillId === "equip_serpent_spear");
+
     const maxCards = activeSkillMode
       ? activeSkillMode.maxCards
       : prompt.type === "play_phase"
         ? 1
-        : (prompt.maxCards ?? 1);
+        : hasSerpentSpearRespond
+          ? 2
+          : (prompt.maxCards ?? 1);
 
     gameAudio.playSystem("choose-item");
     setSelectedCardIds((prev) => {
@@ -366,12 +388,26 @@ export function GameTable({
   const canConfirm = useMemo(() => {
     if (!isMyPrompt || !prompt) return false;
     if (prompt.type === "confirm_skill") return true;
-    if (prompt.type === "discard_phase") {
+    if (prompt.type === "discard_phase" || prompt.type === "choose_axe_discard") {
       return selectedCardIds.length === (prompt.minCards ?? 1);
+    }
+    if (prompt.type === "respond_slash") {
+      if (selectedCardIds.length === 2) {
+        return selfPlayer?.equip.weapon?.kind === "equip_serpent_spear";
+      }
+      if (selectedCardIds.length !== 1) return false;
+      const cid = selectedCardIds[0];
+      const card = allSelfUsableCards.find((c) => c.instanceId === cid);
+      const isNaturalSlash =
+        card?.kind === "slash_normal" ||
+        card?.kind === "slash_fire" ||
+        card?.kind === "slash_thunder";
+      if (isNaturalSlash) return true;
+      const specs = (prompt.meta?.viewAsSpecs as ViewAsSpec[] | undefined) ?? [];
+      return specs.some((s) => s.minCards === 1 && s.allowedCardIds.includes(cid));
     }
     if (
       prompt.type === "respond_dodge" ||
-      prompt.type === "respond_slash" ||
       prompt.type === "respond_dying" ||
       prompt.type === "respond_nullification"
     ) {
@@ -381,6 +417,9 @@ export function GameTable({
       return selectedCardIds.length >= 1 && selectedTargets.length === 1;
     }
     if (prompt.type === "play_phase") {
+      if (activeSkillMode?.kind === "wooden_ox") {
+        return selectedCardIds.length === 1;
+      }
       if (activeSkillMode) {
         const cardsOk =
           selectedCardIds.length >= activeSkillMode.minCards &&
@@ -393,7 +432,7 @@ export function GameTable({
         return cardsOk && targetsOk;
       }
       if (selectedCardIds.length !== 1) return false;
-      const selectedCard = selfPlayer?.hand.find(
+      const selectedCard = allSelfUsableCards.find(
         (c) => c.instanceId === selectedCardIds[0]
       );
       const selectedDef = selectedCard
@@ -419,7 +458,8 @@ export function GameTable({
     selectedTargets,
     activeSkillMode,
     cardTargetsMap,
-    selfPlayer?.hand,
+    allSelfUsableCards,
+    selfPlayer?.equip.weapon?.kind,
     yourSeatIndex,
   ]);
 
@@ -431,7 +471,7 @@ export function GameTable({
       onAction({ type: "confirm_skill", seatIndex: yourSeatIndex, accept: true });
       return;
     }
-    if (prompt.type === "discard_phase") {
+    if (prompt.type === "discard_phase" || prompt.type === "choose_axe_discard") {
       onAction({
         type: "respond_cards",
         seatIndex: yourSeatIndex,
@@ -445,8 +485,18 @@ export function GameTable({
       prompt.type === "respond_dying" ||
       prompt.type === "respond_nullification"
     ) {
+      if (prompt.type === "respond_slash" && selectedCardIds.length === 2) {
+        onAction({
+          type: "respond_cards",
+          seatIndex: yourSeatIndex,
+          cardIds: selectedCardIds,
+          viaSkillId: "equip_serpent_spear",
+          asKind: "slash_normal",
+        });
+        return;
+      }
       const cid = selectedCardIds[0];
-      const card = selfPlayer?.hand.find((c) => c.instanceId === cid);
+      const card = allSelfUsableCards.find((c) => c.instanceId === cid);
       const specs = (prompt.meta?.viewAsSpecs as ViewAsSpec[] | undefined) ?? [];
       const isNaturalSlash =
         card?.kind === "slash_normal" ||
@@ -459,7 +509,7 @@ export function GameTable({
           card?.kind !== "peach" &&
           card?.kind !== "alcohol");
       const matchedSpec = needsViewAs
-        ? specs.find((s) => s.allowedCardIds.includes(cid))
+        ? specs.find((s) => s.minCards === 1 && s.allowedCardIds.includes(cid))
         : undefined;
       onAction({
         type: "respond_cards",
@@ -480,6 +530,15 @@ export function GameTable({
       return;
     }
     if (prompt.type === "play_phase") {
+      if (activeSkillMode?.kind === "wooden_ox") {
+        onAction({
+          type: "wooden_ox_action",
+          seatIndex: yourSeatIndex,
+          cardId: selectedCardIds[0],
+          targetSeat: selectedTargets[0],
+        });
+        return;
+      }
       if (activeSkillMode?.kind === "active") {
         onAction({
           type: "activate_skill",
@@ -507,7 +566,7 @@ export function GameTable({
         return;
       }
       const cid = selectedCardIds[0];
-      const card = selfPlayer?.hand.find((c) => c.instanceId === cid);
+      const card = allSelfUsableCards.find((c) => c.instanceId === cid);
       const def = card ? CARD_DEFINITIONS[card.kind] : null;
       const legal = cardTargetsMap[cid] ?? [];
       const targets =
@@ -548,7 +607,8 @@ export function GameTable({
       prompt.type === "respond_dodge" ||
       prompt.type === "respond_slash" ||
       prompt.type === "respond_dying" ||
-      prompt.type === "respond_nullification"
+      prompt.type === "respond_nullification" ||
+      prompt.type === "choose_axe_discard"
     ) {
       onAction({
         type: "respond_cards",
@@ -778,6 +838,16 @@ export function GameTable({
 
           <button
             type="button"
+            onClick={() => setDeckOpen(true)}
+            title="Xem danh sách toàn bộ bài đánh & bộ đếm bài live"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-black/55 px-2.5 py-1.5 text-xs font-bold text-amber-200 backdrop-blur-sm hover:bg-stone-800"
+          >
+            <Layers className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Kho Bài</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setDebugOpen(true)}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold backdrop-blur-sm transition-colors ${
               gameView.config.debugMode
@@ -969,9 +1039,12 @@ export function GameTable({
                 <p className="font-black text-amber-100">{gameView.drawPileCount}</p>
               </div>
             </div>
-            <div
+            <button
+              type="button"
               data-discard-pile-anchor
-              className="flex items-center gap-2.5 rounded-lg border border-stone-600/40 bg-black/55 px-2.5 py-1.5 backdrop-blur-sm"
+              onClick={() => setDiscardOpen(true)}
+              title="Bấm để xem toàn bộ lá bài dưới chồng bài bỏ"
+              className="flex items-center gap-2.5 rounded-lg border border-stone-500/55 bg-black/60 px-2.5 py-1.5 text-left backdrop-blur-sm transition-colors hover:border-amber-400/80 hover:bg-black/80 cursor-pointer"
             >
               {(() => {
                 const topDiscard =
@@ -1004,7 +1077,7 @@ export function GameTable({
                   {gameView.discardPile.length}
                 </p>
               </div>
-            </div>
+            </button>
           </div>
         </div>
 
@@ -1033,7 +1106,46 @@ export function GameTable({
               </div>
 
               {isMyPrompt && prompt.type !== "draft_generals" && (
-                <div className="flex flex-wrap items-center justify-center gap-3">
+                <>
+                  {/* Quick toggle chips for own equipped cards when [Quán Thạch Phủ] asks to discard 2 */}
+                  {prompt.type === "choose_axe_discard" && selfPlayer && (
+                    (() => {
+                      const equipChoices = (
+                        ["armor", "horse_minus", "horse_plus", "treasure"] as const
+                      )
+                        .map((s) => selfPlayer.equip[s])
+                        .filter(
+                          (eq): eq is NonNullable<typeof eq> =>
+                            Boolean(eq) && selectableCardIds.has(eq!.instanceId)
+                        );
+                      if (equipChoices.length === 0) return null;
+                      return (
+                        <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          <span className="text-[10px] font-bold text-stone-400">
+                            Hoặc chọn bỏ trang bị:
+                          </span>
+                          {equipChoices.map((eq) => {
+                            const isSel = selectedCardIds.includes(eq.instanceId);
+                            return (
+                              <button
+                                key={eq.instanceId}
+                                type="button"
+                                onClick={() => handleCardClick(eq.instanceId)}
+                                className={`rounded border px-2 py-0.5 text-[11px] font-bold transition-colors ${
+                                  isSel
+                                    ? "border-amber-300 bg-amber-400 text-black"
+                                    : "border-amber-500/40 bg-black/65 text-amber-200 hover:border-amber-300"
+                                }`}
+                              >
+                                {CARD_DEFINITIONS[eq.kind].name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()
+                  )}
+                  <div className="flex flex-wrap items-center justify-center gap-3">
                   <button
                     type="button"
                     disabled={!canConfirm}
@@ -1072,6 +1184,7 @@ export function GameTable({
                     </button>
                   )}
                 </div>
+                </>
               )}
             </>
           )}
@@ -1116,6 +1229,38 @@ export function GameTable({
               Sắp xếp
             </button>
           </div>
+
+          {/* Dedicated [Mộc Ngưu Lưu Mã] Stored Cards Tray (Left of Hand Fan!) */}
+          {selfWoodenOxCards.length > 0 && (
+            <div className="flex shrink-0 flex-col items-center rounded-xl border border-amber-400/55 bg-[#291e12]/90 px-2.5 pb-1.5 pt-1 shadow-inner">
+              <span className="mb-1 inline-flex items-center gap-1 text-[10px] font-black tracking-wide text-amber-300">
+                <Package className="h-3 w-3" />
+                Mộc Ngưu ({selfWoodenOxCards.length}/5)
+              </span>
+              <div
+                className={`flex items-end ${
+                  selfWoodenOxCards.length <= 2 ? "gap-1" : "-space-x-5"
+                }`}
+              >
+                {selfWoodenOxCards.map((card) => {
+                  const isSel = selectedCardIds.includes(card.instanceId);
+                  const canPick = selectableCardIds.has(card.instanceId);
+                  return (
+                    <PlayingCard
+                      key={card.instanceId}
+                      card={card}
+                      dataCardAnchor={card.instanceId}
+                      size="sm"
+                      selected={isSel}
+                      playable={canPick}
+                      dimmed={isMyPrompt && !canPick}
+                      onClick={() => handleCardClick(card.instanceId)}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Center: Hand Fan (clean spacing for <= 7 cards so Suit/Rank badges never clip!) */}
           <div
@@ -1311,6 +1456,90 @@ export function GameTable({
                   </>
                 )}
 
+              {/* Weapon / Treasure Built-In Active Buttons ([Trượng Bát Xà Mâu], [Mộc Ngưu Lưu Mã]) */}
+              {isMyPrompt && prompt?.type === "play_phase" && (
+                <>
+                  {(() => {
+                    const spearSpec = playViewAsSpecs.find(
+                      (v) => v.skillId === "equip_serpent_spear"
+                    );
+                    if (!spearSpec) return null;
+                    const isSel =
+                      activeSkillMode?.skillId === "equip_serpent_spear";
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isSel) {
+                            setActiveSkillMode(null);
+                            setSelectedCardIds([]);
+                            setSelectedTargets([]);
+                            return;
+                          }
+                          setSelectedCardIds([]);
+                          setSelectedTargets([]);
+                          setActiveSkillMode({
+                            kind: "view_as",
+                            skillId: spearSpec.skillId,
+                            skillName: spearSpec.skillName,
+                            asKind: spearSpec.asKind,
+                            description: spearSpec.description,
+                            minCards: spearSpec.minCards,
+                            maxCards: spearSpec.maxCards,
+                            allowedCardIds: spearSpec.allowedCardIds,
+                            allowedTargets: spearSpec.allowedTargets,
+                          });
+                        }}
+                        title={spearSpec.description}
+                        className={`col-span-2 rounded border px-2 py-1.5 text-[10.5px] font-bold transition-all ${
+                          isSel
+                            ? "border-amber-300 bg-amber-400 text-black shadow"
+                            : "border-orange-400/70 bg-orange-950/55 text-orange-100 hover:bg-orange-900/70"
+                        }`}
+                      >
+                        ⚔ Trượng Bát Xà Mâu (2 lá → Sát)
+                      </button>
+                    );
+                  })()}
+
+                  {woodenOxMeta?.usable && selfPlayer && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const isSel = activeSkillMode?.kind === "wooden_ox";
+                        if (isSel) {
+                          setActiveSkillMode(null);
+                          setSelectedCardIds([]);
+                          setSelectedTargets([]);
+                          return;
+                        }
+                        setSelectedCardIds([]);
+                        setSelectedTargets([]);
+                        setActiveSkillMode({
+                          kind: "wooden_ox",
+                          skillId: "equip_wooden_ox",
+                          skillName: "Mộc Ngưu Lưu Mã",
+                          description:
+                            "Chọn 1 lá bài trên tay để đặt dưới Mộc Ngưu (có thể chọn thêm 1 người chơi có ô Bảo vật trống để chuyển Mộc Ngưu sang, hoặc bấm XÁC NHẬN luôn để giữ lại).",
+                          minCards: 1,
+                          maxCards: 1,
+                          allowedCardIds: selfPlayer.hand.map((c) => c.instanceId),
+                          allowedTargets: woodenOxMeta.transferableSeats,
+                        });
+                      }}
+                      title="Đặt 1 lá trên tay xuống dưới Mộc Ngưu Lưu Mã (và tùy chọn chuyển cho người chơi khác)"
+                      className={`col-span-2 rounded border px-2 py-1.5 text-[10.5px] font-bold transition-all ${
+                        activeSkillMode?.kind === "wooden_ox"
+                          ? "border-amber-300 bg-amber-400 text-black shadow"
+                          : "border-amber-400/70 bg-amber-950/60 text-amber-100 hover:bg-amber-900/75"
+                      }`}
+                    >
+                      📦 Cất bài Mộc Ngưu ({woodenOxMeta.storedCount}/5)
+                    </button>
+                  )}
+                </>
+              )}
+
               {allOwnSkills.map((sk) => {
                 const viewAsSpec = playViewAsSpecs.find(
                   (v) => v.skillId === sk.id
@@ -1422,12 +1651,14 @@ export function GameTable({
         />
       )}
 
-      {/* DISMANTLE MODAL (Quá Hà Sách Kiều) */}
+      {/* DISMANTLE / SNATCH MODAL (Quá Hà Sách Kiều / Thuận Thủ Khiên Dương) */}
       {isMyPrompt && prompt?.type === "choose_dismantle_card" && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-xl rounded-2xl border border-amber-400/50 bg-[#1a130e] p-5 shadow-2xl">
             <h3 className="text-base font-black text-amber-200">
-              [Quá Hà Sách Kiều] — Chọn 1 lá bài để bỏ
+              {prompt.meta?.mode === "obtain"
+                ? "[Thuận Thủ Khiên Dương] — Chọn 1 lá bài để thu lấy"
+                : "[Quá Hà Sách Kiều] — Chọn 1 lá bài để bỏ"}
             </h3>
             <p className="mt-1 text-xs text-stone-300">{prompt.message}</p>
 
@@ -1619,7 +1850,17 @@ export function GameTable({
         onActiveFlightCardsChange={setActiveFlightIds}
       />
 
-      {/* DRAWERS */}
+      {/* DRAWERS & ENCYCLOPEDIA / DISCARD MODALS */}
+      <PlayingDeckModal
+        open={deckOpen}
+        onClose={() => setDeckOpen(false)}
+        gameView={gameView}
+      />
+      <DiscardPileModal
+        open={discardOpen}
+        onClose={() => setDiscardOpen(false)}
+        discardPile={gameView.discardPile}
+      />
       <EventStackLog
         gameView={gameView}
         open={logOpen}

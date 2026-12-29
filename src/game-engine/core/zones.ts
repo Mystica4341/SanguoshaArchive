@@ -53,6 +53,7 @@ export function extractCardById(
       "armor",
       "horse_plus",
       "horse_minus",
+      "treasure",
     ];
     for (const slot of equipSlots) {
       const eq = player.equip[slot];
@@ -110,6 +111,23 @@ export function moveCardToLimbo(
   return card;
 }
 
+export function moveCardToSpecialPile(
+  state: GameState,
+  instanceId: string,
+  seatIndex: number,
+  pileKey: string
+): CardInstance | null {
+  const player = state.players[seatIndex];
+  if (!player) return null;
+  const card = extractCardById(state, instanceId);
+  if (!card) return null;
+  if (!player.specialPiles[pileKey]) {
+    player.specialPiles[pileKey] = [];
+  }
+  player.specialPiles[pileKey].push(card);
+  return card;
+}
+
 export function moveCardToTopOfDeck(
   state: GameState,
   instanceId: string
@@ -159,7 +177,8 @@ export function getPlayerZoneCardCount(
     (p.equip.weapon ? 1 : 0) +
     (p.equip.armor ? 1 : 0) +
     (p.equip.horse_plus ? 1 : 0) +
-    (p.equip.horse_minus ? 1 : 0);
+    (p.equip.horse_minus ? 1 : 0) +
+    (p.equip.treasure ? 1 : 0);
   return {
     hand: p.hand.length,
     equip,
@@ -190,6 +209,7 @@ export function verifyCardConservation(state: GameState): ZoneInvariantReport {
     if (p.equip.armor) track(p.equip.armor.instanceId);
     if (p.equip.horse_plus) track(p.equip.horse_plus.instanceId);
     if (p.equip.horse_minus) track(p.equip.horse_minus.instanceId);
+    if (p.equip.treasure) track(p.equip.treasure.instanceId);
     for (const c of p.judge) track(c.instanceId);
     for (const pile of Object.values(p.specialPiles)) {
       for (const c of pile) track(c.instanceId);

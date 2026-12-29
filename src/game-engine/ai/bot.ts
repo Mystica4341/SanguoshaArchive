@@ -82,11 +82,34 @@ export function chooseBotAction(
     };
   }
 
+  if (prompt.type === "choose_axe_discard") {
+    const allowed = prompt.allowedCardIds ?? [];
+    const targetSeat = (prompt.meta?.targetSeat as number | undefined) ?? -1;
+    const targetHp = state.players[targetSeat]?.hp ?? 3;
+    // Use [Quán Thạch Phủ] if enemy is low HP (<= 2) and bot has spare cards
+    if (allowed.length >= 2 && (targetHp <= 2 || bot.hand.length >= 4)) {
+      const nonPeach = allowed.filter((cid) => {
+        const c = bot.hand.find((h) => h.instanceId === cid);
+        return !c || c.kind !== "peach";
+      });
+      if (nonPeach.length >= 2) {
+        return {
+          type: "respond_cards",
+          seatIndex,
+          cardIds: nonPeach.slice(0, 2),
+        };
+      }
+    }
+    return { type: "respond_cards", seatIndex, cardIds: [], pass: true };
+  }
+
   if (prompt.type === "respond_nullification") {
     const targetSeat = (prompt.meta?.targetSeat as number | undefined) ?? -1;
     const currentlyCanceled = Boolean(prompt.meta?.currentlyCanceled);
     const scrollLabel = String(prompt.meta?.scrollLabel ?? "");
-    const isPositiveScroll = scrollLabel.includes("Vô Trung Sinh Hữu");
+    const isPositiveScroll =
+      scrollLabel.includes("Vô Trung Sinh Hữu") ||
+      scrollLabel.includes("Đào Viên Kết Nghĩa");
     const targetIsAlly = isAlly(state, seatIndex, targetSeat);
 
     const wantsEffectToHappen = isPositiveScroll ? targetIsAlly : !targetIsAlly;
@@ -108,7 +131,11 @@ export function chooseBotAction(
     if (allowed.length === 0) {
       return { type: "respond_cards", seatIndex, cardIds: [], pass: true };
     }
-    const realSlash = bot.hand.find(
+    const usableCards = [
+      ...bot.hand,
+      ...(bot.specialPiles.wooden_ox ?? []),
+    ];
+    const realSlash = usableCards.find(
       (c) => isSlashKind(c.kind) && allowed.includes(c.instanceId)
     );
     if (realSlash) {
@@ -119,18 +146,34 @@ export function chooseBotAction(
       };
     }
     const specs = (prompt.meta?.viewAsSpecs as ViewAsSpec[] | undefined) ?? [];
-    const firstSpec = specs[0];
-    if (firstSpec && firstSpec.allowedCardIds.length > 0) {
-      const safeId = firstSpec.allowedCardIds.find((cid) => {
-        const c = bot.hand.find((h) => h.instanceId === cid);
-        return c && c.kind !== "peach";
+    const singleSpec = specs.find((s) => s.minCards === 1);
+    if (singleSpec && singleSpec.allowedCardIds.length > 0) {
+      const safeId = singleSpec.allowedCardIds.find((cid) => {
+        const c = usableCards.find((h) => h.instanceId === cid);
+        return !c || c.kind !== "peach";
       });
       if (safeId) {
         return {
           type: "respond_cards",
           seatIndex,
           cardIds: [safeId],
-          viaSkillId: firstSpec.skillId,
+          viaSkillId: singleSpec.skillId,
+          asKind: "slash_normal",
+        };
+      }
+    }
+    const spearSpec = specs.find((s) => s.skillId === "equip_serpent_spear");
+    if (spearSpec && spearSpec.allowedCardIds.length >= 2) {
+      const nonPeach = spearSpec.allowedCardIds.filter((cid) => {
+        const c = usableCards.find((h) => h.instanceId === cid);
+        return !c || c.kind !== "peach";
+      });
+      if (nonPeach.length >= 2) {
+        return {
+          type: "respond_cards",
+          seatIndex,
+          cardIds: nonPeach.slice(0, 2),
+          viaSkillId: "equip_serpent_spear",
           asKind: "slash_normal",
         };
       }
@@ -296,8 +339,13 @@ export function chooseBotAction(
       };
     }
 
-    // 2. Equip unequipped Weapons / Armors / Horses first!
-    const equipCard = bot.hand.find((c) => {
+    const usableHand = [
+      ...bot.hand,
+      ...(bot.specialPiles.wooden_ox ?? []),
+    ];
+
+    // 2. Equip unequipped Weapons / Armors / Horses / Treasure first!
+    const equipCard = usableHand.find((c) => {
       const def = CARD_DEFINITIONS[c.kind];
       if (def.category !== "equipment" || !def.equipSlot) return false;
       return (
@@ -315,7 +363,7 @@ export function chooseBotAction(
     }
 
     // 3. Play [Vô Trung Sinh Hữu] immediately to draw 2 cards
-    const exNihilo = bot.hand.find(
+    const exNihilo = usableHand.find(
       (c) =>
         c.kind === "scroll_ex_nihilo" &&
         avail.playableCardIds.includes(c.instanceId)
@@ -329,8 +377,8 @@ export function chooseBotAction(
       };
     }
 
-    // 4. Heal self with Peach when wounded
-    const peachCard = bot.hand.find(
+    // 4. Heal self with Peach or [Đào Viên Kết Nghĩa] when wounded
+    const peachCard = usableHand.find(
       (c) => c.kind === "peach" && avail.playableCardIds.includes(c.instanceId)
     );
     if (peachCard && bot.hp < bot.hpMax) {
@@ -340,6 +388,33 @@ export function chooseBotAction(
         cardIds: [peachCard.instanceId],
         targetSeats: [seatIndex],
       };
+    }
+
+    const peachGarden = usableHand.find(
+      (c) =>
+        c.kind === "scroll_peach_garden" &&
+        avail.playableCardIds.includes(c.instanceId)
+    );
+    if (peachGarden) {
+      const targets = avail.cardTargets[peachGarden.instanceId] ?? [];
+      const woundedAllies = targets.filter(
+        (s) =>
+          isAlly(state, seatIndex, s) &&
+          state.players[s].hp < state.players[s].hpMax
+      ).length;
+      const woundedEnemies = targets.filter(
+        (s) =>
+          !isAlly(state, seatIndex, s) &&
+          state.players[s].hp < state.players[s].hpMax
+      ).length;
+      if (woundedAllies > 0 && woundedAllies >= woundedEnemies) {
+        return {
+          type: "play_card",
+          seatIndex,
+          cardIds: [peachGarden.instanceId],
+          targetSeats: targets,
+        };
+      }
     }
 
     // 5. Active skills: Thanh Nang / Khổ Nhục (when HP >= 3) / Hung Hoạch
@@ -410,8 +485,29 @@ export function chooseBotAction(
       }
     }
 
-    // 7. Play [Quá Hà Sách Kiều] or [Quyết Đấu] (if holding extra Slash) on enemy
-    const dismantleCard = bot.hand.find(
+    // 7. Play [Thuận Thủ Khiên Dương], [Quá Hà Sách Kiều], or [Quyết Đấu] on enemy
+    const snatchCard = usableHand.find(
+      (c) =>
+        c.kind === "scroll_snatch" &&
+        avail.playableCardIds.includes(c.instanceId)
+    );
+    if (snatchCard) {
+      const enemy = pickBestEnemy(
+        state,
+        seatIndex,
+        avail.cardTargets[snatchCard.instanceId] ?? []
+      );
+      if (enemy !== null) {
+        return {
+          type: "play_card",
+          seatIndex,
+          cardIds: [snatchCard.instanceId],
+          targetSeats: [enemy],
+        };
+      }
+    }
+
+    const dismantleCard = usableHand.find(
       (c) => c.kind === "dismantle" && avail.playableCardIds.includes(c.instanceId)
     );
     if (dismantleCard) {
@@ -484,22 +580,39 @@ export function chooseBotAction(
       };
     }
 
-    // 9. ViewAs skills
+    // 9. ViewAs skills (including 2-card [Trượng Bát Xà Mâu])
     for (const spec of avail.viewAsSpecs) {
       const enemy = pickBestEnemy(state, seatIndex, spec.allowedTargets);
       if (enemy === null) continue;
-      const safeCardId = spec.allowedCardIds.find((cid) => {
-        const c = bot.hand.find((h) => h.instanceId === cid);
+      const safeIds = spec.allowedCardIds.filter((cid) => {
+        const c = usableHand.find((h) => h.instanceId === cid);
         return c && c.kind !== "peach" && c.kind !== "scroll_nullification";
       });
-      if (safeCardId) {
+      if (safeIds.length >= spec.minCards) {
         return {
           type: "play_card",
           seatIndex,
-          cardIds: [safeCardId],
+          cardIds: safeIds.slice(0, spec.minCards),
           targetSeats: [enemy],
           asKind: spec.asKind,
           viaSkillId: spec.skillId,
+        };
+      }
+    }
+
+    // 10. Store a spare card under [Mộc Ngưu Lưu Mã] if over hand limit!
+    if (
+      bot.equip.treasure?.kind === "equip_wooden_ox" &&
+      (bot.skillUsesThisPhase["equip_wooden_ox"] ?? 0) < 1 &&
+      bot.hand.length > Math.max(1, bot.hp) &&
+      (bot.specialPiles.wooden_ox?.length ?? 0) < 5
+    ) {
+      const spare = bot.hand[bot.hand.length - 1];
+      if (spare) {
+        return {
+          type: "wooden_ox_action",
+          seatIndex,
+          cardId: spare.instanceId,
         };
       }
     }

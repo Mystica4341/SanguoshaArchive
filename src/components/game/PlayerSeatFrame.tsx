@@ -53,6 +53,7 @@ const EQUIP_SLOT_ORDER: Array<{ slot: EquipSlot; icon: string }> = [
   { slot: "armor", icon: "🛡" },
   { slot: "horse_minus", icon: "🐎-1" },
   { slot: "horse_plus", icon: "🐎+1" },
+  { slot: "treasure", icon: "📦" },
 ];
 
 function getHpOrbSrc(hp: number, hpMax: number): string {
@@ -445,6 +446,9 @@ export function PlayerSeatFrame({
                     <span className="truncate">
                       <span className="mr-1 opacity-80">{icon}</span>
                       {CARD_DEFINITIONS[eq.kind].name}
+                      {slot === "treasure" && player.woodenOxCount > 0
+                        ? ` (${player.woodenOxCount})`
+                        : ""}
                     </span>
                     <span
                       className={`ml-1 shrink-0 font-bold ${

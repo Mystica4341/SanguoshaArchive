@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Bot,
+  Layers,
   LogIn,
   Plus,
   RefreshCw,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import type { GameMode } from "@/game-engine";
 import { useGameSocket, usePlayerIdentity } from "@/lib/game-client";
+import { PlayingDeckModal } from "@/components/game/PlayingDeckModal";
 
 export default function PlayLobbyPage() {
   const router = useRouter();
@@ -39,6 +41,7 @@ export default function PlayLobbyPage() {
   const [debugMode, setDebugMode] = useState<boolean>(true);
   const [joinCode, setJoinCode] = useState("");
   const [guestNameInput, setGuestNameInput] = useState("");
+  const [deckOpen, setDeckOpen] = useState(false);
 
   useEffect(() => {
     if (identity) {
@@ -104,11 +107,19 @@ export default function PlayLobbyPage() {
               Tam Quốc Sát Online · Test Arena
             </h1>
             <p className="mt-1 text-xs text-stone-300 sm:text-sm">
-              Full Rules Engine · Skill Framework API · Phòng 2–8 người + Bot AI · Bộ bài Test v1 (Sát, Thiểm, Đào, Tửu, Quá Hà Sách Kiều)
+              Full Rules Engine · Skill Framework API · Phòng 2–8 người + Bot AI · Bộ bài 106 lá (Cơ bản, Cẩm nang, 5 ô Trang bị &amp; Bảo vật)
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setDeckOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-500/15 px-3.5 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-500/30 transition-colors"
+            >
+              <Layers className="h-4 w-4 text-amber-300" />
+              Kho Bài Đánh
+            </button>
             <div
               className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold ${
                 connected
@@ -467,6 +478,8 @@ export default function PlayLobbyPage() {
           </div>
         </div>
       </div>
+
+      <PlayingDeckModal open={deckOpen} onClose={() => setDeckOpen(false)} />
     </div>
   );
 }

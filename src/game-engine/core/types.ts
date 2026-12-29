@@ -13,22 +13,34 @@ export type CardKind =
   | "peach"
   | "alcohol"
   | "dismantle"
+  | "scroll_snatch"
   | "scroll_ex_nihilo"
   | "scroll_duel"
   | "scroll_savage"
   | "scroll_archery"
+  | "scroll_peach_garden"
   | "scroll_nullification"
   | "equip_crossbow"
   | "equip_qinggang"
+  | "equip_zhuque_fan"
+  | "equip_guanshi_axe"
+  | "equip_serpent_spear"
   | "equip_bagua"
   | "equip_renwang"
+  | "equip_vine_armor"
   | "equip_chitu"
-  | "equip_dilu";
+  | "equip_dilu"
+  | "equip_wooden_ox";
 
 export type CardCategory = "basic" | "scroll" | "equipment";
 export type DamageElement = "normal" | "fire" | "thunder";
 
-export type EquipSlot = "weapon" | "armor" | "horse_plus" | "horse_minus";
+export type EquipSlot =
+  | "weapon"
+  | "armor"
+  | "horse_plus"
+  | "horse_minus"
+  | "treasure";
 
 export type GuoZhanMarkerKind = "am_duong_ngu" | "tien_phong" | "chau_lien";
 
@@ -47,6 +59,11 @@ export interface CardDefinition {
   name: string;
   shortSubTitle?: string;
   category: CardCategory;
+  isDelayedScroll?: boolean;
+  packLabel: string;
+  timingLabel: string;
+  targetLabel: string;
+  effectLabel: string;
   element?: DamageElement;
   equipSlot?: EquipSlot;
   weaponRange?: number;
@@ -107,6 +124,7 @@ export interface EquipmentState {
   armor: CardInstance | null;
   horse_plus: CardInstance | null;
   horse_minus: CardInstance | null;
+  treasure: CardInstance | null;
 }
 
 export interface TempModifier {
@@ -212,7 +230,9 @@ export type ResolutionFrame =
       stage: "declared" | "resolve_targets" | "cleanup";
       targetNullifiedChecked?: boolean;
       nullified?: boolean;
+      fanTried?: boolean;
       baguaTried?: boolean;
+      axeTried?: boolean;
       dodged?: boolean;
       slashed?: boolean;
     }
@@ -262,6 +282,7 @@ export type ResolutionFrame =
       actorSeat: number;
       targetSeat: number;
       sourceCardIds: string[];
+      mode?: "discard" | "obtain";
     }
   | {
       kind: "trigger_queue";
@@ -292,6 +313,7 @@ export type PendingPromptType =
   | "discard_phase"
   | "confirm_skill"
   | "choose_dismantle_card"
+  | "choose_axe_discard"
   | "choose_cards_and_target"
   | "choose_option";
 
@@ -469,6 +491,12 @@ export type GameAction =
       optionId?: "draw" | "hand_limit" | "recover" | "peek";
       targetSeat?: number;
       slot?: "primary" | "deputy";
+    }
+  | {
+      type: "wooden_ox_action";
+      seatIndex: number;
+      cardId: string;
+      targetSeat?: number;
     }
   | {
       type: "reveal_general";

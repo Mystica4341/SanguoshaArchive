@@ -28,11 +28,11 @@ export const APP_CHANGELOG: ChangelogRelease[] = [
       },
       {
         category: "feature",
-        text: "Bổ sung bộ 4 ô Trang bị (Gia Cát Liên Nỏ, Thanh Hồng Kiếm, Bát Quái Trận, Nhân Vương Thuẫn, Xích Thố, Đích Lô), 5 Cẩm nang cổ điển (Vô Trung Sinh Hữu, Quyết Đấu, Nam Man Xâm Nhập, Vạn Tiễn Tề Phát, Vô Giải Khả Kích phản vô hiệu) và 3 tiêu ký Quốc Chiến tương tác (Âm Dương Ngư, Tiên Phong soi kín tướng, Châu Liên Hợp Bích).",
+        text: "Mở rộng bộ bài 106 lá với ảnh bài thật (23/25 loại), 5 ô Trang bị & Bảo vật (Gia Cát Liên Nỏ, Thanh Hồng Kiếm, Chu Tước Vũ Phiến, Quán Thạch Phủ, Trượng Bát Xà Mâu, Bát Quái Trận, Nhân Vương Thuẫn, Đằng Giáp, Xích Thố, Đích Lô, Mộc Ngưu Lưu Mã), 8 Cẩm nang (Quá Hà, Thuận Thủ, Vô Trung, Quyết Đấu, Nam Man, Vạn Tiễn, Đào Viên, Vô Giải Khả Kích) và 3 tiêu ký Quốc Chiến tương tác.",
       },
       {
         category: "ui",
-        text: "Nâng cấp khung tướng lớn hơn, bỏ footer thừa để tối đa diện tích chân dung (cắt gọn không dính khung kỹ năng và không watermark), hiển thị trang bị phủ gọn mép dưới, mặt lưng bài mới và hoạt ảnh thu lấy bài từ hàng giữa/tay người chơi.",
+        text: "Bổ sung Kho Bài Đánh (tra cứu luật, chất & điểm số, kiêm Đếm bài trực tiếp trong trận), cửa sổ Xem Chồng Bài Bỏ, hộp chứa bài Mộc Ngưu Lưu Mã, khung tướng to hơn không footer kèm chân dung cắt sạch không watermark và hoạt ảnh thu lấy bài từ hàng giữa/tay người chơi.",
       },
     ],
   },
