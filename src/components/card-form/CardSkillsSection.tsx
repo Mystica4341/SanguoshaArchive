@@ -254,6 +254,31 @@ export function CardSkillsSection({
     });
   };
 
+  const handleInsertSpecialChar = (
+    idx: number,
+    skillId: string,
+    token: string
+  ) => {
+    const el = skillTextareaRefs.current.get(skillId);
+    const curDesc = skills[idx]?.description ?? "";
+    const start = el ? el.selectionStart ?? curDesc.length : curDesc.length;
+    const end = el ? el.selectionEnd ?? start : start;
+    const nextDesc = curDesc.slice(0, start) + token + curDesc.slice(end);
+    const nextCursor = start + token.length;
+
+    updateSkill(idx, { description: nextDesc });
+    window.requestAnimationFrame(() => {
+      const box = skillTextareaRefs.current.get(skillId);
+      if (!box) return;
+      box.focus();
+      try {
+        box.setSelectionRange(nextCursor, nextCursor);
+      } catch {
+        // Ignore
+      }
+    });
+  };
+
   // Detect all external »Skill Name« references across skill descriptions (excluding self skills & mechanic keywords)
   const externalSkillRefs = useMemo(() => {
     const { guillemetMap } = buildSpecialKeywordLookup(skillTaxonomy);
@@ -517,14 +542,35 @@ export function CardSkillsSection({
                       Hoàn tác
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => handleInsertGuillemets(idx, skill.id)}
-                    className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-xs font-bold text-rose-300 hover:bg-rose-500/20 cursor-pointer"
-                    title="Chèn ngoặc liên kết kỹ năng »...« (bôi đen tên kỹ năng trước để bọc nhanh)"
-                  >
-                    »«
-                  </button>
+                  <div className="inline-flex items-center gap-1">
+                    {(
+                      [
+                        { label: "≤", token: "≤", title: "Chèn ký tự nhỏ hơn hoặc bằng (≤)" },
+                        { label: "≥", token: "≥", title: "Chèn ký tự lớn hơn hoặc bằng (≥)" },
+                        { label: "•", token: "• ", title: "Chèn dấu đầu dòng hạng mục (• )" },
+                      ] as const
+                    ).map((item) => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        onClick={() =>
+                          handleInsertSpecialChar(idx, skill.id, item.token)
+                        }
+                        className="inline-flex items-center justify-center rounded-md border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-xs font-bold text-sky-300 hover:bg-sky-500/20 cursor-pointer"
+                        title={item.title}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => handleInsertGuillemets(idx, skill.id)}
+                      className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-xs font-bold text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                      title="Chèn ngoặc liên kết kỹ năng »...« (bôi đen tên kỹ năng trước để bọc nhanh)"
+                    >
+                      »«
+                    </button>
+                  </div>
                   <button
                     type="button"
                     disabled={

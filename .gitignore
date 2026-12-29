@@ -15,6 +15,13 @@
 # local personal docs
 /MAINTENANCE.md
 
+# local assets and agent skills
+/Assets/
+/Assests/
+/.agents/
+/.claude/
+/skills-lock.json
+
 # next.js
 /.next/
 /.next-verify/

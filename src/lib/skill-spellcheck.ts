@@ -403,18 +403,32 @@ const COMPILED_BRACKET_TERMS = Array.from(
 ).map((name) => {
   const lower = name.toLowerCase();
   const stripped = stripAllAccents(lower);
+  const wordsStripped = stripped.split(/\s+/).filter(Boolean);
   return {
     canonical: name,
     lower,
     stripped,
+    wordsStripped,
     compactStripped: stripped.replace(/\s+/g, ""),
-    wordCount: name.trim().split(/\s+/).length,
+    wordCount: wordsStripped.length,
     isContextSensitive: CONTEXT_SENSITIVE_BRACKET_TERMS.has(stripped),
   };
 });
 
 const BRACKET_TERM_BY_COMPACT_STRIPPED = new Map(
   COMPILED_BRACKET_TERMS.map((entry) => [entry.compactStripped, entry])
+);
+
+const BRACKET_MULTIWORD_BY_STRIPPED = new Map(
+  COMPILED_BRACKET_TERMS.filter((entry) => entry.wordCount >= 2).map((entry) => [
+    entry.stripped,
+    entry,
+  ])
+);
+
+const MAX_BRACKET_TERM_WORDS = Math.max(
+  2,
+  ...COMPILED_BRACKET_TERMS.map((entry) => entry.wordCount)
 );
 
 const BARE_CARD_TERM_RE: RegExp | null = (() => {
@@ -451,6 +465,62 @@ function isTitleCasedPhrase(phrase: string): boolean {
   });
 }
 
+function passesBareCardGuards(
+  entry: (typeof COMPILED_BRACKET_TERMS)[number],
+  rawMatch: string,
+  start: number,
+  beforeSlice: string,
+  afterSlice: string
+): boolean {
+  // Explicit negative guards for common Vietnamese prose & Sanguosha terms
+  if (entry.stripped === "am duong ngu") {
+    if (/[+-]?\s*(?:0?[.,]5|½)\s*$/u.test(beforeSlice)) return false;
+  }
+  if (entry.stripped === "sat") {
+    if (/^\s+thương(?![\p{L}\p{N}])/iu.test(afterSlice)) return false;
+    if (/(?:tá\s+đao|truy|đồ|tự)\s+$/iu.test(beforeSlice)) return false;
+  }
+  if (entry.stripped === "trang bi") {
+    if (
+      /(?:khu|khu\s+vực|ô|vùng|được|đã|chưa|không|tự|đang|khi|để|có\s+thể|bạn|họ)\s+$/iu.test(
+        beforeSlice
+      )
+    ) {
+      return false;
+    }
+    if (
+      /^\s+(?:lá|nó|lên|vào|cho|1|2|X|bài)(?![\p{L}\p{N}])/iu.test(afterSlice)
+    ) {
+      return false;
+    }
+  }
+  if (entry.stripped === "co ban") {
+    if (/về\s+$/iu.test(beforeSlice)) return false;
+    // Prevent accent-stripped match on ordinary Vietnamese "có bạn" / "có bàn"
+    if (/^c[óòỏõọ]\s+/iu.test(rawMatch) || /\sb[ạáàảã]n$/iu.test(rawMatch)) {
+      return false;
+    }
+  }
+  if (entry.stripped === "dao") {
+    if (/^\s+(?:viên|cương)(?![\p{L}\p{N}])/iu.test(afterSlice)) return false;
+  }
+  if (entry.stripped === "thiem") {
+    if (/^\s+điện(?![\p{L}\p{N}])/iu.test(afterSlice)) return false;
+  }
+
+  // Context-sensitive short/type terms require card-context preceding word OR Title Case
+  if (entry.isContextSensitive) {
+    const hasCardContext = BARE_CARD_PRECEDING_CONTEXT_RE.test(beforeSlice);
+    const atSentenceStart =
+      start === 0 || /(?:^|[.!?\n])\s*$/.test(beforeSlice);
+    const isProperTitleCase =
+      isTitleCasedPhrase(rawMatch) && !atSentenceStart;
+    if (!hasCardContext && !isProperTitleCase) return false;
+  }
+
+  return true;
+}
+
 function matchCompiledBracketTerm(
   inner: string
 ): { canonical: string; exact: boolean; exactStripped: boolean; sim: number } | null {
@@ -459,7 +529,8 @@ function matchCompiledBracketTerm(
   const innerLower = trimmed.toLowerCase();
   const innerStripped = stripAllAccents(innerLower);
   const innerCompact = innerStripped.replace(/\s+/g, "");
-  const innerWords = trimmed.split(/\s+/).length;
+  const innerWordsArr = innerStripped.split(/\s+/).filter(Boolean);
+  const innerWords = innerWordsArr.length;
 
   let bestCard: {
     canonical: string;
@@ -484,7 +555,23 @@ function matchCompiledBracketTerm(
     // Skip very short 1-word non-stripped-exact matches (prevents snapping unrelated 1-word tokens)
     if (innerWords === 1 && trimmed.length <= 4) continue;
 
-    const maxDist = Math.min(2.0, Math.max(1.0, entry.canonical.length * 0.22));
+    // For longer bracketed card names (>= 3 words), if at least half the words match
+    // exactly (accent-stripped) in the same positions (e.g. "[Vô ẢI KHẢ KHÍ]" -> "[Vô Giải Khả Kích]"),
+    // allow a wider OCR edit budget so heavy OCR drops inside [...] are still caught reliably.
+    let exactPosWords = 0;
+    if (entry.wordCount >= 3) {
+      for (let k = 0; k < entry.wordCount; k++) {
+        if (innerWordsArr[k] === entry.wordsStripped[k]) exactPosWords++;
+      }
+    }
+    const strongMultiWordAnchor =
+      entry.wordCount >= 3 && exactPosWords >= Math.ceil(entry.wordCount / 2);
+
+    const maxDist = strongMultiWordAnchor
+      ? Math.min(5.5, Math.max(2.5, entry.canonical.length * 0.36))
+      : Math.min(2.0, Math.max(1.0, entry.canonical.length * 0.22));
+    const minSim = strongMultiWordAnchor ? 0.64 : 0.78;
+
     const dist = ocrEditDistanceFast(
       innerLower,
       innerStripped,
@@ -497,7 +584,7 @@ function matchCompiledBracketTerm(
       0,
       1 - dist / Math.max(trimmed.length, entry.canonical.length)
     );
-    if (sim >= 0.78 && (!bestCard || sim > bestCard.sim)) {
+    if (sim >= minSim && (!bestCard || sim > bestCard.sim)) {
       bestCard = {
         canonical: entry.canonical,
         exact: false,
@@ -1135,48 +1222,8 @@ export function checkSkillText(
         const beforeSlice = text.slice(Math.max(0, start - 36), start);
         const afterSlice = text.slice(end, Math.min(text.length, end + 28));
 
-        // Explicit negative guards for common Vietnamese prose & Sanguosha terms
-        if (entry.stripped === "am duong ngu") {
-          if (/[+-]?\s*(?:0?[.,]5|½)\s*$/u.test(beforeSlice)) continue;
-        }
-        if (entry.stripped === "sat") {
-          if (/^\s+thương(?![\p{L}\p{N}])/iu.test(afterSlice)) continue;
-          if (/(?:tá\s+đao|truy|đồ|tự)\s+$/iu.test(beforeSlice)) continue;
-        }
-        if (entry.stripped === "trang bi") {
-          if (
-            /(?:khu|khu\s+vực|ô|vùng|được|đã|chưa|không|tự|đang|khi|để|có\s+thể|bạn|họ)\s+$/iu.test(
-              beforeSlice
-            )
-          ) {
-            continue;
-          }
-          if (
-            /^\s+(?:lá|nó|lên|vào|cho|1|2|X|bài)(?![\p{L}\p{N}])/iu.test(
-              afterSlice
-            )
-          ) {
-            continue;
-          }
-        }
-        if (entry.stripped === "co ban") {
-          if (/về\s+$/iu.test(beforeSlice)) continue;
-        }
-        if (entry.stripped === "dao") {
-          if (/^\s+(?:viên|cương)(?![\p{L}\p{N}])/iu.test(afterSlice)) continue;
-        }
-        if (entry.stripped === "thiem") {
-          if (/^\s+điện(?![\p{L}\p{N}])/iu.test(afterSlice)) continue;
-        }
-
-        // Context-sensitive short/type terms require card-context preceding word OR Title Case
-        if (entry.isContextSensitive) {
-          const hasCardContext = BARE_CARD_PRECEDING_CONTEXT_RE.test(beforeSlice);
-          const atSentenceStart =
-            start === 0 || /(?:^|[.!?\n])\s*$/.test(beforeSlice);
-          const isProperTitleCase =
-            isTitleCasedPhrase(rawMatch) && !atSentenceStart;
-          if (!hasCardContext && !isProperTitleCase) continue;
+        if (!passesBareCardGuards(entry, rawMatch, start, beforeSlice, afterSlice)) {
+          continue;
         }
 
         addIssue({
@@ -1188,6 +1235,57 @@ export function checkSkillText(
           confidence: 0.83,
           reason: `Bọc ngoặc vuông cho tên bài / loại bài / tiêu ký: [${entry.canonical}]`,
         });
+      }
+    }
+
+    // PASS 1A-4: Accent-insensitive O(1) n-gram lookup for bare multi-word card names / types / markers
+    // Catches OCR accent slips outside brackets like "Phong Cu" -> "[Phòng Cụ]",
+    // "Bát Quải Trân" -> "[Bát Quái Trận]" while preserving all Vietnamese context guards.
+    if (tokens.length >= 2) {
+      for (let i = 0; i < tokens.length; i++) {
+        const maxLenHere = Math.min(MAX_BRACKET_TERM_WORDS, tokens.length - i);
+        for (let len = maxLenHere; len >= 2; len--) {
+          const firstTok = tokens[i];
+          const lastTok = tokens[i + len - 1];
+          const start = firstTok.start;
+          const end = lastTok.end;
+          if (isRangeOccupied(occupied, start, end)) continue;
+          if (isRangeOccupied(bracketProtectedRanges, start, end)) continue;
+
+          const slice = text.slice(start, end);
+          if (/[.;:\n\[\]»«()<>\/]/.test(slice)) continue;
+          const prevChar = start > 0 ? text[start - 1] : "";
+          const nextChar = end < text.length ? text[end] : "";
+          if (prevChar === "[" || nextChar === "]") continue;
+
+          let strippedKey = tokens[i].stripped;
+          for (let k = 1; k < len; k++) {
+            strippedKey += " " + tokens[i + k].stripped;
+          }
+          const entry = BRACKET_MULTIWORD_BY_STRIPPED.get(strippedKey);
+          if (!entry) continue;
+
+          const beforeSlice = text.slice(Math.max(0, start - 36), start);
+          const afterSlice = text.slice(end, Math.min(text.length, end + 28));
+          if (!passesBareCardGuards(entry, slice, start, beforeSlice, afterSlice)) {
+            continue;
+          }
+
+          const hasAccentSlip = slice.toLowerCase() !== entry.lower;
+          addIssue({
+            start,
+            end,
+            original: slice,
+            suggestion: `[${entry.canonical}]`,
+            kind: "card_name",
+            confidence: hasAccentSlip ? 0.91 : 0.83,
+            reason: hasAccentSlip
+              ? `Sửa chính tả & bọc ngoặc vuông: [${entry.canonical}]`
+              : `Bọc ngoặc vuông cho tên bài / loại bài / tiêu ký: [${entry.canonical}]`,
+          });
+          i += len - 1;
+          break;
+        }
       }
     }
 
