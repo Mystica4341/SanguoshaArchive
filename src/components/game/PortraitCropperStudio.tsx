@@ -712,9 +712,9 @@ export function PortraitCropperStudio() {
                             }}
                             className="absolute cursor-move border-2 border-amber-300 shadow-[0_0_0_1px_rgba(0,0,0,0.9)]"
                           >
-                            {/* Center Safe-Zone Guide for Narrow GuoZhan Half-Portrait (~58% width) */}
+                            {/* Center Safe-Zone Guide for Narrow GuoZhan Half-Portrait (78/150 = 52% width) */}
                             <div
-                              className="pointer-events-none absolute inset-y-0 left-[21%] right-[21%] border-x border-dashed border-cyan-300/80"
+                              className="pointer-events-none absolute inset-y-0 left-[24%] right-[24%] border-x border-dashed border-cyan-300/80"
                               title="Vùng hiển thị chính giữa của nửa khung Quốc Chiến"
                             />
                             {/* Rule-of-thirds eye line */}
@@ -790,18 +790,18 @@ export function PortraitCropperStudio() {
             {activeItem && (
               <div className="space-y-4">
                 <h3 className="text-xs font-black uppercase tracking-widest text-amber-300">
-                  XEM TRƯỚC TRỰC TIẾP (3 KHUNG)
+                  XEM TRƯỚC TRỰC TIẾP (KHÔNG ÉP TỈ LỆ)
                 </h3>
 
-                {/* 1. GuoZhan Narrow Half-Frame Preview */}
+                {/* 1. GuoZhan Narrow Half-Frame Preview (78x200 clipping a true 3:4 150x200 image, 0% distortion!) */}
                 <div className="space-y-1.5">
                   <p className="text-[11px] font-semibold text-stone-300">
                     1. Nửa khung Quốc Chiến (Chủ / Phó)
                   </p>
                   <div className="flex items-center gap-3">
-                    <div className="relative h-[200px] w-[78px] overflow-hidden rounded-lg border-2 border-amber-400/70 bg-black shadow-lg">
+                    <div className="relative h-[200px] w-[78px] shrink-0 overflow-hidden rounded-lg border-2 border-amber-400/70 bg-black shadow-lg">
                       {activeImageSrc && (
-                        <div className="absolute inset-y-0 left-[-36%] right-[-36%] overflow-hidden">
+                        <div className="absolute inset-y-0 left-1/2 w-[150px] -translate-x-1/2 overflow-hidden">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={activeImageSrc}

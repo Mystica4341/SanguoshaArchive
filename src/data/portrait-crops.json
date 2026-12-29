@@ -1,3 +1,11 @@
 {
-  "crops": {}
+  "crops": {
+    "gz_cao_cao": {
+      "leftPct": 0.2867,
+      "topPct": 0.137,
+      "widthPct": 0.4508,
+      "heightPct": 0.44,
+      "updatedAt": 1798556802261
+    }
+  }
 }
