@@ -208,13 +208,7 @@ export async function loadOfficialGeneralCatalog(
         const variantId = idx === 0 ? base.id : `${base.id}_v${idx + 1}`;
         const preCropped =
           idx === 0 ? resolvePreCroppedPortraitUrl(base.id) : null;
-        const primaryImg =
-          row.images?.find((img) => img.is_primary) ?? row.images?.[0];
-        const imageUrl =
-          preCropped ??
-          (primaryImg
-            ? `/api/game/portrait/${row.id}/${encodeURIComponent(primaryImg.id)}`
-            : null);
+        const imageUrl = preCropped;
         const secondaryFaction = mapFactionSlug(
           row.secondary_faction?.slug ?? row.secondary_faction?.name
         );

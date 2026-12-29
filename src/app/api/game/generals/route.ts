@@ -146,14 +146,7 @@ export async function GET() {
         return preCropped ? { ...base, imageUrl: preCropped } : base;
       }
 
-      const primaryImg =
-        primaryMatch.images?.find((img) => img.is_primary) ??
-        primaryMatch.images?.[0];
-      const imageUrl =
-        preCropped ??
-        (primaryImg
-          ? `/api/game/portrait/${primaryMatch.id}/${encodeURIComponent(primaryImg.id)}`
-          : null);
+      const imageUrl = preCropped;
       const secondaryFaction = mapFactionSlug(
         primaryMatch.secondary_faction?.slug ??
           primaryMatch.secondary_faction?.name
