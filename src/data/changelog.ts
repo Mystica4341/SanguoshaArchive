@@ -28,7 +28,7 @@ export const APP_CHANGELOG: ChangelogRelease[] = [
       },
       {
         category: "feature",
-        text: "Mở rộng bộ bài 106 lá với ảnh bài thật (23/25 loại), 5 ô Trang bị & Bảo vật (Gia Cát Liên Nỏ, Thanh Hồng Kiếm, Chu Tước Vũ Phiến, Quán Thạch Phủ, Trượng Bát Xà Mâu, Bát Quái Trận, Nhân Vương Thuẫn, Đằng Giáp, Xích Thố, Đích Lô, Mộc Ngưu Lưu Mã), 8 Cẩm nang (Quá Hà, Thuận Thủ, Vô Trung, Quyết Đấu, Nam Man, Vạn Tiễn, Đào Viên, Vô Giải Khả Kích) và 3 tiêu ký Quốc Chiến tương tác.",
+        text: "Mở rộng bộ bài 110 lá với 100% ảnh bài thật (31/31 loại), 5 ô Trang bị & Bảo vật (5 Vũ khí, 3 Phòng cụ, trọn bộ 8 Chiến mã -1/+1: Xích Thố, Đại Uyển, Tử Tuynh, Kinh Phàm, Đích Lô, Tuyệt Ảnh, Trảo Hoàng Phi Điện, Hoa Lư và Bảo vật Mộc Ngưu Lưu Mã), 8 Cẩm nang và 3 tiêu ký Quốc Chiến tương tác.",
       },
       {
         category: "ui",

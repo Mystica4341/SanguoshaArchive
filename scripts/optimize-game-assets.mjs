@@ -39,6 +39,14 @@ const JOBS = [
   { src: "Nhan Vuong Thuan.png", out: path.join(OUT_CARDS_DIR, "nhan-vuong-thuan.webp"), width: 320, quality: 86 },
   { src: "Dang Giap.png", out: path.join(OUT_CARDS_DIR, "dang-giap.webp"), width: 320, quality: 86 },
   { src: "Moc Nguu Luu Ma.png", out: path.join(OUT_CARDS_DIR, "moc-nguu-luu-ma.webp"), width: 320, quality: 86 },
+  { src: "Xinh Tho.png", out: path.join(OUT_CARDS_DIR, "xich-tho.webp"), width: 320, quality: 86 },
+  { src: "Dai Uyen.png", out: path.join(OUT_CARDS_DIR, "dai-uyen.webp"), width: 320, quality: 86 },
+  { src: "Tu Tuynh.png", out: path.join(OUT_CARDS_DIR, "tu-tuynh.webp"), width: 320, quality: 86 },
+  { src: "Kinh Pham.png", out: path.join(OUT_CARDS_DIR, "kinh-pham.webp"), width: 320, quality: 86 },
+  { src: "Dich Lo.png", out: path.join(OUT_CARDS_DIR, "dich-lo.webp"), width: 320, quality: 86 },
+  { src: "Tuyet Anh.png", out: path.join(OUT_CARDS_DIR, "tuyet-anh.webp"), width: 320, quality: 86 },
+  { src: "Trao Hoanh Phi Dien.png", out: path.join(OUT_CARDS_DIR, "trao-hoang-phi-dien.webp"), width: 320, quality: 86 },
+  { src: "Hoa Lu.png", out: path.join(OUT_CARDS_DIR, "hoa-lu.webp"), width: 320, quality: 86 },
 ];
 
 let totalSrc = 0;

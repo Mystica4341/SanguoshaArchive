@@ -108,7 +108,7 @@ export default function PlayLobbyPage() {
               Tam Quốc Sát Online · Test Arena
             </h1>
             <p className="mt-1 text-xs text-stone-300 sm:text-sm">
-              Full Rules Engine · Skill Framework API · Phòng 2–8 người + Bot AI · Bộ bài 106 lá (Cơ bản, Cẩm nang, 5 ô Trang bị &amp; Bảo vật)
+              Full Rules Engine · Skill Framework API · Phòng 2–8 người + Bot AI · Bộ bài 110 lá (Cơ bản, Cẩm nang, 5 ô Trang bị, 8 Chiến mã &amp; Bảo vật)
             </p>
           </div>
 

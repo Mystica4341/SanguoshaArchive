@@ -117,7 +117,13 @@ const ALL_CARD_KINDS = [
   "equip_renwang",
   "equip_vine_armor",
   "equip_chitu",
+  "equip_dayuan",
+  "equip_zixing",
+  "equip_jingfan",
   "equip_dilu",
+  "equip_jueying",
+  "equip_zhuahuang",
+  "equip_hualiu",
   "equip_wooden_ox",
 ] as const;
 
