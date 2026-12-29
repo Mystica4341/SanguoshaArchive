@@ -27,6 +27,18 @@ const roboto = localFont({
   display: "swap",
 });
 
+const uvnButLong2 = localFont({
+  src: [
+    {
+      path: "../assets/fonts/UVN-But-Long-2.ttf",
+      weight: "400",
+      style: "normal",
+    },
+  ],
+  variable: "--font-card-calligraphy",
+  display: "swap",
+});
+
 const SITE_TITLE = "Tam Quốc Sát Archive — Kho Lưu Trữ & Wiki Thẻ Bài";
 const SITE_DESC =
   "Thư viện lưu trữ, phân loại thế lực & pack, so sánh biến thể tướng, wiki cộng đồng và công cụ OCR cho thẻ bài Tam Quốc Sát.";
@@ -59,7 +71,7 @@ export default async function RootLayout({
 
   return (
     <html lang="vi" className="dark" suppressHydrationWarning>
-      <body className={`${roboto.variable} antialiased`}>
+      <body className={`${roboto.variable} ${uvnButLong2.variable} antialiased`}>
         <ThemeProvider>
           <AppShell
             navbar={<Navbar profile={profile} supabaseReady={supabaseReady} />}

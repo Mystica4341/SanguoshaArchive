@@ -71,6 +71,10 @@ body {
   letter-spacing: -0.01em;
 }
 
+.font-card-calligraphy {
+  font-family: var(--font-card-calligraphy), var(--font-sans), sans-serif;
+}
+
 .surface-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);

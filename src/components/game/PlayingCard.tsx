@@ -8,6 +8,10 @@ import {
   getCardColor,
 } from "@/game-engine";
 import { gameAssetUrl } from "@/lib/game-assets";
+import {
+  useCardTitleLayouts,
+  type CardTitleLayoutSpec,
+} from "@/lib/card-title-layout";
 
 interface PlayingCardProps {
   card: CardInstance;
@@ -167,6 +171,39 @@ function ParchmentCardFace({
   );
 }
 
+export function CardCalligraphyTitle({
+  spec,
+}: {
+  spec: CardTitleLayoutSpec;
+}) {
+  return (
+    <div
+      className="pointer-events-none absolute z-15 flex flex-col justify-start select-none text-[#16100a]"
+      style={{
+        top: `${spec.topPct}%`,
+        left: `${spec.leftPct}%`,
+        width: `${spec.widthPct}%`,
+        textAlign: spec.align,
+      }}
+    >
+      <div
+        className="font-card-calligraphy tracking-tight"
+        style={{
+          fontSize: `${spec.fontSizeCqw}cqw`,
+          lineHeight: spec.lineHeight,
+          textShadow: "0 1px 0 rgba(255,250,238,0.65)",
+        }}
+      >
+        {spec.lines.map((line, i) => (
+          <div key={i} className="whitespace-nowrap">
+            {line}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function PlayingCard({
   card,
   size = "md",
@@ -183,6 +220,11 @@ export function PlayingCard({
   const rank = formatRank(card.rank);
   const suitSymbol = formatSuitSymbol(card.suit);
   const isRed = color === "red";
+  const titleLayouts = useCardTitleLayouts();
+  const titleSpec =
+    titleLayouts.enabled && def.imagePath
+      ? titleLayouts.cards[card.kind]
+      : undefined;
 
   return (
     <button
@@ -191,6 +233,7 @@ export function PlayingCard({
       onClick={onClick}
       disabled={!onClick}
       title={`${def.name} [${suitSymbol}${rank}] — ${def.description}`}
+      style={{ containerType: "inline-size" }}
       className={`group relative select-none overflow-hidden rounded-lg border text-left transition-all duration-150 ${SIZE_CLASSES[size]} ${
         selected
           ? "-translate-y-4 border-amber-300 ring-2 ring-amber-400/90 shadow-[0_12px_28px_rgba(251,191,36,0.45)] z-20"
@@ -211,6 +254,9 @@ export function PlayingCard({
       ) : (
         <ParchmentCardFace def={def} size={size} />
       )}
+
+      {/* Dynamic UVN But Long 2 Calligraphy Title (for textless Scroll/Equipment cards) */}
+      {titleSpec && <CardCalligraphyTitle spec={titleSpec} />}
 
       {/* Dynamic Suit & Rank Badge (Top-Left — crisp, large & readable at a glance) */}
       <div

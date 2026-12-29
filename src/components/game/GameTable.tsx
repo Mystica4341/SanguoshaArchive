@@ -854,11 +854,11 @@ export function GameTable({
           <button
             type="button"
             onClick={() => setDeckOpen(true)}
-            title="Xem danh sách toàn bộ bài đánh & bộ đếm bài live"
+            title="Xem danh sách Tướng, toàn bộ Bài đánh & bộ đếm bài live"
             className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-black/55 px-2.5 py-1.5 text-xs font-bold text-amber-200 backdrop-blur-sm hover:bg-stone-800"
           >
             <Layers className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Kho Bài</span>
+            <span className="hidden sm:inline">Kho Tướng &amp; Bài</span>
           </button>
 
           <button

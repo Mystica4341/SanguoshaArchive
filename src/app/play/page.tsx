@@ -118,7 +118,7 @@ export default function PlayLobbyPage() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-500/15 px-3.5 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-500/30 transition-colors"
             >
               <Layers className="h-4 w-4 text-amber-300" />
-              Kho Bài Đánh
+              Kho Tướng &amp; Bài
             </button>
             <div
               className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold ${

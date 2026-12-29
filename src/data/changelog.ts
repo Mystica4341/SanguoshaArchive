@@ -32,7 +32,7 @@ export const APP_CHANGELOG: ChangelogRelease[] = [
       },
       {
         category: "ui",
-        text: "Bổ sung Kho Bài Đánh (tra cứu luật, chất & điểm số, kiêm Đếm bài trực tiếp trong trận), cửa sổ Xem Chồng Bài Bỏ, hộp chứa bài Mộc Ngưu Lưu Mã, khung tướng to hơn không footer kèm chân dung cắt sạch không watermark và hoạt ảnh thu lấy bài từ hàng giữa/tay người chơi.",
+        text: "Bổ sung Kho Tướng & Bài (24 tướng có nút nghe thử giọng kỹ năng + 106 lá bài đánh kiêm Đếm bài trực tiếp), nhúng font thư pháp UVN Bút Lông 2 tự căn chữ trên bài kèm trình chỉnh tay trực quan, cửa sổ Xem Chồng Bài Bỏ, hộp chứa bài Mộc Ngưu Lưu Mã, khung tướng to hơn không footer kèm chân dung cắt sạch không watermark và hoạt ảnh thu lấy bài từ hàng giữa/tay người chơi.",
       },
     ],
   },
