@@ -1,0 +1,305 @@
+"use client";
+
+import type { CardDefinition, CardInstance } from "@/game-engine";
+import {
+  CARD_DEFINITIONS,
+  formatRank,
+  formatSuitSymbol,
+  getCardColor,
+} from "@/game-engine";
+import { gameAssetUrl } from "@/lib/game-assets";
+
+interface PlayingCardProps {
+  card: CardInstance;
+  size?: "sm" | "md" | "lg";
+  selected?: boolean;
+  playable?: boolean;
+  dimmed?: boolean;
+  badgeText?: string;
+  subBadgeText?: string;
+  onClick?: () => void;
+  dataCardAnchor?: string;
+}
+
+const SIZE_CLASSES = {
+  sm: "w-[74px] h-[102px]",
+  md: "w-[96px] h-[132px]",
+  lg: "w-[112px] h-[154px]",
+};
+
+function ParchmentEmblem({ def }: { def: CardDefinition }) {
+  if (def.equipSlot === "weapon") {
+    return (
+      <svg viewBox="0 0 48 48" className="h-9 w-9 text-[#5a2b16]" fill="none">
+        <path
+          d="M36 6L42 12L21 33L15 27L36 6Z"
+          fill="currentColor"
+          fillOpacity="0.18"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M12 24L24 36M14 34L8 40"
+          stroke="currentColor"
+          strokeWidth="2.8"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  if (def.equipSlot === "armor") {
+    return (
+      <svg viewBox="0 0 48 48" className="h-9 w-9 text-[#1e3a5f]" fill="none">
+        <path
+          d="M24 6L38 12V24C38 33 31 39 24 42C17 39 10 33 10 24V12L24 6Z"
+          fill="currentColor"
+          fillOpacity="0.16"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+        />
+        <circle cx="24" cy="23" r="6" stroke="currentColor" strokeWidth="2" />
+      </svg>
+    );
+  }
+  if (def.equipSlot === "horse_minus" || def.equipSlot === "horse_plus") {
+    const isMinus = def.equipSlot === "horse_minus";
+    return (
+      <div className="flex flex-col items-center leading-none">
+        <span
+          className={`font-serif text-2xl font-black ${
+            isMinus ? "text-red-800" : "text-emerald-900"
+          }`}
+        >
+          {isMinus ? "-1" : "+1"}
+        </span>
+        <span className="mt-0.5 text-[9px] font-bold uppercase tracking-wider text-stone-700">
+          {isMinus ? "Tấn công" : "Phòng thủ"}
+        </span>
+      </div>
+    );
+  }
+  // Scroll emblem
+  return (
+    <svg viewBox="0 0 48 48" className="h-9 w-9 text-[#6b3c10]" fill="none">
+      <rect
+        x="10"
+        y="9"
+        width="28"
+        height="30"
+        rx="4"
+        fill="currentColor"
+        fillOpacity="0.14"
+        stroke="currentColor"
+        strokeWidth="2.3"
+      />
+      <path
+        d="M16 17H32M16 24H32M16 31H25"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function ParchmentCardFace({
+  def,
+  size,
+}: {
+  def: CardDefinition;
+  size: "sm" | "md" | "lg";
+}) {
+  const accentBorder =
+    def.category === "equipment"
+      ? def.equipSlot === "weapon"
+        ? "border-[#8b3a1e]/55"
+        : def.equipSlot === "armor"
+          ? "border-[#1f4e78]/55"
+          : "border-[#2e6b4e]/55"
+      : "border-[#7c5318]/55";
+
+  const categoryTag =
+    def.equipSlot === "weapon"
+      ? `Vũ khí · Tầm ${def.weaponRange ?? 1}`
+      : def.equipSlot === "armor"
+        ? "Phòng cụ"
+        : def.equipSlot === "horse_minus"
+          ? "Chiến mã -1"
+          : def.equipSlot === "horse_plus"
+            ? "Chiến mã +1"
+            : def.kind === "scroll_nullification"
+              ? "Cẩm nang · Phản chế"
+              : "Cẩm nang";
+
+  return (
+    <div className="relative flex h-full w-full flex-col justify-between bg-gradient-to-b from-[#efe5cd] via-[#e2d2b0] to-[#c9b288] p-1.5 text-stone-900">
+      {/* Subtle vintage double ink frame */}
+      <div
+        className={`pointer-events-none absolute inset-1 rounded-[5px] border ${accentBorder}`}
+      />
+      <div className="pointer-events-none absolute inset-[6px] rounded-[3px] border border-stone-800/15" />
+
+      {/* Title shifted slightly right of top-left Suit/Rank badge */}
+      <div className="relative z-10 pl-7 pr-0.5 pt-0.5 text-right">
+        <p
+          className={`font-serif font-black leading-[1.08] tracking-tight text-[#2b180e] ${
+            size === "sm" ? "text-[10px]" : size === "lg" ? "text-[13px]" : "text-[11.5px]"
+          }`}
+        >
+          {def.name}
+        </p>
+      </div>
+
+      {/* Center Emblem */}
+      <div className="relative z-10 my-auto flex flex-col items-center justify-center py-0.5">
+        <ParchmentEmblem def={def} />
+      </div>
+
+      {/* Bottom category ribbon */}
+      <div className="relative z-10 rounded bg-[#2d1b11]/88 px-1 py-[2px] text-center">
+        <p className="truncate text-[8.5px] font-bold tracking-wide text-amber-200">
+          {categoryTag}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function PlayingCard({
+  card,
+  size = "md",
+  selected = false,
+  playable = true,
+  dimmed = false,
+  badgeText,
+  subBadgeText,
+  onClick,
+  dataCardAnchor,
+}: PlayingCardProps) {
+  const def = CARD_DEFINITIONS[card.kind];
+  const color = getCardColor(card.suit);
+  const rank = formatRank(card.rank);
+  const suitSymbol = formatSuitSymbol(card.suit);
+  const isRed = color === "red";
+
+  return (
+    <button
+      type="button"
+      data-card-anchor={dataCardAnchor}
+      onClick={onClick}
+      disabled={!onClick}
+      title={`${def.name} [${suitSymbol}${rank}] — ${def.description}`}
+      className={`group relative select-none overflow-hidden rounded-lg border text-left transition-all duration-150 ${SIZE_CLASSES[size]} ${
+        selected
+          ? "-translate-y-4 border-amber-300 ring-2 ring-amber-400/90 shadow-[0_12px_28px_rgba(251,191,36,0.45)] z-20"
+          : playable
+            ? "border-amber-200/40 hover:-translate-y-2 hover:border-amber-300/90 hover:shadow-[0_10px_22px_rgba(0,0,0,0.65)] cursor-pointer"
+            : "border-stone-700/60"
+      } ${dimmed && !selected ? "brightness-50 saturate-50" : "brightness-100"}`}
+    >
+      {/* Artwork from public/game-assets/cards/*.webp or authentic parchment fallback */}
+      {def.imagePath ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={def.imagePath}
+          alt={def.name}
+          draggable={false}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <ParchmentCardFace def={def} size={size} />
+      )}
+
+      {/* Dynamic Suit & Rank Badge (Top-Left — crisp, large & readable at a glance) */}
+      <div
+        className={`pointer-events-none absolute left-1 top-1 z-20 flex flex-col items-center leading-none rounded-md bg-[#f3ead6]/90 px-1 py-0.5 backdrop-blur-[1px] ${
+          isRed ? "text-red-600" : "text-stone-950"
+        }`}
+        style={{ textShadow: "0 1px 0 rgba(255,255,255,0.85)" }}
+      >
+        <span
+          className={`font-black tracking-tighter ${
+            size === "sm"
+              ? "text-[13px]"
+              : size === "lg"
+                ? "text-[20px]"
+                : "text-[17px]"
+          }`}
+        >
+          {rank}
+        </span>
+        <span
+          className={`-mt-0.5 leading-none ${
+            size === "sm"
+              ? "text-[13px]"
+              : size === "lg"
+                ? "text-[19px]"
+                : "text-[16px]"
+          }`}
+        >
+          {suitSymbol}
+        </span>
+      </div>
+
+      {/* Optional Center Table Actor / Action Caption */}
+      {(badgeText || subBadgeText) && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/95 via-black/82 to-black/60 px-1 py-1 text-center leading-tight">
+          {badgeText && (
+            <p className="truncate text-[10px] font-black text-amber-200">
+              {badgeText}
+            </p>
+          )}
+          {subBadgeText && (
+            <p className="truncate text-[9px] font-semibold text-stone-200/90">
+              {subBadgeText}
+            </p>
+          )}
+        </div>
+      )}
+    </button>
+  );
+}
+
+export function CardBack({
+  size = "sm",
+  label,
+  onClick,
+  selected = false,
+}: {
+  size?: "sm" | "md";
+  label?: string;
+  onClick?: () => void;
+  selected?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!onClick}
+      className={`relative flex items-center justify-center overflow-hidden rounded-lg border bg-stone-900 shadow-md transition-all ${
+        size === "sm" ? "w-[68px] h-[94px]" : "w-[96px] h-[132px]"
+      } ${
+        selected
+          ? "border-amber-300 ring-2 ring-amber-400 -translate-y-1"
+          : onClick
+            ? "border-amber-500/40 hover:border-amber-300 hover:-translate-y-1 cursor-pointer"
+            : "border-stone-500/60"
+      }`}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={gameAssetUrl("card-back.webp")}
+        alt="Mặt lưng lá bài"
+        draggable={false}
+        className="h-full w-full object-cover"
+      />
+      {label && (
+        <span className="absolute bottom-1 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-black text-amber-200 shadow">
+          {label}
+        </span>
+      )}
+    </button>
+  );
+}

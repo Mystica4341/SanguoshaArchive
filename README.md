@@ -39,6 +39,13 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 > You can also browse the interactive release timeline directly on the website at **`/changelog`**.
 
+### v0.13.0-alpha (`feat/tqs-online-game` Preview Branch)
+
+- **Tam Quốc Sát Online Playable Sandbox (`/play` + `game-server/` + `src/game-engine/`):**
+  - Authoritative TypeScript rules engine + WebSocket server supporting **Guozhan (Quốc Chiến)** & **Identity (Vương Triều)** for 2–8 seats with smart AI Bots, deterministic seeded RNG, Replay JSON export/import, live Archive auth persistence (`/api/game/me`), and 16 unique Official Generals with strictly non-duplicate dealing and floored integer HP.
+  - **90-Card Deck Expansion:** Added 4-slot **Equipment** (`[Gia Cát Liên Nỏ]`, `[Thanh Hồng Kiếm]`, `[Bát Quái Trận]`, `[Nhân Vương Thuẫn]`, `[Xích Thố] -1`, `[Đích Lô] +1`), 5 classic **Scrolls** (`[Vô Trung Sinh Hữu]`, `[Quyết Đấu]`, `[Nam Man Xâm Nhập]`, `[Vạn Tiễn Tề Phát]`, LIFO `[Vô Giải Khả Kích]`), and 3 interactive **Guozhan Markers** (`[Âm Dương Ngư]`, `[Tiên Phong]` with private hidden-slot peeking, and auto-awarded `[Châu Liên Hợp Bích]`).
+  - **Table UI, Clean Cropped Portraits & Card Obtain Animations:** Enlarged `PlayerSeatFrame` (~22% bigger, removed redundant footer, translucent bottom equipment strips), added server-cropped watermark-free character portraits (`/api/game/portrait/[cardId]/[imageId]`), parchment fallback rendering for cards without custom art, 3-bus Web Audio mixer (`gameAssetUrl` ready for Supabase Storage via `npm run game:upload-assets`), and live `obtain_cards` flight animations that remove claimed cards from the center row straight into the recipient's hand.
+
 ### v0.12.8
 
 - **Quick-Insert Special Symbol Buttons (`≤`, `≥`, `•`) in Skill Editor (`CardSkillsSection.tsx`):** Added cursor-preserving quick-insert buttons for `≤`, `≥`, and bullet `• ` alongside `»«` inside every skill editor card, with native spell-checker support.

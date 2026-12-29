@@ -9,7 +9,12 @@
     "start": "node scripts/run-next.mjs start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "deploy:ocr": "node scripts/deploy-ocr-hf.mjs"
+    "deploy:ocr": "node scripts/deploy-ocr-hf.mjs",
+    "game:assets": "node scripts/optimize-game-assets.mjs",
+    "game:upload-assets": "node scripts/upload-game-assets-supabase.mjs",
+    "game:server": "tsx game-server/index.ts",
+    "dev:game": "node scripts/dev-game.mjs",
+    "test:game": "tsx tests/game-engine/engine.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
@@ -25,6 +30,7 @@
     "sharp": "^0.35.6",
     "tailwind-merge": "^3.2.0",
     "tesseract.js": "^6.0.1",
+    "ws": "^8.23.4",
     "zod": "^3.24.3"
   },
   "devDependencies": {
@@ -33,10 +39,13 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
+    "@types/ws": "^8.18.2",
     "eslint": "^9.25.0",
     "eslint-config-next": "^15.3.1",
+    "playwright-core": "^1.66.1",
     "postcss": "^8.5.3",
     "tailwindcss": "^4.1.4",
+    "tsx": "^4.23.16",
     "typescript": "^5.8.3"
   }
 }

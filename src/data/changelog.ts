@@ -13,14 +13,33 @@ export interface ChangelogRelease {
   items: ChangelogItem[];
 }
 
-export const LATEST_APP_VERSION = "v0.12.8";
+export const LATEST_APP_VERSION = "v0.13.0-alpha";
 
 export const APP_CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "v0.13.0-alpha",
+    date: "29/12/2026",
+    title: "Tam Quốc Sát Online (Thử nghiệm) — Bàn chơi Quốc Chiến, Trang bị & Cẩm nang",
+    isLatest: true,
+    items: [
+      {
+        category: "feature",
+        text: "Ra mắt sảnh và bàn chơi Tam Quốc Sát Online thử nghiệm (/play) hỗ trợ Quốc Chiến & Vương Triều 2–8 người cùng AI Bot, chia tướng không trùng lặp, đồng bộ tài khoản đang đăng nhập và hệ thống âm thanh/lồng tiếng đầy đủ.",
+      },
+      {
+        category: "feature",
+        text: "Bổ sung bộ 4 ô Trang bị (Gia Cát Liên Nỏ, Thanh Hồng Kiếm, Bát Quái Trận, Nhân Vương Thuẫn, Xích Thố, Đích Lô), 5 Cẩm nang cổ điển (Vô Trung Sinh Hữu, Quyết Đấu, Nam Man Xâm Nhập, Vạn Tiễn Tề Phát, Vô Giải Khả Kích phản vô hiệu) và 3 tiêu ký Quốc Chiến tương tác (Âm Dương Ngư, Tiên Phong soi kín tướng, Châu Liên Hợp Bích).",
+      },
+      {
+        category: "ui",
+        text: "Nâng cấp khung tướng lớn hơn, bỏ footer thừa để tối đa diện tích chân dung (cắt gọn không dính khung kỹ năng và không watermark), hiển thị trang bị phủ gọn mép dưới, mặt lưng bài mới và hoạt ảnh thu lấy bài từ hàng giữa/tay người chơi.",
+      },
+    ],
+  },
   {
     version: "v0.12.8",
     date: "29/12/2026",
     title: "Nút chèn nhanh ký tự đặc biệt (≤, ≥, •) & Nâng cấp soát chính tả",
-    isLatest: true,
     items: [
       {
         category: "feature",

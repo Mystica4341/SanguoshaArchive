@@ -18,6 +18,7 @@
 # local assets and agent skills
 /Assets/
 /Assests/
+/public/game-assets/
 /.agents/
 /.claude/
 /skills-lock.json
