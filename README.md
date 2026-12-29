@@ -39,6 +39,11 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 > You can also browse the interactive release timeline directly on the website at **`/changelog`**.
 
+### v0.12.8
+
+- **Quick-Insert Special Symbol Buttons (`≤`, `≥`, `•`) in Skill Editor (`CardSkillsSection.tsx`):** Added cursor-preserving quick-insert buttons for `≤`, `≥`, and bullet `• ` alongside `»«` inside every skill editor card, with native spell-checker support.
+- **Accent-Insensitive Multi-Word Card/Type Bracket Detection & Frequency Auto-Detect (`skill-spellcheck.ts` + `sanguosha-skill-standards.json`):** Added O(1) accent-stripped n-gram matching (`PASS 1A-4`) to catch OCR accent slips on bare multi-word card names, types, and markers (e.g., `Phong Cu` → `[Phòng Cụ]`, `Bát Quải Trân` → `[Bát Quái Trận]`) with full Vietnamese context guards, plus automatic frequency detection and live Admin frequency taxonomy syncing.
+
 ### v0.12.7
 
 - **Admin-Synced Dynamic Spell-Checking (`skill-spellcheck.ts`):** Wired live `skillTaxonomy` (`kind = "keyword"` and custom `kind = "tag"`) into Card Editor, `/ocr`, Archive Grid error badges, and Autofill post-processing with highest priority over static JSON defaults — adding or editing a keyword in Admin (e.g. `Phú Giáp`, `Trọng Chú`, `»Tung Hoành«`, `[Tiên Khu]`) immediately synchronizes capitalization, diacritic, bracket, and 1-char OCR typo suggestions across the entire app.

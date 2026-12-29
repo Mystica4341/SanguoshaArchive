@@ -13,14 +13,33 @@ export interface ChangelogRelease {
   items: ChangelogItem[];
 }
 
-export const LATEST_APP_VERSION = "v0.12.7";
+export const LATEST_APP_VERSION = "v0.12.8";
 
 export const APP_CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "v0.12.8",
+    date: "29/12/2026",
+    title: "Nút chèn nhanh ký tự đặc biệt (≤, ≥, •) & Nâng cấp soát chính tả",
+    isLatest: true,
+    items: [
+      {
+        category: "feature",
+        text: "Thêm các nút chèn nhanh ký tự đặc biệt ≤, ≥ và dấu đầu dòng • ngay cạnh nút »« trong khung soạn mô tả kỹ năng.",
+      },
+      {
+        category: "feature",
+        text: "Tự động nhận diện tần suất kỹ năng ngay khi nhập mô tả và đồng bộ gợi ý sửa tần suất theo cấu hình mới nhất.",
+      },
+      {
+        category: "fix",
+        text: "Cải thiện bắt lỗi chính tả không dấu và gợi ý bọc ngoặc vuông [...] cho các tên bài, loại bài và tiêu ký nhiều từ (vd: Phòng Cụ, Bát Quái Trận...) mà vẫn giữ an toàn ngữ cảnh tiếng Việt.",
+      },
+    ],
+  },
   {
     version: "v0.12.7",
     date: "28/12/2026",
     title: "Đồng bộ soát chính tả theo thuật ngữ mới & Cải thiện chú thích",
-    isLatest: true,
     items: [
       {
         category: "feature",
