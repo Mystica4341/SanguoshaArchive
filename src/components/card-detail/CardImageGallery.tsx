@@ -192,7 +192,7 @@ export function CardImageGallery({
                   className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border gold-border bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold hover:bg-[var(--accent-gold-soft)] hover:text-[var(--accent-gold)] transition-colors"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  Tải ảnh (Có Watermark)
+                  Tải ảnh
                 </a>
                 {isAdmin && (
                   <a

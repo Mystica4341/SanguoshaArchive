@@ -406,7 +406,7 @@ export function ImageZoomLightbox({
                 )}?download=1`}
                 download
                 className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-semibold hover:bg-white/15"
-                title="Tải ảnh độ phân giải cao (Có Watermark)"
+                title="Tải ảnh"
               >
                 <Download className="h-3.5 w-3.5 text-[#03dac6]" />
                 <span className="hidden sm:inline">Tải ảnh</span>
@@ -418,7 +418,7 @@ export function ImageZoomLightbox({
                   )}?original=1&download=1`}
                   download
                   className="inline-flex items-center gap-1.5 rounded-lg border border-purple-400/50 bg-purple-500/20 px-2.5 py-1.5 text-xs font-semibold text-purple-200 hover:bg-purple-500/35"
-                  title="Tải ảnh gốc không Watermark (Admin)"
+                  title="Tải ảnh gốc (Admin)"
                 >
                   <Shield className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Ảnh gốc</span>
