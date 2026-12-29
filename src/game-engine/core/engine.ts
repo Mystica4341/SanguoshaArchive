@@ -824,8 +824,17 @@ function createPrimitives(
       const player = state.players[seatIndex];
       if (!player || cardIds.length === 0) return [];
       const hadHandBefore = player.hand.length > 0;
+      const equipIdsBefore = new Set(
+        (
+          ["weapon", "armor", "horse_plus", "horse_minus", "treasure"] as EquipSlot[]
+        )
+          .map((s) => player.equip[s]?.instanceId)
+          .filter((id): id is string => Boolean(id))
+      );
+      let lostEquipCount = 0;
       const discarded: CardInstance[] = [];
       for (const cid of cardIds) {
+        if (equipIdsBefore.has(cid)) lostEquipCount += 1;
         const card = moveCardToDiscard(state, cid);
         if (card) discarded.push(card);
       }
@@ -855,6 +864,7 @@ function createPrimitives(
           {
             lostFromSeat: seatIndex,
             lostCardIds: discarded.map((c) => c.instanceId),
+            lostEquipCount,
             hadHandBefore,
           },
           registry
@@ -867,7 +877,10 @@ function createPrimitives(
       const target = state.players[targetSeat];
       if (!target || !target.alive) return [];
       const moved: CardInstance[] = [];
-      const lostBySeat = new Map<number, { ids: string[]; hadHandBefore: boolean }>();
+      const lostBySeat = new Map<
+        number,
+        { ids: string[]; hadHandBefore: boolean; lostEquipCount: number }
+      >();
       const obtainBuckets = new Map<
         string,
         {
@@ -917,6 +930,7 @@ function createPrimitives(
             const entry = lostBySeat.get(p.seatIndex) ?? {
               ids: [],
               hadHandBefore: p.hand.length > 0,
+              lostEquipCount: 0,
             };
             entry.ids.push(cid);
             lostBySeat.set(p.seatIndex, entry);
@@ -935,8 +949,10 @@ function createPrimitives(
             const entry = lostBySeat.get(p.seatIndex) ?? {
               ids: [],
               hadHandBefore: p.hand.length > 0,
+              lostEquipCount: 0,
             };
             entry.ids.push(cid);
+            entry.lostEquipCount += 1;
             lostBySeat.set(p.seatIndex, entry);
             // If [Mộc Ngưu Lưu Mã] is snatched/removed from treasure slot, flush its stored cards to discard
             if (p.equip.treasure?.instanceId === cid) {
@@ -1002,6 +1018,7 @@ function createPrimitives(
               {
                 lostFromSeat: fromSeat,
                 lostCardIds: info.ids,
+                lostEquipCount: info.lostEquipCount,
                 hadHandBefore: info.hadHandBefore,
               },
               registry
@@ -1503,6 +1520,7 @@ function resetPerTargetUseFlags(
   frame.fanTried = undefined;
   frame.baguaTried = undefined;
   frame.axeTried = undefined;
+  frame.dodgesNeeded = undefined;
   frame.dodged = undefined;
   frame.slashed = undefined;
 }
@@ -1623,6 +1641,34 @@ export function advanceEngine(
           state.stack.pop();
           break;
         }
+        if (frame.skillId === "cuong_liet" && frame.step === "resolve") {
+          const sourceSeat = frame.payload.sourceSeat as number | undefined;
+          const judgeCardId = frame.payload.judgeCardId as string | undefined;
+          const judgeCard = judgeCardId ? state.allCardsById[judgeCardId] : undefined;
+          state.stack.pop();
+          if (
+            sourceSeat !== undefined &&
+            state.players[sourceSeat]?.alive &&
+            judgeCard &&
+            judgeCard.suit !== "heart"
+          ) {
+            appendLog(
+              state,
+              "skill",
+              `[Cương Liệt]: Phán xét ${formatCardLabel(judgeCard)} không phải ♥ — gây 1 Sát thương phản đòn lên ${state.players[sourceSeat].displayName}!`,
+              { actorSeat: frame.seatIndex, targetSeat: sourceSeat }
+            );
+            primitives.dealDamage(frame.seatIndex, sourceSeat, 1, "normal", []);
+          } else {
+            appendLog(
+              state,
+              "skill",
+              `[Cương Liệt]: Phán xét ra ♥ — không gây sát thương.`,
+              { actorSeat: frame.seatIndex }
+            );
+          }
+          break;
+        }
         if (frame.skillId === "di_ke" && frame.step === "distribute") {
           const remainingIds = (
             (frame.payload.remainingIds as string[]) ?? []
@@ -1725,6 +1771,15 @@ export function advanceEngine(
           judge.resultSuit = topCard.suit;
           judge.resultRank = topCard.rank;
           judgeSuitCache.set(judge.id, topCard.suit);
+          if (state.stack.length >= 2) {
+            const under = state.stack[state.stack.length - 2];
+            if (
+              under.kind === "skill_effect_followup" &&
+              under.skillId === "cuong_liet"
+            ) {
+              under.payload.judgeCardId = topCard.instanceId;
+            }
+          }
 
           state.limbo.push({
             card: topCard,
@@ -2049,6 +2104,7 @@ export function advanceEngine(
             if (eqCard) {
               const prev = actor.equip[def.equipSlot];
               if (prev) {
+                const hadHandBefore = actor.hand.length > 0;
                 if (def.equipSlot === "treasure") {
                   flushWoodenOxCardsToDiscard(state, actor);
                 }
@@ -2059,6 +2115,17 @@ export function advanceEngine(
                   "action",
                   `${actor.displayName} tháo bỏ trang bị cũ ${formatCardLabel(prev)}.`,
                   { actorSeat: frame.actorSeat, cardIds: [prev.instanceId] }
+                );
+                enqueueTriggers(
+                  state,
+                  "cards_lost",
+                  {
+                    lostFromSeat: frame.actorSeat,
+                    lostCardIds: [prev.instanceId],
+                    lostEquipCount: 1,
+                    hadHandBefore,
+                  },
+                  registry
                 );
               }
               actor.equip[def.equipSlot] = eqCard;
@@ -2168,6 +2235,24 @@ export function advanceEngine(
               break;
             }
 
+            if (frame.dodgesNeeded === undefined) {
+              const voSongEntry = getAllPlayerSkillEntries(actor, true).find(
+                (e) => e.skillId === "vo_song"
+              );
+              if (voSongEntry) {
+                primitives.revealGeneral(frame.actorSeat, voSongEntry.slot);
+                frame.dodgesNeeded = 2;
+                appendLog(
+                  state,
+                  "skill",
+                  `${actor.displayName} kích hoạt [Vô Song]: ${target.displayName} cần đả xuất liên tiếp 2 lá [Thiểm]!`,
+                  { actorSeat: frame.actorSeat, targetSeat }
+                );
+              } else {
+                frame.dodgesNeeded = 1;
+              }
+            }
+
             if (frame.dodged === undefined) {
               if (
                 !ignoreArmor &&
@@ -2201,6 +2286,20 @@ export function advanceEngine(
                 break;
               }
               frame.dodged = false;
+            }
+
+            // [Vô Song] multi-dodge: first Dodge only lowers remaining dodgesNeeded from 2 -> 1!
+            if (frame.dodged && (frame.dodgesNeeded ?? 1) > 1) {
+              frame.dodgesNeeded = (frame.dodgesNeeded ?? 1) - 1;
+              frame.dodged = undefined;
+              frame.baguaTried = undefined;
+              appendLog(
+                state,
+                "skill",
+                `[Vô Song]: ${target.displayName} đã né 1 lần, vẫn cần thêm ${frame.dodgesNeeded} lá [Thiểm]!`,
+                { targetSeat }
+              );
+              break;
             }
 
             // Optional [Quán Thạch Phủ]: when Slash is dodged, discard 2 other cards to force damage!
@@ -3263,6 +3362,16 @@ export function applyAction(
           state: prevState,
         };
       }
+      if (
+        action.viaSkillId === "luan_kich" &&
+        (cards.length !== 2 || cards[0].suit !== cards[1].suit)
+      ) {
+        return {
+          ok: false,
+          error: "[Loạn Kích] yêu cầu 2 lá bài cùng chất.",
+          state: prevState,
+        };
+      }
       virtualKind = spec.asKind;
       const ownerEntry = getAllPlayerSkillEntries(actor, true).find(
         (e) => e.skillId === action.viaSkillId
@@ -3327,6 +3436,16 @@ export function applyAction(
     }
 
     const hadHandBefore = actor.hand.length > 0;
+    const equipIdsBeforePlay = new Set(
+      (
+        ["weapon", "armor", "horse_plus", "horse_minus", "treasure"] as EquipSlot[]
+      )
+        .map((s) => actor.equip[s]?.instanceId)
+        .filter((id): id is string => Boolean(id))
+    );
+    const lostEquipCountPlay = cards.filter((c) =>
+      equipIdsBeforePlay.has(c.instanceId)
+    ).length;
     const viaName =
       action.viaSkillId === "equip_serpent_spear"
         ? "Trượng Bát Xà Mâu"
@@ -3428,6 +3547,7 @@ export function applyAction(
       {
         lostFromSeat: action.seatIndex,
         lostCardIds: cards.map((c) => c.instanceId),
+        lostEquipCount: lostEquipCountPlay,
         hadHandBefore,
       },
       registry

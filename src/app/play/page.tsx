@@ -472,7 +472,7 @@ export default function PlayLobbyPage() {
             <div className="rounded-xl border border-emerald-500/25 bg-emerald-950/20 px-4 py-3 text-[11px] text-emerald-100/90 flex items-center gap-2.5">
               <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" />
               <span>
-                Kho tướng Test v1: <strong>16 tướng Chính thức độc nhất</strong> (4 Ngụy, 4 Thục, 4 Ngô, 4 Quần — đảm bảo chia không trùng cho cả bàn 2–8 người) tự động lấy chân dung & biến thể thật từ DB SanguoshaArchive.
+                Kho tướng Test v1: <strong>24 tướng Chính thức độc nhất</strong> (6 Ngụy, 6 Thục, 6 Ngô, 6 Quần — đảm bảo chia không trùng cho cả bàn 2–8 người) tự động lấy chân dung & biến thể thật từ DB SanguoshaArchive.
               </span>
             </div>
           </div>

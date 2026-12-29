@@ -60,17 +60,33 @@ const SKILL_VOICE_POOLS: Record<string, string[]> = {
   cap_cuu: ["jijiu1.ogg", "jijiu2.ogg"],
   hung_hoach: ["baolie1.ogg", "baolie2.ogg"],
   be_nguyet: ["biyue1.ogg", "biyue2.ogg"],
+  loa_y: ["luoyi1.ogg", "luoyi2.ogg"],
+  cuong_liet: ["ganglie1.ogg", "ganglie2.ogg"],
+  tap_tri: ["jizhi1.ogg", "jizhi2.ogg"],
+  cuong_cot: ["kuanggu1.ogg", "kuanggu2.ogg"],
+  che_hanh: ["zhiheng1.ogg", "zhiheng2.ogg"],
+  kieu_co: ["xiaoji1.ogg", "xiaoji2.ogg"],
+  vo_song: ["wushuang1.ogg", "wushuang2.ogg"],
+  luan_kich: ["luanji1.ogg", "luanji2.ogg"],
 };
 
 const DEATH_AUDIO_BY_GENERAL_PREFIX: Array<[string, string]> = [
   ["gz_cao_cao", "caocao.ogg"],
   ["gz_guo_jia", "guojia.ogg"],
+  ["gz_xu_chu", "xuchu.ogg"],
+  ["gz_xiahou_dun", "xiahoudun.ogg"],
   ["gz_zhang_fei", "zhangfei.ogg"],
   ["gz_guan_yu", "guanyu.ogg"],
   ["gz_zhao_yun", "zhaoyun.ogg"],
+  ["gz_huang_yueying", "huangyueying.ogg"],
+  ["gz_wei_yan", "weiyan.ogg"],
   ["gz_gan_ning", "ganning.ogg"],
   ["gz_lu_xun", "luxun.ogg"],
+  ["gz_sun_quan", "sunquan.ogg"],
+  ["gz_sun_shangxiang", "sunshangxiang.ogg"],
   ["gz_hua_tuo", "huatuo.ogg"],
+  ["gz_lv_bu", "lvbu.ogg"],
+  ["gz_yuan_shao", "yuanshao.ogg"],
 ];
 
 function sliderToGain(slider01: number): number {

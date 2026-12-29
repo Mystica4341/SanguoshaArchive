@@ -24,7 +24,7 @@ export const APP_CHANGELOG: ChangelogRelease[] = [
     items: [
       {
         category: "feature",
-        text: "Ra mắt sảnh và bàn chơi Tam Quốc Sát Online thử nghiệm (/play) hỗ trợ Quốc Chiến & Vương Triều 2–8 người cùng AI Bot, chia tướng không trùng lặp, đồng bộ tài khoản đang đăng nhập và hệ thống âm thanh/lồng tiếng đầy đủ.",
+        text: "Ra mắt sảnh và bàn chơi Tam Quốc Sát Online thử nghiệm (/play) hỗ trợ Quốc Chiến & Vương Triều 2–8 người cùng AI Bot, kho 24 tướng Chính thức độc nhất (6 tướng mỗi thế lực, chia không trùng lặp), đồng bộ tài khoản đang đăng nhập và hệ thống âm thanh/lồng tiếng đầy đủ.",
       },
       {
         category: "feature",

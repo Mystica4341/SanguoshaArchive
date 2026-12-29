@@ -424,12 +424,23 @@ export function GameTable({
         const cardsOk =
           selectedCardIds.length >= activeSkillMode.minCards &&
           selectedCardIds.length <= activeSkillMode.maxCards;
+        const luanKichSameSuitOk =
+          activeSkillMode.skillId !== "luan_kich" ||
+          (selectedCardIds.length === 2 &&
+            allSelfUsableCards.find((c) => c.instanceId === selectedCardIds[0])
+              ?.suit ===
+              allSelfUsableCards.find((c) => c.instanceId === selectedCardIds[1])
+                ?.suit);
+        const isAoeViewAs =
+          activeSkillMode.asKind !== undefined &&
+          Boolean(CARD_DEFINITIONS[activeSkillMode.asKind]?.isAoeScroll);
         const targetsOk =
+          isAoeViewAs ||
           activeSkillMode.allowedTargets.length === 0 ||
           selectedTargets.length >= 1 ||
           (activeSkillMode.allowedTargets.length === 1 &&
             activeSkillMode.allowedTargets[0] === yourSeatIndex);
-        return cardsOk && targetsOk;
+        return cardsOk && luanKichSameSuitOk && targetsOk;
       }
       if (selectedCardIds.length !== 1) return false;
       const selectedCard = allSelfUsableCards.find(
@@ -550,16 +561,20 @@ export function GameTable({
         return;
       }
       if (activeSkillMode?.kind === "view_as") {
-        const autoSelf =
-          selectedTargets.length === 0 &&
-          activeSkillMode.allowedTargets.length === 1
+        const isAoeViewAs =
+          activeSkillMode.asKind !== undefined &&
+          Boolean(CARD_DEFINITIONS[activeSkillMode.asKind]?.isAoeScroll);
+        const autoTargets = isAoeViewAs
+          ? activeSkillMode.allowedTargets
+          : selectedTargets.length === 0 &&
+              activeSkillMode.allowedTargets.length === 1
             ? [activeSkillMode.allowedTargets[0]]
             : selectedTargets;
         onAction({
           type: "play_card",
           seatIndex: yourSeatIndex,
           cardIds: selectedCardIds,
-          targetSeats: autoSelf,
+          targetSeats: autoTargets,
           asKind: activeSkillMode.asKind,
           viaSkillId: activeSkillMode.skillId,
         });

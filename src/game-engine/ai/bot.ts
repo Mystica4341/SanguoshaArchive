@@ -465,6 +465,52 @@ export function chooseBotAction(
       }
     }
 
+    const cheHanh = avail.activeSkills.find(
+      (s) => s.skillId === "che_hanh" && s.usable
+    );
+    if (cheHanh && cheHanh.allowedCardIds.length > 0) {
+      const expendable = bot.hand.find(
+        (c) =>
+          c.kind !== "peach" &&
+          c.kind !== "scroll_nullification" &&
+          cheHanh.allowedCardIds.includes(c.instanceId)
+      );
+      if (expendable) {
+        return {
+          type: "activate_skill",
+          seatIndex,
+          skillId: "che_hanh",
+          cardIds: [expendable.instanceId],
+          targetSeats: [],
+        };
+      }
+    }
+
+    const loaY = avail.activeSkills.find(
+      (s) => s.skillId === "loa_y" && s.usable
+    );
+    if (
+      loaY &&
+      bot.hand.length >= 2 &&
+      bot.hand.some((c) => isSlashKind(c.kind) || c.kind === "scroll_duel")
+    ) {
+      const sacrifice = bot.hand.find(
+        (c) =>
+          !isSlashKind(c.kind) &&
+          c.kind !== "peach" &&
+          loaY.allowedCardIds.includes(c.instanceId)
+      );
+      if (sacrifice) {
+        return {
+          type: "activate_skill",
+          seatIndex,
+          skillId: "loa_y",
+          cardIds: [sacrifice.instanceId],
+          targetSeats: [],
+        };
+      }
+    }
+
     // 6. Play AOE Scrolls ([Nam Man Xâm Nhập] / [Vạn Tiễn Tề Phát]) if enemies outnumber allies
     const aoeCard = bot.hand.find(
       (c) =>
@@ -580,8 +626,37 @@ export function chooseBotAction(
       };
     }
 
-    // 9. ViewAs skills (including 2-card [Trượng Bát Xà Mâu])
+    // 9. ViewAs skills (including 2-card [Trượng Bát Xà Mâu] and same-suit [Loạn Kích])
     for (const spec of avail.viewAsSpecs) {
+      if (spec.skillId === "luan_kich") {
+        const enemyCount = spec.allowedTargets.filter(
+          (s) => !isAlly(state, seatIndex, s)
+        ).length;
+        const allyCount = spec.allowedTargets.length - enemyCount;
+        if (enemyCount < Math.max(1, allyCount)) continue;
+        // Find 2 non-peach cards sharing the same suit!
+        const bySuit = new Map<string, string[]>();
+        for (const cid of spec.allowedCardIds) {
+          const c = bot.hand.find((h) => h.instanceId === cid);
+          if (!c || c.kind === "peach" || c.kind === "scroll_nullification") continue;
+          const arr = bySuit.get(c.suit) ?? [];
+          arr.push(cid);
+          bySuit.set(c.suit, arr);
+        }
+        const pair = Array.from(bySuit.values()).find((arr) => arr.length >= 2);
+        if (pair) {
+          return {
+            type: "play_card",
+            seatIndex,
+            cardIds: pair.slice(0, 2),
+            targetSeats: spec.allowedTargets,
+            asKind: spec.asKind,
+            viaSkillId: spec.skillId,
+          };
+        }
+        continue;
+      }
+
       const enemy = pickBestEnemy(state, seatIndex, spec.allowedTargets);
       if (enemy === null) continue;
       const safeIds = spec.allowedCardIds.filter((cid) => {

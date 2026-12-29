@@ -54,6 +54,7 @@ export interface TriggerEventPayload {
   judge?: JudgeContext;
   lostFromSeat?: number;
   lostCardIds?: string[];
+  lostEquipCount?: number;
   hadHandBefore?: boolean;
   cardIds?: string[];
   virtualKind?: CardKind;

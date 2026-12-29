@@ -233,6 +233,7 @@ export type ResolutionFrame =
       fanTried?: boolean;
       baguaTried?: boolean;
       axeTried?: boolean;
+      dodgesNeeded?: number;
       dodged?: boolean;
       slashed?: boolean;
     }

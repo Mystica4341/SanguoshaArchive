@@ -434,9 +434,12 @@ export const CLASSIC_COMPANION_PAIRS: Array<[string, string]> = [
   ["Triệu Vân", "Mã Siêu"],
   ["Tào Tháo", "Quách Gia"],
   ["Tào Tháo", "Tào Nhân"],
+  ["Tào Tháo", "Hứa Chử"],
   ["Chu Du", "Hoàng Cái"],
   ["Cam Ninh", "Lục Tốn"],
+  ["Tôn Quyền", "Tôn Thượng Hương"],
   ["Điêu Thuyền", "Hoa Đà"],
+  ["Lữ Bố", "Điêu Thuyền"],
 ];
 
 /**

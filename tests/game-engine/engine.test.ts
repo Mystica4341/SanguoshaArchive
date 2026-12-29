@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  DEFAULT_OFFICIAL_GENERALS,
   MAX_STACK_OPS_PER_ACTION,
   applyAction,
   chooseBotAction,
@@ -876,4 +877,175 @@ test("12. 7 New Cards: Thuận Thủ, Đào Viên, Đằng Giáp + Chu Tước, 
   assert.ok(verifyCardConservation(state).ok);
 });
 
-console.log(`\n=== Result: ${passed}/12 test suites passed ===\n`);
+test("13. 24-General Roster (6/faction): Lữ Bố [Vô Song], Hoàng Nguyệt Anh [Tập Trí], Tôn Thượng Hương [Kiêu Cơ], Hứa Chử [Lõa Y]", () => {
+  // Verify exact 24 unique official generals (6 Wei, 6 Shu, 6 Wu, 6 Qun)
+  assert.equal(DEFAULT_OFFICIAL_GENERALS.length, 24);
+  for (const f of ["wei", "shu", "wu", "qun"] as const) {
+    const cnt = DEFAULT_OFFICIAL_GENERALS.filter((g) => g.faction === f).length;
+    assert.equal(cnt, 6, `Expected 6 ${f} generals, got ${cnt}`);
+  }
+
+  // Test Hoàng Nguyệt Anh [Tập Trí] (draw 1 on scroll) + Tôn Thượng Hương [Kiêu Cơ] (draw 2 on losing equip)
+  let state = createMatch({
+    id: "roster24_test",
+    config: { mode: "guozhan", seed: 9404, debugMode: true },
+    seats: [
+      { playerId: "p1", displayName: "Lữ Bố + Hoàng Nguyệt Anh", isBot: false },
+      { playerId: "p2", displayName: "Tôn Thượng Hương + Hứa Chử", isBot: false },
+    ],
+    presetGenerals: {
+      0: { primaryId: "gz_lv_bu", deputyId: "gz_huang_yueying", reveal: true },
+      1: { primaryId: "gz_sun_shangxiang", deputyId: "gz_xu_chu", reveal: true },
+    },
+  });
+
+  // Hoàng Nguyệt Anh plays [Vô Trung Sinh Hữu] -> triggers [Tập Trí] (+1 draw) + resolves (+2 draw)
+  state = applyAction(state, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "scroll_ex_nihilo",
+    destination: "hand",
+  }).state;
+  const exCard = state.players[0].hand.find((c) => c.kind === "scroll_ex_nihilo")!;
+  const handBeforeEx = state.players[0].hand.length - 1;
+  let res = applyAction(state, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [exCard.instanceId],
+    targetSeats: [0],
+  });
+  assert.ok(res.ok, res.error);
+  state = res.state;
+  assert.equal(state.pendingPrompt?.skillId, "tap_tri");
+  res = applyAction(state, { type: "confirm_skill", seatIndex: 0, accept: true });
+  assert.ok(res.ok, res.error);
+  state = res.state;
+  while (state.pendingPrompt?.type === "respond_nullification") {
+    state = applyAction(state, {
+      type: "respond_cards",
+      seatIndex: state.pendingPrompt.seatIndex,
+      cardIds: [],
+      pass: true,
+    }).state;
+  }
+  assert.equal(
+    state.players[0].hand.length,
+    handBeforeEx + 3,
+    "Tập Trí (+1) + Vô Trung Sinh Hữu (+2) must draw 3 total!"
+  );
+
+  // Lữ Bố [Vô Song]: Slash forces target to play 2 consecutive Dodges!
+  state = applyAction(state, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "slash_normal",
+    destination: "hand",
+  }).state;
+  state = applyAction(state, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 1,
+    cardKind: "dodge",
+    destination: "hand",
+  }).state;
+  const lbSlash = state.players[0].hand.find((c) => c.kind === "slash_normal")!;
+  const p1Dodge1 = state.players[1].hand.find((c) => c.kind === "dodge")!;
+  const p1HpBefore = state.players[1].hp;
+  res = applyAction(state, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [lbSlash.instanceId],
+    targetSeats: [1],
+  });
+  assert.ok(res.ok, res.error);
+  state = res.state;
+  assert.equal(state.pendingPrompt?.type, "respond_dodge");
+  // Seat 1 plays 1st Dodge -> Vô Song must ask for a 2nd Dodge (or deal damage if out of Dodges)!
+  res = applyAction(state, {
+    type: "respond_cards",
+    seatIndex: 1,
+    cardIds: [p1Dodge1.instanceId],
+  });
+  assert.ok(res.ok, res.error);
+  state = res.state;
+  if (state.pendingPrompt?.type === "respond_dodge") {
+    state = applyAction(state, { type: "respond_cards", seatIndex: 1, cardIds: [], pass: true }).state;
+  }
+  assert.equal(
+    state.players[1].hp,
+    p1HpBefore - 1,
+    "[Vô Song] must still deal damage when target only dodges once!"
+  );
+
+  // Tôn Thượng Hương [Kiêu Cơ]: dismantling her equipped weapon must trigger [Kiêu Cơ] (+2 cards)!
+  state = applyAction(state, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 1,
+    cardKind: "equip_crossbow",
+    destination: "hand",
+  }).state;
+  const xbow = state.players[1].hand.find((c) => c.kind === "equip_crossbow")!;
+  state.players[1].hand = state.players[1].hand.filter((c) => c.instanceId !== xbow.instanceId);
+  state.players[1].equip.weapon = xbow;
+
+  state = applyAction(state, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "dismantle",
+    destination: "hand",
+  }).state;
+  const dis = state.players[0].hand.find((c) => c.kind === "dismantle")!;
+  const ssxHandBefore = state.players[1].hand.length;
+  res = applyAction(state, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [dis.instanceId],
+    targetSeats: [1],
+  });
+  assert.ok(res.ok, res.error);
+  state = res.state;
+  while (state.pendingPrompt?.type === "respond_nullification") {
+    state = applyAction(state, {
+      type: "respond_cards",
+      seatIndex: state.pendingPrompt.seatIndex,
+      cardIds: [],
+      pass: true,
+    }).state;
+  }
+  if (state.pendingPrompt?.skillId === "tap_tri") {
+    state = applyAction(state, { type: "confirm_skill", seatIndex: 0, accept: false }).state;
+  }
+  while (state.pendingPrompt?.type === "respond_nullification") {
+    state = applyAction(state, {
+      type: "respond_cards",
+      seatIndex: state.pendingPrompt.seatIndex,
+      cardIds: [],
+      pass: true,
+    }).state;
+  }
+  assert.equal(state.pendingPrompt?.type, "choose_dismantle_card");
+  res = applyAction(state, {
+    type: "choose_dismantle",
+    seatIndex: 0,
+    zone: "equip",
+    equipSlot: "weapon",
+  });
+  assert.ok(res.ok, res.error);
+  state = res.state;
+  assert.equal(state.pendingPrompt?.skillId, "kieu_co");
+  res = applyAction(state, { type: "confirm_skill", seatIndex: 1, accept: true });
+  assert.ok(res.ok, res.error);
+  state = res.state;
+  assert.equal(
+    state.players[1].hand.length,
+    ssxHandBefore + 2,
+    "[Kiêu Cơ] must draw 2 cards when losing an equipped card!"
+  );
+  assert.ok(verifyCardConservation(state).ok);
+});
+
+console.log(`\n=== Result: ${passed}/13 test suites passed ===\n`);
