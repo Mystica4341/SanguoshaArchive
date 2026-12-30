@@ -11,7 +11,7 @@ interface AppShellProps {
   children: ReactNode;
 }
 
-const STANDALONE_PREFIXES = ["/api-docs"];
+const STANDALONE_PREFIXES = ["/api-docs", "/play"];
 
 export function AppShell({
   navbar,

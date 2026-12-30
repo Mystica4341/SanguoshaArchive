@@ -1,0 +1,409 @@
+{
+  "enabled": true,
+  "cards": {
+    "dismantle": {
+      "lines": [
+        "Quá Hà",
+        "Sách Kiều"
+      ],
+      "topPct": 8,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 17,
+      "lineHeight": 1.08,
+      "align": "center"
+    },
+    "scroll_snatch": {
+      "lines": [
+        "Thuận Thủ",
+        "Khiên Dương"
+      ],
+      "topPct": 8,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 15.5,
+      "lineHeight": 1.1,
+      "align": "center"
+    },
+    "scroll_ex_nihilo": {
+      "lines": [
+        "Vô Trung",
+        "Sinh Hữu"
+      ],
+      "topPct": 8,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 17,
+      "lineHeight": 1.08,
+      "align": "center"
+    },
+    "scroll_duel": {
+      "lines": [
+        "Quyết Đấu"
+      ],
+      "topPct": 12.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 19.5,
+      "lineHeight": 1.05,
+      "align": "center"
+    },
+    "scroll_savage": {
+      "lines": [
+        "Nam Man",
+        "Xâm Nhập"
+      ],
+      "topPct": 8,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 16.5,
+      "lineHeight": 1.08,
+      "align": "center"
+    },
+    "scroll_archery": {
+      "lines": [
+        "Vạn Tiễn",
+        "Tề Phát"
+      ],
+      "topPct": 8,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 17.5,
+      "lineHeight": 1.08,
+      "align": "center"
+    },
+    "scroll_peach_garden": {
+      "lines": [
+        "Đào Viên",
+        "Kết Nghĩa"
+      ],
+      "topPct": 8,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 17,
+      "lineHeight": 1.08,
+      "align": "center"
+    },
+    "scroll_nullification": {
+      "lines": [
+        "Vô Giải",
+        "Khả Kích"
+      ],
+      "topPct": 8,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 17.5,
+      "lineHeight": 1.08,
+      "align": "center"
+    },
+    "scroll_nullification_gz": {
+      "lines": [
+        "Vô Giải",
+        "Khả Kích · Quốc"
+      ],
+      "topPct": 7.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 14.5,
+      "lineHeight": 1.08,
+      "align": "center"
+    },
+    "scroll_amazing_grace": {
+      "lines": [
+        "Ngũ Cốc",
+        "Phong Đăng"
+      ],
+      "topPct": 8,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 16,
+      "lineHeight": 1.08,
+      "align": "center"
+    },
+    "scroll_await_exhausted": {
+      "lines": [
+        "Dĩ Dật",
+        "Đãi Lao"
+      ],
+      "topPct": 8,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 17.5,
+      "lineHeight": 1.08,
+      "align": "center"
+    },
+    "scroll_borrow_sword": {
+      "lines": [
+        "Tá Đao",
+        "Sát Nhân"
+      ],
+      "topPct": 8,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 17,
+      "lineHeight": 1.08,
+      "align": "center"
+    },
+    "scroll_iron_chain": {
+      "lines": [
+        "Thiết Tác",
+        "Liên Hoàn"
+      ],
+      "topPct": 8,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 16.5,
+      "lineHeight": 1.08,
+      "align": "center"
+    },
+    "scroll_fire_attack": {
+      "lines": [
+        "Hỏa Công"
+      ],
+      "topPct": 12.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 19.5,
+      "lineHeight": 1.05,
+      "align": "center"
+    },
+    "scroll_know_enemy": {
+      "lines": [
+        "Tri Kỷ",
+        "Tri Bỉ"
+      ],
+      "topPct": 8,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 18,
+      "lineHeight": 1.08,
+      "align": "center"
+    },
+    "scroll_befriend_distant": {
+      "lines": [
+        "Viễn Giao",
+        "Cận Công"
+      ],
+      "topPct": 8,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 16.5,
+      "lineHeight": 1.08,
+      "align": "center"
+    },
+    "scroll_indulgence": {
+      "lines": [
+        "Lạc Bất",
+        "Tư Thục"
+      ],
+      "topPct": 8,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 17,
+      "lineHeight": 1.08,
+      "align": "center"
+    },
+    "scroll_supply_shortage": {
+      "lines": [
+        "Binh Lương",
+        "Thốn Đoạn"
+      ],
+      "topPct": 8,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 15.5,
+      "lineHeight": 1.08,
+      "align": "center"
+    },
+    "scroll_lightning": {
+      "lines": [
+        "Thiểm Điện"
+      ],
+      "topPct": 12.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 19,
+      "lineHeight": 1.05,
+      "align": "center"
+    },
+    "equip_crossbow": {
+      "lines": [
+        "Gia Cát",
+        "Liên Nỏ"
+      ],
+      "topPct": 4.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 16.5,
+      "lineHeight": 1.04,
+      "align": "center"
+    },
+    "equip_qinggang": {
+      "lines": [
+        "Thanh Công",
+        "Kiếm"
+      ],
+      "topPct": 4.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 16,
+      "lineHeight": 1.04,
+      "align": "center"
+    },
+    "equip_double_swords": {
+      "lines": [
+        "Thư Hùng",
+        "Song Cổ Kiếm"
+      ],
+      "topPct": 4.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 14,
+      "lineHeight": 1.04,
+      "align": "center"
+    },
+    "equip_ice_sword": {
+      "lines": [
+        "Hàn Băng",
+        "Kiếm"
+      ],
+      "topPct": 4.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 16.5,
+      "lineHeight": 1.04,
+      "align": "center"
+    },
+    "equip_wuliu_sword": {
+      "lines": [
+        "Ngô Lục",
+        "Kiếm"
+      ],
+      "topPct": 4.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 17,
+      "lineHeight": 1.04,
+      "align": "center"
+    },
+    "equip_triblade": {
+      "lines": [
+        "Tam Tiêm",
+        "Lưỡng Nhận Đao"
+      ],
+      "topPct": 4.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 13.5,
+      "lineHeight": 1.04,
+      "align": "center"
+    },
+    "equip_qilin_bow": {
+      "lines": [
+        "Kỳ Lân",
+        "Cung"
+      ],
+      "topPct": 4.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 17,
+      "lineHeight": 1.04,
+      "align": "center"
+    },
+    "equip_zhuque_fan": {
+      "lines": [
+        "Chu Tước",
+        "Vũ Phiến"
+      ],
+      "topPct": 4.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 16,
+      "lineHeight": 1.04,
+      "align": "center"
+    },
+    "equip_guanshi_axe": {
+      "lines": [
+        "Quán Thạch",
+        "Phủ"
+      ],
+      "topPct": 4.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 16,
+      "lineHeight": 1.04,
+      "align": "center"
+    },
+    "equip_serpent_spear": {
+      "lines": [
+        "Trượng Bát",
+        "Xà Mâu"
+      ],
+      "topPct": 4.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 15,
+      "lineHeight": 1.04,
+      "align": "center"
+    },
+    "equip_bagua": {
+      "lines": [
+        "Bát Quái",
+        "Trận"
+      ],
+      "topPct": 7.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 18,
+      "lineHeight": 1.06,
+      "align": "center"
+    },
+    "equip_renwang": {
+      "lines": [
+        "Nhân Vương",
+        "Thuẫn"
+      ],
+      "topPct": 7.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 16,
+      "lineHeight": 1.06,
+      "align": "center"
+    },
+    "equip_vine_armor": {
+      "lines": [
+        "Đằng Giáp"
+      ],
+      "topPct": 12.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 19.5,
+      "lineHeight": 1.05,
+      "align": "center"
+    },
+    "equip_silver_lion": {
+      "lines": [
+        "Bạch Ngân",
+        "Sư Tử"
+      ],
+      "topPct": 7.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 16.5,
+      "lineHeight": 1.06,
+      "align": "center"
+    },
+    "equip_wooden_ox": {
+      "lines": [
+        "Mộc Ngưu",
+        "Lưu Mã"
+      ],
+      "topPct": 7.5,
+      "leftPct": 25,
+      "widthPct": 71,
+      "fontSizeCqw": 17,
+      "lineHeight": 1.08,
+      "align": "center"
+    }
+  }
+}

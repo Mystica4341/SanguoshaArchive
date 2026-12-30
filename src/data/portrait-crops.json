@@ -1,0 +1,763 @@
+{
+  "crops": {
+    "gz_cao_cao": {
+      "leftPct": 0.2931,
+      "topPct": 0.137,
+      "widthPct": 0.4508,
+      "heightPct": 0.4398,
+      "updatedAt": 1798619161870,
+      "gz": {
+        "leftPct": 0.4004,
+        "topPct": 0.137,
+        "widthPct": 0.2404,
+        "heightPct": 0.4398,
+        "updatedAt": 1798619161870
+      }
+    },
+    "gz_guo_jia": {
+      "leftPct": 0.2726,
+      "topPct": 0.1209,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798592289679
+    },
+    "gz_zhang_fei": {
+      "leftPct": 0.3545,
+      "topPct": 0.1312,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798592300721
+    },
+    "gz_guan_yu": {
+      "leftPct": 0.3345,
+      "topPct": 0.1239,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798592309873
+    },
+    "gz_zhao_yun": {
+      "leftPct": 0.2366,
+      "topPct": 0.0756,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798592328924
+    },
+    "gz_gan_ning": {
+      "leftPct": 0.2306,
+      "topPct": 0.2057,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798592339945
+    },
+    "gz_lu_xun": {
+      "leftPct": 0.2726,
+      "topPct": 0.1122,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798592351514
+    },
+    "gz_hua_tuo": {
+      "leftPct": 0.3305,
+      "topPct": 0.1282,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798592364218
+    },
+    "gz_zhen_ji": {
+      "leftPct": 0.2186,
+      "topPct": 0.1166,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798595795752,
+      "gz": {
+        "leftPct": 0.3138,
+        "topPct": 0.1171,
+        "widthPct": 0.2605,
+        "heightPct": 0.4766,
+        "updatedAt": 1798595795752
+      }
+    },
+    "gz_cao_ren": {
+      "leftPct": 0.2925,
+      "topPct": 0.1195,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798592509639
+    },
+    "gz_ma_chao": {
+      "leftPct": 0.2126,
+      "topPct": 0.1356,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798592545344
+    },
+    "gz_zhou_yu": {
+      "leftPct": 0.3365,
+      "topPct": 0.1224,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798592594820
+    },
+    "gz_huang_gai": {
+      "leftPct": 0.3625,
+      "topPct": 0.1034,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798592929372
+    },
+    "gz_diao_chan": {
+      "leftPct": 0.4007,
+      "topPct": 0.1547,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798619497456,
+      "gz": {
+        "leftPct": 0.4925,
+        "topPct": 0.163,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798619497456
+      }
+    },
+    "gz_pang_de": {
+      "leftPct": 0.23,
+      "topPct": 0.1098,
+      "widthPct": 0.4173,
+      "heightPct": 0.4072,
+      "updatedAt": 1798619541999,
+      "gz": {
+        "leftPct": 0.3062,
+        "topPct": 0.1046,
+        "widthPct": 0.2426,
+        "heightPct": 0.4437,
+        "updatedAt": 1798619541999
+      }
+    },
+    "gz_xu_chu": {
+      "leftPct": 0.226,
+      "topPct": 0.1544,
+      "widthPct": 0.3691,
+      "heightPct": 0.3601,
+      "updatedAt": 1798619556056,
+      "gz": {
+        "leftPct": 0.29,
+        "topPct": 0.177,
+        "widthPct": 0.2009,
+        "heightPct": 0.3674,
+        "updatedAt": 1798619556056
+      }
+    },
+    "gz_xiahou_dun": {
+      "leftPct": 0.2186,
+      "topPct": 0.1487,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798593922228
+    },
+    "gz_huang_yueying": {
+      "leftPct": 0.2566,
+      "topPct": 0.137,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798593935105
+    },
+    "gz_wei_yan": {
+      "leftPct": 0.2506,
+      "topPct": 0.1107,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798593946133
+    },
+    "gz_sun_quan": {
+      "leftPct": 0.3725,
+      "topPct": 0.1297,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798593956859
+    },
+    "gz_sun_shangxiang": {
+      "leftPct": 0.2646,
+      "topPct": 0.1312,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798595768430,
+      "gz": {
+        "leftPct": 0.3056,
+        "topPct": 0.1013,
+        "widthPct": 0.3541,
+        "heightPct": 0.6478,
+        "updatedAt": 1798595768430
+      }
+    },
+    "gz_lv_bu": {
+      "leftPct": 0.2736,
+      "topPct": 0.1337,
+      "widthPct": 0.421,
+      "heightPct": 0.4107,
+      "updatedAt": 1798619459918,
+      "gz": {
+        "leftPct": 0.3671,
+        "topPct": 0.1505,
+        "widthPct": 0.2205,
+        "heightPct": 0.4034,
+        "updatedAt": 1798619459918
+      }
+    },
+    "gz_yuan_shao": {
+      "leftPct": 0.4122,
+      "topPct": 0.1619,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798619468301,
+      "gz": {
+        "leftPct": 0.5174,
+        "topPct": 0.1619,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798619468301
+      }
+    },
+    "gz_sima_yi": {
+      "leftPct": 0.3345,
+      "topPct": 0.1129,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618067904,
+      "gz": {
+        "leftPct": 0.4397,
+        "topPct": 0.1129,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618067904
+      }
+    },
+    "gz_zhang_liao": {
+      "leftPct": 0.3003,
+      "topPct": 0.1238,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618077117,
+      "gz": {
+        "leftPct": 0.4055,
+        "topPct": 0.1238,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618077117
+      }
+    },
+    "gz_xiahou_yuan": {
+      "leftPct": 0.2447,
+      "topPct": 0.188,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618096874,
+      "gz": {
+        "leftPct": 0.3135,
+        "topPct": 0.1832,
+        "widthPct": 0.3005,
+        "heightPct": 0.5498,
+        "updatedAt": 1798618096874
+      }
+    },
+    "gz_dian_wei": {
+      "leftPct": 0.3195,
+      "topPct": 0.1692,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618116435,
+      "gz": {
+        "leftPct": 0.4248,
+        "topPct": 0.1692,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618116435
+      }
+    },
+    "gz_xun_yu": {
+      "leftPct": 0.2725,
+      "topPct": 0.1191,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618127497,
+      "gz": {
+        "leftPct": 0.3777,
+        "topPct": 0.1191,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618127497
+      }
+    },
+    "gz_cao_pi": {
+      "leftPct": 0.3473,
+      "topPct": 0.1254,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618139181,
+      "gz": {
+        "leftPct": 0.4526,
+        "topPct": 0.1254,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618139181
+      }
+    },
+    "gz_xu_huang": {
+      "leftPct": 0.2768,
+      "topPct": 0.1035,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618153408,
+      "gz": {
+        "leftPct": 0.3827,
+        "topPct": 0.1087,
+        "widthPct": 0.2605,
+        "heightPct": 0.4766,
+        "updatedAt": 1798618153408
+      }
+    },
+    "gz_zhang_he": {
+      "leftPct": 0.2789,
+      "topPct": 0.1066,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618178196,
+      "gz": {
+        "leftPct": 0.3841,
+        "topPct": 0.1066,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618178196
+      }
+    },
+    "gz_yue_jin": {
+      "leftPct": 0.2468,
+      "topPct": 0.1176,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618186643,
+      "gz": {
+        "leftPct": 0.352,
+        "topPct": 0.1176,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618186643
+      }
+    },
+    "gz_liu_bei": {
+      "leftPct": 0.2468,
+      "topPct": 0.1348,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618200949,
+      "gz": {
+        "leftPct": 0.352,
+        "topPct": 0.1348,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618200949
+      }
+    },
+    "gz_zhuge_liang": {
+      "leftPct": 0.2661,
+      "topPct": 0.1003,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618210866,
+      "gz": {
+        "leftPct": 0.3713,
+        "topPct": 0.1003,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618210866
+      }
+    },
+    "gz_huang_zhong": {
+      "leftPct": 0.2853,
+      "topPct": 0.1661,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618226471,
+      "gz": {
+        "leftPct": 0.3905,
+        "topPct": 0.1661,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618226471
+      }
+    },
+    "gz_pang_tong": {
+      "leftPct": 0.3431,
+      "topPct": 0.1755,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618243612,
+      "gz": {
+        "leftPct": 0.4361,
+        "topPct": 0.2307,
+        "widthPct": 0.2605,
+        "heightPct": 0.4766,
+        "updatedAt": 1798618243612
+      }
+    },
+    "gz_wolong_zhuge": {
+      "leftPct": 0.311,
+      "topPct": 0.1583,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618257200,
+      "gz": {
+        "leftPct": 0.4162,
+        "topPct": 0.1583,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618257200
+      }
+    },
+    "gz_liu_shan": {
+      "leftPct": 0.2768,
+      "topPct": 0.1958,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618274349,
+      "gz": {
+        "leftPct": 0.3777,
+        "topPct": 0.2099,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618274349
+      }
+    },
+    "gz_meng_huo": {
+      "leftPct": 0.3088,
+      "topPct": 0.141,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618286756,
+      "gz": {
+        "leftPct": 0.4141,
+        "topPct": 0.141,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618286756
+      }
+    },
+    "gz_zhu_rong": {
+      "leftPct": 0.296,
+      "topPct": 0.152,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618309802,
+      "gz": {
+        "leftPct": 0.3848,
+        "topPct": 0.1603,
+        "widthPct": 0.2605,
+        "heightPct": 0.4766,
+        "updatedAt": 1798618309802
+      }
+    },
+    "gz_gan_furen": {
+      "leftPct": 0.296,
+      "topPct": 0.1113,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618330111,
+      "gz": {
+        "leftPct": 0.3763,
+        "topPct": 0.1353,
+        "widthPct": 0.2605,
+        "heightPct": 0.4766,
+        "updatedAt": 1798618330111
+      }
+    },
+    "gz_lv_meng": {
+      "leftPct": 0.2939,
+      "topPct": 0.1285,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618346641,
+      "gz": {
+        "leftPct": 0.3905,
+        "topPct": 0.1379,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618346641
+      }
+    },
+    "gz_da_qiao": {
+      "leftPct": 0.2896,
+      "topPct": 0.127,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618363145,
+      "gz": {
+        "leftPct": 0.4034,
+        "topPct": 0.1316,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618363145
+      }
+    },
+    "gz_sun_jian": {
+      "leftPct": 0.3131,
+      "topPct": 0.1207,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618380394,
+      "gz": {
+        "leftPct": 0.4205,
+        "topPct": 0.1348,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618380394
+      }
+    },
+    "gz_xiao_qiao": {
+      "leftPct": 0.2575,
+      "topPct": 0.1129,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618398948,
+      "gz": {
+        "leftPct": 0.337,
+        "topPct": 0.1128,
+        "widthPct": 0.3005,
+        "heightPct": 0.5498,
+        "updatedAt": 1798618398948
+      }
+    },
+    "gz_taishi_ci": {
+      "leftPct": 0.2939,
+      "topPct": 0.1645,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618418461,
+      "gz": {
+        "leftPct": 0.382,
+        "topPct": 0.2177,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618418461
+      }
+    },
+    "gz_zhou_tai": {
+      "leftPct": 0.281,
+      "topPct": 0.1035,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618437703,
+      "gz": {
+        "leftPct": 0.3313,
+        "topPct": 0.1227,
+        "widthPct": 0.2605,
+        "heightPct": 0.4766,
+        "updatedAt": 1798618437703
+      }
+    },
+    "gz_lu_su": {
+      "leftPct": 0.2832,
+      "topPct": 0.105,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618454823,
+      "gz": {
+        "leftPct": 0.382,
+        "topPct": 0.1395,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618454823
+      }
+    },
+    "gz_zhang_zhao_zhang_hong": {
+      "leftPct": 0.2445,
+      "topPct": 0,
+      "widthPct": 0.5567,
+      "heightPct": 0.5249,
+      "updatedAt": 1798619440009,
+      "gzDual": {
+        "layout": "top_bottom",
+        "divider": "diagonal",
+        "box1": {
+          "leftPct": 0.2731,
+          "topPct": 0.0111,
+          "widthPct": 0.2608,
+          "heightPct": 0.2511,
+          "updatedAt": 1798619440009
+        },
+        "box2": {
+          "leftPct": 0.5411,
+          "topPct": 0.1291,
+          "widthPct": 0.2608,
+          "heightPct": 0.2511,
+          "updatedAt": 1798619440009
+        },
+        "updatedAt": 1798619440009
+      }
+    },
+    "gz_ding_feng": {
+      "leftPct": 0.3238,
+      "topPct": 0.0988,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618864143,
+      "gz": {
+        "leftPct": 0.429,
+        "topPct": 0.0988,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618864143
+      }
+    },
+    "gz_jia_xu": {
+      "leftPct": 0.2575,
+      "topPct": 0.1191,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618883245,
+      "gz": {
+        "leftPct": 0.3627,
+        "topPct": 0.1191,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618883245
+      }
+    },
+    "gz_zhang_jiao": {
+      "leftPct": 0.3046,
+      "topPct": 0.1817,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618895809,
+      "gz": {
+        "leftPct": 0.3855,
+        "topPct": 0.2015,
+        "widthPct": 0.2805,
+        "heightPct": 0.5132,
+        "updatedAt": 1798618895809
+      }
+    },
+    "gz_cai_wenji": {
+      "leftPct": 0.3409,
+      "topPct": 0.1003,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798618910872,
+      "gz": {
+        "leftPct": 0.4568,
+        "topPct": 0.1285,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798618910872
+      }
+    },
+    "gz_ma_teng": {
+      "leftPct": 0.2468,
+      "topPct": 0.1426,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798619066892,
+      "gz": {
+        "leftPct": 0.352,
+        "topPct": 0.1426,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798619066892
+      }
+    },
+    "gz_kong_rong": {
+      "leftPct": 0.3302,
+      "topPct": 0.1223,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798619074902,
+      "gz": {
+        "leftPct": 0.4355,
+        "topPct": 0.1223,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798619074902
+      }
+    },
+    "gz_ji_ling": {
+      "leftPct": 0.296,
+      "topPct": 0.152,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798619095654,
+      "gz": {
+        "leftPct": 0.4055,
+        "topPct": 0.1864,
+        "widthPct": 0.2405,
+        "heightPct": 0.44,
+        "updatedAt": 1798619095654
+      }
+    },
+    "gz_tian_feng": {
+      "leftPct": 0.2746,
+      "topPct": 0.1254,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798619111300,
+      "gz": {
+        "leftPct": 0.3727,
+        "topPct": 0.1483,
+        "widthPct": 0.2805,
+        "heightPct": 0.5132,
+        "updatedAt": 1798619111300
+      }
+    },
+    "gz_pan_feng": {
+      "leftPct": 0.2917,
+      "topPct": 0.1191,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798619124466,
+      "gz": {
+        "leftPct": 0.387,
+        "topPct": 0.1619,
+        "widthPct": 0.2605,
+        "heightPct": 0.4766,
+        "updatedAt": 1798619124466
+      }
+    },
+    "gz_zou_shi": {
+      "leftPct": 0.311,
+      "topPct": 0.127,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798619142498,
+      "gz": {
+        "leftPct": 0.4019,
+        "topPct": 0.14,
+        "widthPct": 0.2605,
+        "heightPct": 0.4766,
+        "updatedAt": 1798619142498
+      }
+    },
+    "gz_yan_liang_wen_chou": {
+      "leftPct": 0.3188,
+      "topPct": 0.1358,
+      "widthPct": 0.451,
+      "heightPct": 0.44,
+      "updatedAt": 1798619352980,
+      "gzDual": {
+        "layout": "top_bottom",
+        "divider": "diagonal",
+        "box1": {
+          "leftPct": 0.2879,
+          "topPct": 0.1977,
+          "widthPct": 0.2211,
+          "heightPct": 0.2202,
+          "updatedAt": 1798619352980
+        },
+        "box2": {
+          "leftPct": 0.5437,
+          "topPct": 0.1495,
+          "widthPct": 0.2211,
+          "heightPct": 0.2202,
+          "updatedAt": 1798619352980
+        },
+        "updatedAt": 1798619352980
+      }
+    }
+  }
+}

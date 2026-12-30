@@ -13,14 +13,79 @@ export interface ChangelogRelease {
   items: ChangelogItem[];
 }
 
-export const LATEST_APP_VERSION = "v0.12.9";
+export const LATEST_APP_VERSION = "v0.15.0-alpha";
 
 export const APP_CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "v0.15.0-alpha",
+    date: "30/12/2026",
+    title: "Đồng bộ 2 chiều Archive ↔ Game, Chuẩn hóa Luật & Hạ tầng Cloudflare Workers",
+    isLatest: true,
+    items: [
+      {
+        category: "feature",
+        text: "Chuyển Game Server sang Cloudflare Workers + Durable Objects (tỉnh <10ms, không ngủ sau 15 phút) kèm lưu ảnh cắt chân dung/bài đánh trực tiếp lên Supabase Storage sẵn sàng chạy trên Vercel.",
+      },
+      {
+        category: "feature",
+        text: "Liên kết 2 chiều Kho Tướng giữa Archive và Game (Archive làm chuẩn hiển thị xưng hào, tag, tooltip; hỗ trợ đồng bộ ngược từ Game Studio lên Archive và cảnh báo kỹ năng chưa code).",
+      },
+      {
+        category: "feature",
+        text: "Bổ sung thưởng/phạt hạ gục Quốc Chiến, giao diện chọn bài + mục tiêu 2 bước cho [Tam Tiêm Lưỡng Nhận Đao] và tùy chọn kích hoạt 1 lần/cú đánh hay mỗi 1 điểm Sát thương trong Game Studio.",
+      },
+      {
+        category: "fix",
+        text: "Sửa Khổng Minh [Bát Trận] tự kích hoạt đúng cả khi đang úp tướng (kể cả [Vạn Tiễn] và [Vô Song]) và sửa Hoàng Nguyệt Anh [Tập Trí] kích hoạt đúng khi dùng [Vô Giải Khả Kích].",
+      },
+    ],
+  },
+  {
+    version: "v0.14.0-alpha",
+    date: "30/12/2026",
+    title: "Game Studio v2, Đủ 60 Tướng Quốc Chiến & Nâng cấp Bàn chơi",
+    items: [
+      {
+        category: "feature",
+        text: "Ra mắt Game Studio v2 (/play/studio) cho phép Admin thêm/sửa tướng, bài đánh và ghép kỹ năng No-Code/JS Sandbox hot-reload trực tiếp với đầy đủ 12 timing lượt và 11 nhóm điều kiện gộp.",
+      },
+      {
+        category: "feature",
+        text: "Bổ sung đủ 60 tướng Quốc Chiến – Tiêu Chuẩn (15 tướng/thế lực + Từ Vinh), bộ bài chuẩn Quốc Chiến 109 lá, cơ chế Dã Tâm Gia, Hoành Trí, Trọng Chú, xáo ghế ngẫu nhiên và AI Bot phối hợp phe.",
+      },
+      {
+        category: "ui",
+        text: "Tối ưu bố cục bàn chơi tự co giãn, phóng to icon thế lực góc khung, nâng cấp Studio Cắt Ảnh lưu riêng 3:4 / 2:5 kèm chế độ Song Tướng, hiệu ứng sét Thiểm Điện và tương tác Ngũ Cốc / Tá Đao / Hỏa Công.",
+      },
+      {
+        category: "fix",
+        text: "Chuẩn hóa cơ chế Châu Liên, Âm Dương Ngư, sửa Mã Siêu [Thiết Kỵ] khóa đúng kỹ năng phi Tỏa Định Kỹ của mục tiêu và hỗ trợ kết nối phòng chơi qua Dev Tunnels.",
+      },
+    ],
+  },
+  {
+    version: "v0.13.0-alpha",
+    date: "29/12/2026",
+    title: "Tam Quốc Sát Online (Thử nghiệm) — Bàn chơi Quốc Chiến, Trang bị & Cẩm nang",
+    items: [
+      {
+        category: "feature",
+        text: "Ra mắt sảnh và bàn chơi Tam Quốc Sát Online thử nghiệm (/play) hỗ trợ Quốc Chiến & Vương Triều 2–8 người cùng AI Bot, kho 24 tướng Chính thức độc nhất (6 tướng mỗi thế lực, chia không trùng lặp), đồng bộ tài khoản đang đăng nhập và hệ thống âm thanh/lồng tiếng đầy đủ.",
+      },
+      {
+        category: "feature",
+        text: "Mở rộng bộ bài 110 lá với 100% ảnh bài thật (31/31 loại), 5 ô Trang bị & Bảo vật (5 Vũ khí, 3 Phòng cụ, trọn bộ 8 Chiến mã -1/+1: Xích Thố, Đại Uyển, Tử Tuynh, Kinh Phàm, Đích Lô, Tuyệt Ảnh, Trảo Hoàng Phi Điện, Hoa Lư và Bảo vật Mộc Ngưu Lưu Mã), 8 Cẩm nang và 3 tiêu ký Quốc Chiến tương tác.",
+      },
+      {
+        category: "ui",
+        text: "Bổ sung Kho Tướng & Bài (24 tướng có nút nghe thử giọng kỹ năng + 106 lá bài đánh kiêm Đếm bài trực tiếp), nhúng font thư pháp UVN Bút Lông 2 tự căn chữ trên bài kèm trình chỉnh tay trực quan, cửa sổ Xem Chồng Bài Bỏ, hộp chứa bài Mộc Ngưu Lưu Mã, khung tướng to hơn không footer kèm chân dung cắt sạch không watermark và hoạt ảnh thu lấy bài từ hàng giữa/tay người chơi.",
+      },
+    ],
+  },
   {
     version: "v0.12.9",
     date: "29/12/2026",
     title: "Trang chủ Landing Page mới với ảnh nền ngẫu nhiên & Changelog nổi bật",
-    isLatest: true,
     items: [
       {
         category: "ui",

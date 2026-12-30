@@ -1,14 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   CheckCircle2,
+  Crop,
   GitPullRequest,
   Layers,
   Settings,
   Shield,
   Tag,
   Users,
+  Wrench,
 } from "lucide-react";
 import type {
   Faction,
@@ -166,6 +169,20 @@ export function AdminDashboard({
               </button>
             );
           })}
+          <Link
+            href="/play/studio"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25 transition-colors"
+          >
+            <Wrench className="h-3.5 w-3.5" />
+            Game Studio
+          </Link>
+          <Link
+            href="/play/portrait-cropper"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/40 bg-purple-500/15 px-3.5 py-2 text-xs font-bold text-purple-300 hover:bg-purple-500/25 transition-colors"
+          >
+            <Crop className="h-3.5 w-3.5" />
+            Cắt ảnh tướng
+          </Link>
         </div>
       </section>
 

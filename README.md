@@ -39,6 +39,16 @@ See the complete step-by-step setup guide in [SETUP.md](./SETUP.md).
 
 > You can also browse the interactive release timeline directly on the website at **`/changelog`**.
 
+### v0.15.0-alpha (Tam Quốc Sát Online + Game Studio v2 + Cloudflare Workers)
+
+- **Cloudflare Workers + Durable Objects Game Server (`cloudflare-worker/`):** Migrated the online multiplayer WebSocket server to Cloudflare Workers with SQLite Durable Objects (`GameHubDO`, <15ms cold-start, zero 15-minute sleep), Supabase Storage uploads for cropped portraits/cards, and two-way live Archive ↔ Game general synchronization.
+- **Game Studio v2 & Full 60 Quốc Chiến Standard Generals (`/play/studio`):** Added visual No-Code Flow DSL v2 + JS Sandbox skill editor, all 60 Quốc Chiến Standard generals (15 per faction + Từ Vinh), 109-card Quốc Chiến deck, Careerist (`Dã Tâm Gia`), Kill Rewards/Penalties, interactive `[Ngũ Cốc]`, `[Tá Đao]`, `[Hỏa Công]`, `[Tam Tiêm]`, and Dual-General Portrait Cropper Studio (`/play/portrait-cropper`).
+
+### v0.13.0-alpha
+
+- **Tam Quốc Sát Online Playable Sandbox (`/play` + `game-server/` + `src/game-engine/`):**
+  - Authoritative TypeScript rules engine + WebSocket server supporting **Guozhan (Quốc Chiến)** & **Identity (Vương Triều)** for 2–8 seats with smart AI Bots, deterministic seeded RNG, Replay JSON export/import, and live Archive auth persistence (`/api/game/me`).
+
 ### v0.12.9
 
 - **New Landing Page (`/`) with Random Non-Repeating Splash Art & Calligraphy Logo (`LandingHero.tsx`):** Replaced `/` with a minimalist full-width splash banner featuring the transparent `Sanguosha ARCHIVE` calligraphy logo in the top-left corner and optimized WebP artwork (`public/landing/`) that randomly rotates without consecutive repeats on every visit/reload, followed by the 4 most recent Changelog releases with a link to `/changelog`.
