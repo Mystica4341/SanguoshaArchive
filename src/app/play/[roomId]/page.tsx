@@ -272,6 +272,82 @@ export default function PlayRoomPage({
                     ))}
                   </select>
                 )}
+                {isHost && identity ? (
+                  <>
+                    <select
+                      aria-label="Thời gian chọn tướng"
+                      value={room.draftTimeoutSeconds ?? 120}
+                      onChange={(e) =>
+                        send({
+                          type: "update_room_settings",
+                          roomId: room.id,
+                          playerId: identity.playerId,
+                          draftTimeoutSeconds: Number(e.target.value),
+                        })
+                      }
+                      className="rounded-lg border border-amber-400/35 bg-stone-900 px-2 py-1 text-[11px] font-bold text-amber-200 focus:border-amber-400 focus:outline-none"
+                    >
+                      {[60, 90, 120, 180, 0].map((v) => (
+                        <option key={v} value={v}>
+                          Chọn tướng: {v === 0 ? "∞" : `${v}s`}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Thời gian lượt đánh"
+                      value={room.turnTimeoutSeconds ?? 60}
+                      onChange={(e) =>
+                        send({
+                          type: "update_room_settings",
+                          roomId: room.id,
+                          playerId: identity.playerId,
+                          turnTimeoutSeconds: Number(e.target.value),
+                        })
+                      }
+                      className="rounded-lg border border-amber-400/35 bg-stone-900 px-2 py-1 text-[11px] font-bold text-amber-200 focus:border-amber-400 focus:outline-none"
+                    >
+                      {[30, 45, 60, 90, 120, 0].map((v) => (
+                        <option key={v} value={v}>
+                          Lượt: {v === 0 ? "∞" : `${v}s`}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Thời gian phản hồi"
+                      value={room.responseTimeoutSeconds ?? 30}
+                      onChange={(e) =>
+                        send({
+                          type: "update_room_settings",
+                          roomId: room.id,
+                          playerId: identity.playerId,
+                          responseTimeoutSeconds: Number(e.target.value),
+                        })
+                      }
+                      className="rounded-lg border border-amber-400/35 bg-stone-900 px-2 py-1 text-[11px] font-bold text-amber-200 focus:border-amber-400 focus:outline-none"
+                    >
+                      {[15, 20, 30, 45, 60, 0].map((v) => (
+                        <option key={v} value={v}>
+                          Phản hồi: {v === 0 ? "∞" : `${v}s`}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                ) : (
+                  <span className="rounded-lg bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200">
+                    ⏱ Chọn:{" "}
+                    {(room.draftTimeoutSeconds ?? 120) === 0
+                      ? "∞"
+                      : `${room.draftTimeoutSeconds ?? 120}s`}{" "}
+                    · Lượt:{" "}
+                    {(room.turnTimeoutSeconds ?? 60) === 0
+                      ? "∞"
+                      : `${room.turnTimeoutSeconds ?? 60}s`}{" "}
+                    · Phản hồi:{" "}
+                    {(room.responseTimeoutSeconds ?? 30) === 0
+                      ? "∞"
+                      : `${room.responseTimeoutSeconds ?? 30}s`}
+                  </span>
+                )}
                 {room.debugMode && (
                   <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 py-1 font-bold text-emerald-200">
                     <Wrench className="h-3.5 w-3.5" />

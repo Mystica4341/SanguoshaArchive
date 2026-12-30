@@ -37,6 +37,9 @@ export interface RoomSnapshot {
   status: "waiting" | "drafting" | "playing" | "finished";
   debugMode: boolean;
   mulliganLimit: number;
+  draftTimeoutSeconds: number;
+  turnTimeoutSeconds: number;
+  responseTimeoutSeconds: number;
   showBotHands: boolean;
   hostPlayerId: string;
   seats: RoomSeatInfo[];
@@ -57,6 +60,9 @@ export type ClientToServerMessage =
       maxSeats: number;
       debugMode: boolean;
       mulliganLimit?: number;
+      draftTimeoutSeconds?: number;
+      turnTimeoutSeconds?: number;
+      responseTimeoutSeconds?: number;
     }
   | {
       type: "join_room";
@@ -76,6 +82,9 @@ export type ClientToServerMessage =
       maxSeats?: number;
       debugMode?: boolean;
       mulliganLimit?: number;
+      draftTimeoutSeconds?: number;
+      turnTimeoutSeconds?: number;
+      responseTimeoutSeconds?: number;
       showBotHands?: boolean;
     }
   | {

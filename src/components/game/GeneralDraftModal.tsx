@@ -164,7 +164,7 @@ export function GeneralDraftModal({
               </button>
             )}
             <div className="rounded-lg border border-amber-400/40 bg-black/50 px-3 py-1 text-lg font-black text-amber-300">
-              {Math.max(0, secondsLeft)}S
+              {secondsLeft < 0 ? "∞" : `${Math.max(0, secondsLeft)}S`}
             </div>
           </div>
         </div>

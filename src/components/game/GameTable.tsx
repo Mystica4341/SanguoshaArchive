@@ -292,9 +292,13 @@ export function GameTable({
     setActiveSkillMode(null);
   }, [gameView.pendingPrompt?.id]);
 
-  // Live countdown ticker from server promptDeadlineMs
+  // Live countdown ticker from server promptDeadlineMs (-1 = unlimited ∞)
   useEffect(() => {
     const update = () => {
+      if (gameView.pendingPrompt?.timeoutSeconds === 0) {
+        setSecondsLeft(-1);
+        return;
+      }
       if (!room.promptDeadlineMs) {
         setSecondsLeft(gameView.pendingPrompt?.timeoutSeconds ?? 60);
         return;
@@ -1281,16 +1285,23 @@ export function GameTable({
                   {activeSkillMode
                     ? `[${activeSkillMode.skillName}]: ${activeSkillMode.description}`
                     : prompt.message}{" "}
-                  <span className="ml-1 text-amber-300">⏱ {secondsLeft}s</span>
+                  <span className="ml-1 text-amber-300">
+                    ⏱ {secondsLeft < 0 ? "∞" : `${secondsLeft}s`}
+                  </span>
                 </p>
                 <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-stone-800/90">
                   <div
                     className="h-full bg-gradient-to-r from-amber-500 via-amber-300 to-yellow-200 transition-all duration-500"
                     style={{
-                      width: `${Math.min(
-                        100,
-                        (secondsLeft / Math.max(1, prompt.timeoutSeconds)) * 100
-                      )}%`,
+                      width: `${
+                        secondsLeft < 0
+                          ? 100
+                          : Math.min(
+                              100,
+                              (secondsLeft / Math.max(1, prompt.timeoutSeconds)) *
+                                100
+                            )
+                      }%`,
                     }}
                   />
                 </div>

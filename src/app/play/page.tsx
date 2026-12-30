@@ -45,6 +45,10 @@ export default function PlayLobbyPage() {
   const [mode, setMode] = useState<GameMode>("guozhan");
   const [maxSeats, setMaxSeats] = useState<number>(2);
   const [mulliganLimit, setMulliganLimit] = useState<number>(1);
+  const [draftTimeoutSeconds, setDraftTimeoutSeconds] = useState<number>(120);
+  const [turnTimeoutSeconds, setTurnTimeoutSeconds] = useState<number>(60);
+  const [responseTimeoutSeconds, setResponseTimeoutSeconds] =
+    useState<number>(30);
   const [debugMode, setDebugMode] = useState<boolean>(true);
   const [joinCode, setJoinCode] = useState("");
   const [guestNameInput, setGuestNameInput] = useState("");
@@ -82,6 +86,9 @@ export default function PlayLobbyPage() {
       maxSeats,
       debugMode,
       mulliganLimit,
+      draftTimeoutSeconds,
+      turnTimeoutSeconds,
+      responseTimeoutSeconds,
     });
   };
 
@@ -413,6 +420,119 @@ export default function PlayLobbyPage() {
                       {n === 0 ? "0" : `${n}x`}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              {/* Custom Timers (Draft / Turn / Response) */}
+              <div className="space-y-2 rounded-xl border border-amber-500/20 bg-black/30 p-3">
+                <p className="font-bold text-amber-200">
+                  Thời gian mỗi pha (0 = Không giới hạn ∞)
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] text-stone-400">
+                      Chọn tướng (s)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={600}
+                      step={5}
+                      value={draftTimeoutSeconds}
+                      onChange={(e) =>
+                        setDraftTimeoutSeconds(
+                          Math.max(0, Math.min(600, Number(e.target.value) || 0))
+                        )
+                      }
+                      className="w-full rounded-lg border border-stone-700 bg-stone-900 px-2 py-1 text-center font-bold text-amber-200 focus:border-amber-400 focus:outline-none"
+                    />
+                    <div className="mt-1 flex gap-1">
+                      {[60, 120, 0].map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => setDraftTimeoutSeconds(v)}
+                          className={`flex-1 rounded border py-0.5 text-[10px] font-bold ${
+                            draftTimeoutSeconds === v
+                              ? "border-amber-400 bg-amber-500 text-black"
+                              : "border-stone-700 bg-stone-900 text-stone-400 hover:border-amber-400/50"
+                          }`}
+                        >
+                          {v === 0 ? "∞" : `${v}s`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-[11px] text-stone-400">
+                      Lượt đánh (s)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={600}
+                      step={5}
+                      value={turnTimeoutSeconds}
+                      onChange={(e) =>
+                        setTurnTimeoutSeconds(
+                          Math.max(0, Math.min(600, Number(e.target.value) || 0))
+                        )
+                      }
+                      className="w-full rounded-lg border border-stone-700 bg-stone-900 px-2 py-1 text-center font-bold text-amber-200 focus:border-amber-400 focus:outline-none"
+                    />
+                    <div className="mt-1 flex gap-1">
+                      {[45, 60, 0].map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => setTurnTimeoutSeconds(v)}
+                          className={`flex-1 rounded border py-0.5 text-[10px] font-bold ${
+                            turnTimeoutSeconds === v
+                              ? "border-amber-400 bg-amber-500 text-black"
+                              : "border-stone-700 bg-stone-900 text-stone-400 hover:border-amber-400/50"
+                          }`}
+                        >
+                          {v === 0 ? "∞" : `${v}s`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-[11px] text-stone-400">
+                      Phản hồi / Xào (s)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={600}
+                      step={5}
+                      value={responseTimeoutSeconds}
+                      onChange={(e) =>
+                        setResponseTimeoutSeconds(
+                          Math.max(0, Math.min(600, Number(e.target.value) || 0))
+                        )
+                      }
+                      className="w-full rounded-lg border border-stone-700 bg-stone-900 px-2 py-1 text-center font-bold text-amber-200 focus:border-amber-400 focus:outline-none"
+                    />
+                    <div className="mt-1 flex gap-1">
+                      {[20, 30, 0].map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => setResponseTimeoutSeconds(v)}
+                          className={`flex-1 rounded border py-0.5 text-[10px] font-bold ${
+                            responseTimeoutSeconds === v
+                              ? "border-amber-400 bg-amber-500 text-black"
+                              : "border-stone-700 bg-stone-900 text-stone-400 hover:border-amber-400/50"
+                          }`}
+                        >
+                          {v === 0 ? "∞" : `${v}s`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
 

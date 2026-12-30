@@ -588,6 +588,7 @@ export interface GameConfig {
   debugMode: boolean;
   draftPoolSize: number;
   mulliganLimit: number;
+  draftTimeoutSeconds: number;
   turnTimeoutSeconds: number;
   responseTimeoutSeconds: number;
 }

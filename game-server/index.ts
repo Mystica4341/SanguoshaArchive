@@ -151,6 +151,9 @@ async function main() {
             maxSeats: msg.maxSeats,
             debugMode: msg.debugMode,
             mulliganLimit: msg.mulliganLimit,
+            draftTimeoutSeconds: msg.draftTimeoutSeconds,
+            turnTimeoutSeconds: msg.turnTimeoutSeconds,
+            responseTimeoutSeconds: msg.responseTimeoutSeconds,
             host: {
               playerId: msg.playerId,
               displayName: msg.displayName.trim() || "Người chơi",
@@ -239,6 +242,9 @@ async function main() {
             maxSeats: msg.maxSeats,
             debugMode: msg.debugMode,
             mulliganLimit: msg.mulliganLimit,
+            draftTimeoutSeconds: msg.draftTimeoutSeconds,
+            turnTimeoutSeconds: msg.turnTimeoutSeconds,
+            responseTimeoutSeconds: msg.responseTimeoutSeconds,
             showBotHands: msg.showBotHands,
           });
           if (!res.ok) send(ws, { type: "error", message: res.error ?? "Lỗi cài đặt." });

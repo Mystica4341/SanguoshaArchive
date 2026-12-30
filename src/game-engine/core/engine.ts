@@ -2097,7 +2097,10 @@ function buildNullificationPrompt(
     message: currentlyCanceled
       ? `[${scrollLabel}] lên ${target.displayName} đang bị vô hiệu — dùng [Vô Giải Khả Kích] để phản vô hiệu?`
       : `Dùng [Vô Giải Khả Kích] để vô hiệu hóa [${scrollLabel}] đối với ${target.displayName}?`,
-    timeoutSeconds: Math.min(12, state.config.responseTimeoutSeconds),
+    timeoutSeconds:
+      state.config.responseTimeoutSeconds === 0
+        ? 0
+        : Math.min(20, state.config.responseTimeoutSeconds),
     minCards: 1,
     maxCards: 1,
     allowedCardIds: nullIds,
@@ -4618,8 +4621,9 @@ export function createMatch(
         options.config.mulliganLimit ?? (options.presetGenerals ? 0 : 1)
       )
     ),
+    draftTimeoutSeconds: options.config.draftTimeoutSeconds ?? 120,
     turnTimeoutSeconds: options.config.turnTimeoutSeconds ?? 60,
-    responseTimeoutSeconds: options.config.responseTimeoutSeconds ?? 20,
+    responseTimeoutSeconds: options.config.responseTimeoutSeconds ?? 30,
   };
 
   const rng = createRng(config.seed);
@@ -4752,7 +4756,7 @@ export function createMatch(
         config.mode === "guozhan"
           ? "Chọn Chủ tướng và Phó tướng cùng thế lực."
           : "Chọn Võ tướng xuất chiến.",
-      timeoutSeconds: 60,
+      timeoutSeconds: config.draftTimeoutSeconds,
       draftPools,
       draftSelections: {},
       canCancel: false,
@@ -4790,7 +4794,7 @@ function startMatchPlay(state: GameState, registry: SkillRegistry): void {
       type: "mulligan_hand",
       seatIndex: -1,
       message: `Kiểm tra 4 lá bài khởi đầu — mỗi người được xào lại tối đa ${state.config.mulliganLimit} lần trước khi bắt đầu.`,
-      timeoutSeconds: 20,
+      timeoutSeconds: state.config.responseTimeoutSeconds,
       mulliganRemaining,
       mulliganReady,
       canCancel: false,
@@ -5018,18 +5022,60 @@ export function applyAction(
         .filter((n): n is string => Boolean(n))
         .map((n) => n.trim().toLowerCase())
     );
+    const takenNames = new Set<string>(pickedNames);
+    for (const other of state.players) {
+      if (other.seatIndex === action.seatIndex) continue;
+      if (other.primary?.name) takenNames.add(other.primary.name.trim().toLowerCase());
+      if (other.deputy?.name) takenNames.add(other.deputy.name.trim().toLowerCase());
+    }
+
     for (const other of state.players) {
       if (other.seatIndex === action.seatIndex) continue;
       const otherNames = [other.primary?.name, other.deputy?.name]
         .filter((n): n is string => Boolean(n))
         .map((n) => n.trim().toLowerCase());
-      if (otherNames.some((n) => pickedNames.has(n))) {
-        return {
-          ok: false,
-          error: "Tướng này đã được người chơi khác chọn — mỗi tướng là độc nhất.",
-          state: prevState,
-        };
+      if (!otherNames.some((n) => pickedNames.has(n))) continue;
+
+      // In Test/Debug mode, automatically reassign a colliding Bot so human testers can pick ANY general freely!
+      if (state.config.debugMode && other.isBot) {
+        const available = state.generalCatalog.filter(
+          (g) => !takenNames.has(g.name.trim().toLowerCase())
+        );
+        let newPrimary: GeneralVariant | null = null;
+        let newDeputy: GeneralVariant | null = null;
+        if (state.config.mode === "guozhan") {
+          for (let i = 0; i < available.length && !newPrimary; i += 1) {
+            for (let j = i + 1; j < available.length; j += 1) {
+              if (canPairInGuoZhan(available[i], available[j])) {
+                newPrimary = available[i];
+                newDeputy = available[j];
+                break;
+              }
+            }
+          }
+        } else {
+          newPrimary = available[0] ?? null;
+        }
+        if (newPrimary) {
+          takenNames.add(newPrimary.name.trim().toLowerCase());
+          if (newDeputy) takenNames.add(newDeputy.name.trim().toLowerCase());
+          prompt.draftSelections = {
+            ...(prompt.draftSelections ?? {}),
+            [other.seatIndex]: {
+              primaryId: newPrimary.id,
+              deputyId: newDeputy?.id ?? null,
+            },
+          };
+          applyGeneralPairToPlayer(state, other.seatIndex, newPrimary, newDeputy, false);
+          continue;
+        }
       }
+
+      return {
+        ok: false,
+        error: "Tướng này đã được người chơi khác chọn — mỗi tướng là độc nhất.",
+        state: prevState,
+      };
     }
 
     prompt.draftSelections = {

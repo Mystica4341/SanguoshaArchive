@@ -33,6 +33,13 @@ const BOT_NAMES = [
   "Giả Hủ Bot",
 ];
 
+function clampTimeout(val: number | undefined, fallback: number): number {
+  if (val === undefined || !Number.isFinite(val)) return fallback;
+  const n = Math.floor(val);
+  if (n <= 0) return 0;
+  return Math.max(5, Math.min(600, n));
+}
+
 function randomIntEdge(minInclusive: number, maxExclusive: number): number {
   const span = Math.max(1, maxExclusive - minInclusive);
   const buf = new Uint32Array(1);
@@ -47,6 +54,9 @@ export class EdgeGameRoom {
   maxSeats: number;
   debugMode: boolean;
   mulliganLimit: number;
+  draftTimeoutSeconds: number;
+  turnTimeoutSeconds: number;
+  responseTimeoutSeconds: number;
   showBotHands = false;
   hostPlayerId: string;
   seats: RoomSeatInfo[] = [];
@@ -71,6 +81,9 @@ export class EdgeGameRoom {
     maxSeats: number;
     debugMode: boolean;
     mulliganLimit?: number;
+    draftTimeoutSeconds?: number;
+    turnTimeoutSeconds?: number;
+    responseTimeoutSeconds?: number;
     host: { playerId: string; displayName: string; avatarUrl?: string | null };
     generalCatalog: GeneralVariant[];
     skillRegistry: SkillRegistry;
@@ -82,6 +95,9 @@ export class EdgeGameRoom {
     this.maxSeats = Math.max(2, Math.min(8, params.maxSeats));
     this.debugMode = params.debugMode;
     this.mulliganLimit = Math.max(0, Math.min(5, params.mulliganLimit ?? 1));
+    this.draftTimeoutSeconds = clampTimeout(params.draftTimeoutSeconds, 120);
+    this.turnTimeoutSeconds = clampTimeout(params.turnTimeoutSeconds, 60);
+    this.responseTimeoutSeconds = clampTimeout(params.responseTimeoutSeconds, 30);
     this.hostPlayerId = params.host.playerId;
     this.generalCatalog = params.generalCatalog;
     this.skillRegistry = params.skillRegistry;
@@ -128,6 +144,9 @@ export class EdgeGameRoom {
       status: this.status,
       debugMode: this.debugMode,
       mulliganLimit: this.mulliganLimit,
+      draftTimeoutSeconds: this.draftTimeoutSeconds,
+      turnTimeoutSeconds: this.turnTimeoutSeconds,
+      responseTimeoutSeconds: this.responseTimeoutSeconds,
       showBotHands: this.showBotHands,
       hostPlayerId: this.hostPlayerId,
       seats: this.seats.map((s) => ({ ...s })),
@@ -278,6 +297,9 @@ export class EdgeGameRoom {
       maxSeats?: number;
       debugMode?: boolean;
       mulliganLimit?: number;
+      draftTimeoutSeconds?: number;
+      turnTimeoutSeconds?: number;
+      responseTimeoutSeconds?: number;
       showBotHands?: boolean;
     }
   ): { ok: boolean; error?: string } {
@@ -298,6 +320,15 @@ export class EdgeGameRoom {
       if (patch.debugMode !== undefined) this.debugMode = patch.debugMode;
       if (patch.mulliganLimit !== undefined) {
         this.mulliganLimit = Math.max(0, Math.min(5, Math.floor(patch.mulliganLimit)));
+      }
+      if (patch.draftTimeoutSeconds !== undefined) {
+        this.draftTimeoutSeconds = clampTimeout(patch.draftTimeoutSeconds, 120);
+      }
+      if (patch.turnTimeoutSeconds !== undefined) {
+        this.turnTimeoutSeconds = clampTimeout(patch.turnTimeoutSeconds, 60);
+      }
+      if (patch.responseTimeoutSeconds !== undefined) {
+        this.responseTimeoutSeconds = clampTimeout(patch.responseTimeoutSeconds, 30);
       }
     }
     this.broadcastState();
@@ -358,8 +389,9 @@ export class EdgeGameRoom {
         debugMode: this.debugMode,
         draftPoolSize: 7,
         mulliganLimit: this.mulliganLimit,
-        turnTimeoutSeconds: 60,
-        responseTimeoutSeconds: 20,
+        draftTimeoutSeconds: this.draftTimeoutSeconds,
+        turnTimeoutSeconds: this.turnTimeoutSeconds,
+        responseTimeoutSeconds: this.responseTimeoutSeconds,
       },
       seats: this.seats.map((s) => ({
         playerId: s.playerId,
@@ -483,6 +515,12 @@ export class EdgeGameRoom {
         return;
       }
 
+      if (prompt.timeoutSeconds <= 0) {
+        this.promptDeadlineMs = null;
+        this.broadcastState();
+        return;
+      }
+
       this.promptDeadlineMs = Date.now() + prompt.timeoutSeconds * 1000;
       this.broadcastState();
       this.promptTimer = setTimeout(() => {
@@ -522,6 +560,12 @@ export class EdgeGameRoom {
         return;
       }
 
+      if (prompt.timeoutSeconds <= 0) {
+        this.promptDeadlineMs = null;
+        this.broadcastState();
+        return;
+      }
+
       this.promptDeadlineMs = Date.now() + prompt.timeoutSeconds * 1000;
       this.broadcastState();
       this.promptTimer = setTimeout(() => {
@@ -558,6 +602,12 @@ export class EdgeGameRoom {
           }
         }
       }, 900);
+      return;
+    }
+
+    if (prompt.timeoutSeconds <= 0) {
+      this.promptDeadlineMs = null;
+      this.broadcastState();
       return;
     }
 
@@ -628,6 +678,9 @@ export class EdgeGameRoom {
       maxSeats: this.maxSeats,
       debugMode: this.debugMode,
       mulliganLimit: this.mulliganLimit,
+      draftTimeoutSeconds: this.draftTimeoutSeconds,
+      turnTimeoutSeconds: this.turnTimeoutSeconds,
+      responseTimeoutSeconds: this.responseTimeoutSeconds,
       showBotHands: this.showBotHands,
       hostPlayerId: this.hostPlayerId,
       seats: this.seats.map((s) => ({
@@ -665,6 +718,9 @@ export class EdgeGameRoom {
       maxSeats: data.maxSeats,
       debugMode: data.debugMode,
       mulliganLimit: data.mulliganLimit,
+      draftTimeoutSeconds: data.draftTimeoutSeconds,
+      turnTimeoutSeconds: data.turnTimeoutSeconds,
+      responseTimeoutSeconds: data.responseTimeoutSeconds,
       host: {
         playerId: hostSeat.playerId,
         displayName: hostSeat.displayName,
@@ -702,6 +758,9 @@ export interface PersistedEdgeRoom {
   maxSeats: number;
   debugMode: boolean;
   mulliganLimit: number;
+  draftTimeoutSeconds?: number;
+  turnTimeoutSeconds?: number;
+  responseTimeoutSeconds?: number;
   showBotHands: boolean;
   hostPlayerId: string;
   seats: RoomSeatInfo[];

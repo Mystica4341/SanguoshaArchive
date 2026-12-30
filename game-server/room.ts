@@ -38,6 +38,13 @@ const BOT_NAMES = [
   "Giả Hủ Bot",
 ];
 
+function clampTimeout(val: number | undefined, fallback: number): number {
+  if (val === undefined || !Number.isFinite(val)) return fallback;
+  const n = Math.floor(val);
+  if (n <= 0) return 0;
+  return Math.max(5, Math.min(600, n));
+}
+
 export class GameRoom {
   readonly id: string;
   name: string;
@@ -45,6 +52,9 @@ export class GameRoom {
   maxSeats: number;
   debugMode: boolean;
   mulliganLimit: number;
+  draftTimeoutSeconds: number;
+  turnTimeoutSeconds: number;
+  responseTimeoutSeconds: number;
   showBotHands = false;
   hostPlayerId: string;
   seats: RoomSeatInfo[] = [];
@@ -68,6 +78,9 @@ export class GameRoom {
     maxSeats: number;
     debugMode: boolean;
     mulliganLimit?: number;
+    draftTimeoutSeconds?: number;
+    turnTimeoutSeconds?: number;
+    responseTimeoutSeconds?: number;
     host: { playerId: string; displayName: string; avatarUrl?: string | null };
     generalCatalog: GeneralVariant[];
   }) {
@@ -77,6 +90,9 @@ export class GameRoom {
     this.maxSeats = Math.max(2, Math.min(8, params.maxSeats));
     this.debugMode = params.debugMode;
     this.mulliganLimit = Math.max(0, Math.min(5, params.mulliganLimit ?? 1));
+    this.draftTimeoutSeconds = clampTimeout(params.draftTimeoutSeconds, 120);
+    this.turnTimeoutSeconds = clampTimeout(params.turnTimeoutSeconds, 60);
+    this.responseTimeoutSeconds = clampTimeout(params.responseTimeoutSeconds, 30);
     this.hostPlayerId = params.host.playerId;
     this.generalCatalog = params.generalCatalog;
     this.skillRegistry = getActiveSkillRegistry();
@@ -123,6 +139,9 @@ export class GameRoom {
       status: this.status,
       debugMode: this.debugMode,
       mulliganLimit: this.mulliganLimit,
+      draftTimeoutSeconds: this.draftTimeoutSeconds,
+      turnTimeoutSeconds: this.turnTimeoutSeconds,
+      responseTimeoutSeconds: this.responseTimeoutSeconds,
       showBotHands: this.showBotHands,
       hostPlayerId: this.hostPlayerId,
       seats: this.seats.map((s) => ({ ...s })),
@@ -273,6 +292,9 @@ export class GameRoom {
       maxSeats?: number;
       debugMode?: boolean;
       mulliganLimit?: number;
+      draftTimeoutSeconds?: number;
+      turnTimeoutSeconds?: number;
+      responseTimeoutSeconds?: number;
       showBotHands?: boolean;
     }
   ): { ok: boolean; error?: string } {
@@ -293,6 +315,15 @@ export class GameRoom {
       if (patch.debugMode !== undefined) this.debugMode = patch.debugMode;
       if (patch.mulliganLimit !== undefined) {
         this.mulliganLimit = Math.max(0, Math.min(5, Math.floor(patch.mulliganLimit)));
+      }
+      if (patch.draftTimeoutSeconds !== undefined) {
+        this.draftTimeoutSeconds = clampTimeout(patch.draftTimeoutSeconds, 120);
+      }
+      if (patch.turnTimeoutSeconds !== undefined) {
+        this.turnTimeoutSeconds = clampTimeout(patch.turnTimeoutSeconds, 60);
+      }
+      if (patch.responseTimeoutSeconds !== undefined) {
+        this.responseTimeoutSeconds = clampTimeout(patch.responseTimeoutSeconds, 30);
       }
     }
     this.broadcastState();
@@ -350,8 +381,9 @@ export class GameRoom {
         debugMode: this.debugMode,
         draftPoolSize: 7,
         mulliganLimit: this.mulliganLimit,
-        turnTimeoutSeconds: 60,
-        responseTimeoutSeconds: 20,
+        draftTimeoutSeconds: this.draftTimeoutSeconds,
+        turnTimeoutSeconds: this.turnTimeoutSeconds,
+        responseTimeoutSeconds: this.responseTimeoutSeconds,
       },
       seats: this.seats.map((s) => ({
         playerId: s.playerId,
@@ -481,6 +513,11 @@ export class GameRoom {
       }
 
       // Countdown for remaining human drafters
+      if (prompt.timeoutSeconds <= 0) {
+        this.promptDeadlineMs = null;
+        this.broadcastState();
+        return;
+      }
       this.promptDeadlineMs = Date.now() + prompt.timeoutSeconds * 1000;
       this.broadcastState();
       this.promptTimer = setTimeout(() => {
@@ -523,6 +560,11 @@ export class GameRoom {
         return;
       }
 
+      if (prompt.timeoutSeconds <= 0) {
+        this.promptDeadlineMs = null;
+        this.broadcastState();
+        return;
+      }
       this.promptDeadlineMs = Date.now() + prompt.timeoutSeconds * 1000;
       this.broadcastState();
       this.promptTimer = setTimeout(() => {
@@ -568,6 +610,11 @@ export class GameRoom {
     }
 
     // 3. Human prompt timeout fallback
+    if (prompt.timeoutSeconds <= 0) {
+      this.promptDeadlineMs = null;
+      this.broadcastState();
+      return;
+    }
     this.promptDeadlineMs = Date.now() + prompt.timeoutSeconds * 1000;
     this.broadcastState();
     this.promptTimer = setTimeout(() => {
