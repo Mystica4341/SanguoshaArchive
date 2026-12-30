@@ -178,7 +178,7 @@ export class GameHubDO {
     if (
       !force &&
       this.runtimeBundle &&
-      Date.now() - this.runtimeBundle.loadedAt < 30_000
+      Date.now() - this.runtimeBundle.loadedAt < 600_000
     ) {
       return this.runtimeBundle;
     }
@@ -537,7 +537,6 @@ export class GameHubDO {
         if (!room) return this.send(ws, { type: "error", message: "Phòng không tồn tại." });
         const res = room.handleAction(msg.playerId, msg.action);
         if (!res.ok) this.send(ws, { type: "error", message: res.error ?? "Hành động không hợp lệ." });
-        else this.persistRoom(room, false);
         break;
       }
 

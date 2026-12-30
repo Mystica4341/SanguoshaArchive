@@ -14,6 +14,5 @@ tag = "v1"
 new_sqlite_classes = ["GameHubDO"]
 
 [vars]
-# Set non-secret vars here or via `wrangler secret put`:
-# NEXT_PUBLIC_SUPABASE_URL = "https://<project-ref>.supabase.co"
-# NEXT_PUBLIC_GAME_ASSETS_BASE_URL = "https://<project-ref>.supabase.co/storage/v1/object/public/game-assets"
+NEXT_PUBLIC_SUPABASE_URL = "https://kcohfjjqpxmisucdvzxy.supabase.co"
+NEXT_PUBLIC_GAME_ASSETS_BASE_URL = "https://kcohfjjqpxmisucdvzxy.supabase.co/storage/v1/object/public/game-assets"

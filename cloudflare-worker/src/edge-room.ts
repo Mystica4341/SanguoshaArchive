@@ -59,6 +59,7 @@ export class EdgeGameRoom {
   promptDeadlineMs: number | null = null;
 
   private readonly socketsByPlayer = new Map<string, CfWebSocket>();
+  private readonly catalogSentSockets = new WeakSet<CfWebSocket>();
   private botTimer: ReturnType<typeof setTimeout> | null = null;
   private promptTimer: ReturnType<typeof setTimeout> | null = null;
   private botSeq = 0;
@@ -118,7 +119,7 @@ export class EdgeGameRoom {
     };
   }
 
-  getSnapshot(): RoomSnapshot {
+  getSnapshot(includeCatalog = true): RoomSnapshot {
     return {
       id: this.id,
       name: this.name,
@@ -131,7 +132,7 @@ export class EdgeGameRoom {
       hostPlayerId: this.hostPlayerId,
       seats: this.seats.map((s) => ({ ...s })),
       promptDeadlineMs: this.promptDeadlineMs,
-      generalCatalog: this.generalCatalog,
+      generalCatalog: includeCatalog ? this.generalCatalog : [],
     };
   }
 
@@ -585,7 +586,7 @@ export class EdgeGameRoom {
     }
   }
 
-  sendStateTo(playerId: string, ws: CfWebSocket): void {
+  sendStateTo(playerId: string, ws: CfWebSocket, forceCatalog = false): void {
     const seat = this.seats.find((s) => s.playerId === playerId);
     const viewerSeat = seat ? seat.seatIndex : -1;
     const gameView = this.state
@@ -594,9 +595,14 @@ export class EdgeGameRoom {
         })
       : null;
 
+    const includeCatalog = forceCatalog || !this.catalogSentSockets.has(ws);
+    if (includeCatalog) {
+      this.catalogSentSockets.add(ws);
+    }
+
     this.send(ws, {
       type: "room_state",
-      room: this.getSnapshot(),
+      room: this.getSnapshot(includeCatalog),
       gameView,
       yourSeatIndex: viewerSeat,
     });

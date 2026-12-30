@@ -342,7 +342,10 @@ export async function loadEdgeRuntimeBundle(
 ): Promise<EdgeRuntimeBundle> {
   const registry = createDefaultSkillRegistry();
   const warnings: string[] = [];
-  const assetsBaseUrl = env.NEXT_PUBLIC_GAME_ASSETS_BASE_URL ?? "";
+  const rawAssetsBase = (env.NEXT_PUBLIC_GAME_ASSETS_BASE_URL ?? "").trim();
+  const assetsBaseUrl = /^https?:\/\//i.test(rawAssetsBase)
+    ? rawAssetsBase
+    : "";
   let deck = buildDeckV1();
   clearCustomCardEffects();
 

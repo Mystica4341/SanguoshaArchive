@@ -232,7 +232,13 @@ export function useGameSocket(onReplayExport?: (bundle: ReplayBundle) => void) {
           if (msg.type === "room_list") {
             setRooms(msg.rooms);
           } else if (msg.type === "room_state") {
-            setRoom(msg.room);
+            setRoom((prev) => ({
+              ...msg.room,
+              generalCatalog:
+                msg.room.generalCatalog && msg.room.generalCatalog.length > 0
+                  ? msg.room.generalCatalog
+                  : prev?.generalCatalog ?? [],
+            }));
             setGameView(msg.gameView);
             setYourSeatIndex(msg.yourSeatIndex);
           } else if (msg.type === "replay_export") {
