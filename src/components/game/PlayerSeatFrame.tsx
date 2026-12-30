@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Info } from "lucide-react";
 import type {
   CardInstance,
@@ -343,14 +344,38 @@ export const PlayerSeatFrame = React.memo(function PlayerSeatFrame({
       : null,
   ].filter(Boolean) as Array<{ label: string; slot: GeneralSlotState }>;
 
+  const frameRef = useRef<HTMLDivElement | null>(null);
   const bothHiddenUnknown =
     mode === "guozhan" &&
     !isSelf &&
     (!player.primary || player.primary.generalId === "hidden") &&
     (!player.deputy || player.deputy.generalId === "hidden");
 
+  const getPortalPos = (width: number, preferAbove: boolean): React.CSSProperties => {
+    if (typeof window === "undefined" || !frameRef.current) {
+      return { left: 16, top: 16 };
+    }
+    const rect = frameRef.current.getBoundingClientRect();
+    const pad = 12;
+    const rawLeft = preferAbove
+      ? rect.right - width
+      : rect.left + rect.width / 2 - width / 2;
+    const left = Math.max(pad, Math.min(window.innerWidth - width - pad, rawLeft));
+    if (preferAbove || rect.bottom + 240 > window.innerHeight) {
+      return {
+        left,
+        bottom: Math.max(pad, window.innerHeight - rect.top + 8),
+      };
+    }
+    return {
+      left,
+      top: Math.min(window.innerHeight - 120, rect.bottom + 8),
+    };
+  };
+
   return (
     <div
+      ref={frameRef}
       data-seat-anchor={player.seatIndex}
       onClick={isTargetable ? onSelectTarget : undefined}
       role={isTargetable ? "button" : undefined}
@@ -873,96 +898,96 @@ export const PlayerSeatFrame = React.memo(function PlayerSeatFrame({
         </div>
       )}
 
-      {/* Hover Tooltip: Equipment or Judge Card Details */}
-      {(hoveredEquip || hoveredJudge) && (() => {
-        const card = (hoveredEquip ?? hoveredJudge)!;
-        const def = CARD_DEFINITIONS[card.kind];
-        const isRed = getCardColor(card.suit) === "red";
-        return (
+      {/* Hover Tooltip: Equipment or Judge Card Details (portaled to body so it floats above ALL frames!) */}
+      {typeof document !== "undefined" &&
+        (hoveredEquip || hoveredJudge) &&
+        (() => {
+          const card = (hoveredEquip ?? hoveredJudge)!;
+          const def = CARD_DEFINITIONS[card.kind];
+          const isRed = getCardColor(card.suit) === "red";
+          return createPortal(
+            <div
+              style={getPortalPos(240, Boolean(isSelf))}
+              className="pointer-events-none fixed z-[9999] w-[240px] rounded-xl border border-amber-400/70 bg-[#14100d]/98 p-2.5 text-left text-xs text-stone-100 shadow-[0_14px_38px_rgba(0,0,0,0.94)] backdrop-blur-md"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-amber-500/25 pb-1">
+                <span className="font-black text-amber-200">{def.name}</span>
+                <span className={`font-black ${isRed ? "text-red-400" : "text-stone-200"}`}>
+                  {formatSuitSymbol(card.suit)}
+                  {formatRank(card.rank)}
+                </span>
+              </div>
+              <p className="mt-1 text-[10px] font-bold uppercase tracking-wide text-amber-300/80">
+                {def.shortSubTitle}
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-stone-200">
+                {def.effectLabel || def.description}
+              </p>
+            </div>,
+            document.body
+          );
+        })()}
+
+      {/* Hover Tooltip on (i) Button: Portaled to document.body at z-[9999] so it NEVER sinks behind neighbor frames! */}
+      {typeof document !== "undefined" &&
+        hoverInfo &&
+        createPortal(
           <div
-            className={`pointer-events-none absolute z-[85] w-[240px] rounded-xl border border-amber-400/60 bg-[#14100d]/97 p-2.5 text-left text-xs text-stone-100 shadow-[0_12px_32px_rgba(0,0,0,0.88)] backdrop-blur-md ${
-              isSelf
-                ? "bottom-full right-0 mb-2"
-                : "left-1/2 top-full mt-2 -translate-x-1/2"
-            }`}
+            style={getPortalPos(290, Boolean(isSelf))}
+            className="pointer-events-none fixed z-[9999] w-[290px] rounded-xl border border-amber-400/75 bg-[#14100d]/98 p-3 text-left text-xs text-stone-100 shadow-[0_18px_48px_rgba(0,0,0,0.96)] backdrop-blur-md"
           >
-            <div className="flex items-center justify-between gap-2 border-b border-amber-500/25 pb-1">
-              <span className="font-black text-amber-200">{def.name}</span>
-              <span className={`font-black ${isRed ? "text-red-400" : "text-stone-200"}`}>
-                {formatSuitSymbol(card.suit)}
-                {formatRank(card.rank)}
+            <div className="flex items-center justify-between border-b border-amber-500/30 pb-1.5">
+              <span className="font-black text-amber-200">
+                {player.displayName} · {FACTION_LABELS[player.faction]}
+              </span>
+              <span className="text-[10px] font-bold text-stone-400">
+                ♥ {player.hp}/{player.hpMax}
               </span>
             </div>
-            <p className="mt-1 text-[10px] font-bold uppercase tracking-wide text-amber-300/80">
-              {def.shortSubTitle}
-            </p>
-            <p className="mt-1 text-[11px] leading-relaxed text-stone-200">
-              {def.effectLabel || def.description}
-            </p>
-          </div>
-        );
-      })()}
-
-      {/* Hover Tooltip on (i) Button: Instant General Skills without needing to click! */}
-      {hoverInfo && (
-        <div
-          className={`pointer-events-none absolute z-[90] w-[285px] rounded-xl border border-amber-400/70 bg-[#14100d]/98 p-3 text-left text-xs text-stone-100 shadow-[0_14px_38px_rgba(0,0,0,0.92)] backdrop-blur-md ${
-            isSelf
-              ? "bottom-full right-0 mb-2"
-              : "right-0 top-8"
-          }`}
-        >
-          <div className="flex items-center justify-between border-b border-amber-500/30 pb-1.5">
-            <span className="font-black text-amber-200">
-              {player.displayName} · {FACTION_LABELS[player.faction]}
-            </span>
-            <span className="text-[10px] font-bold text-stone-400">
-              ♥ {player.hp}/{player.hpMax}
-            </span>
-          </div>
-          {visibleGenerals.length === 0 ? (
-            <p className="mt-2 text-[11px] italic text-stone-400">
-              Cả hai lá võ tướng đều đang úp.
-            </p>
-          ) : (
-            <div className="mt-2 space-y-2">
-              {visibleGenerals.map(({ label, slot }) => (
-                <div key={slot.generalId + label} className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-black text-amber-300">
-                      {slot.name}
-                    </span>
-                    <span className="rounded bg-stone-800 px-1.5 py-0.5 text-[9.5px] font-bold text-stone-300">
-                      {label}
-                    </span>
-                  </div>
-                  {slot.skillsMeta.map((sk) => (
-                    <div
-                      key={sk.id}
-                      className="rounded border border-stone-800 bg-black/50 p-1.5"
-                    >
-                      <div className="flex flex-wrap items-center gap-1">
-                        <span className="font-bold text-amber-100">[{sk.name}]</span>
-                        {(sk.tags ?? []).map((t) => (
-                          <span
-                            key={t}
-                            className="rounded bg-amber-500/15 px-1 text-[9px] font-bold text-amber-300"
-                          >
-                            {t}
-                          </span>
-                        ))}
-                      </div>
-                      <p className="mt-0.5 text-[10.5px] leading-snug text-stone-300">
-                        {sk.description}
-                      </p>
+            {visibleGenerals.length === 0 ? (
+              <p className="mt-2 text-[11px] italic text-stone-400">
+                Cả hai lá võ tướng đều đang úp.
+              </p>
+            ) : (
+              <div className="mt-2 space-y-2">
+                {visibleGenerals.map(({ label, slot }) => (
+                  <div key={slot.generalId + label} className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-black text-amber-300">
+                        {slot.name}
+                      </span>
+                      <span className="rounded bg-stone-800 px-1.5 py-0.5 text-[9.5px] font-bold text-stone-300">
+                        {label}
+                      </span>
                     </div>
-                  ))}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+                    {slot.skillsMeta.map((sk) => (
+                      <div
+                        key={sk.id}
+                        className="rounded border border-stone-800 bg-black/50 p-1.5"
+                      >
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="font-bold text-amber-100">[{sk.name}]</span>
+                          {(sk.tags ?? []).map((t) => (
+                            <span
+                              key={t}
+                              className="rounded bg-amber-500/15 px-1 text-[9px] font-bold text-amber-300"
+                            >
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                        <p className="mt-0.5 text-[10.5px] leading-snug text-stone-300">
+                          {sk.description}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 });
