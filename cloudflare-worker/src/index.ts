@@ -44,6 +44,10 @@ export default workerExport;
 export class GameHubDO {
   private readonly env: WorkerEnv;
   private readonly rooms = new Map<string, EdgeGameRoom>();
+  private readonly emptyRoomTimers = new Map<
+    string,
+    ReturnType<typeof setTimeout>
+  >();
   private readonly sockets = new Map<
     CfWebSocket,
     { playerId?: string; roomId?: string }
@@ -53,6 +57,28 @@ export class GameHubDO {
 
   constructor(_state: DurableObjectStateLike, env: WorkerEnv) {
     this.env = env;
+  }
+
+  private cancelRoomCleanup(roomId: string): void {
+    const existing = this.emptyRoomTimers.get(roomId);
+    if (existing) {
+      clearTimeout(existing);
+      this.emptyRoomTimers.delete(roomId);
+    }
+  }
+
+  private scheduleRoomCleanup(roomId: string, delayMs = 30_000): void {
+    this.cancelRoomCleanup(roomId);
+    const timer = setTimeout(() => {
+      this.emptyRoomTimers.delete(roomId);
+      const current = this.rooms.get(roomId);
+      if (current && current.isEmptyOfConnectedHumans()) {
+        current.destroy();
+        this.rooms.delete(roomId);
+        this.broadcastRoomList();
+      }
+    }, delayMs);
+    this.emptyRoomTimers.set(roomId, timer);
   }
 
   private async ensureRuntime(force = false): Promise<EdgeRuntimeBundle> {
@@ -216,17 +242,17 @@ export class GameHubDO {
 
     const cleanup = () => {
       const meta = this.sockets.get(ws);
+      this.sockets.delete(ws);
       if (meta?.roomId && meta?.playerId) {
         const room = this.rooms.get(meta.roomId);
         if (room) {
           room.detachSocket(meta.playerId, ws);
-          if (room.isEmptyOfConnectedHumans() && room.status !== "playing") {
-            room.destroy();
-            this.rooms.delete(room.id);
+          if (room.isEmptyOfConnectedHumans()) {
+            // Keep room alive 30s so /play -> /play/[roomId] navigation and F5 reconnects succeed
+            this.scheduleRoomCleanup(room.id, 30_000);
           }
         }
       }
-      this.sockets.delete(ws);
       this.broadcastRoomList();
     };
 
@@ -274,6 +300,7 @@ export class GameHubDO {
           customDeck: bundle.deck,
         });
         this.rooms.set(roomId, room);
+        this.cancelRoomCleanup(roomId);
         room.attachSocket(msg.playerId, ws);
         meta.playerId = msg.playerId;
         meta.roomId = roomId;
@@ -309,6 +336,7 @@ export class GameHubDO {
           });
           break;
         }
+        this.cancelRoomCleanup(code);
         meta.playerId = msg.playerId;
         meta.roomId = code;
         this.sockets.set(ws, meta);
@@ -321,6 +349,7 @@ export class GameHubDO {
         if (room) {
           room.leavePlayer(msg.playerId);
           if (room.isEmptyOfConnectedHumans()) {
+            this.cancelRoomCleanup(room.id);
             room.destroy();
             this.rooms.delete(room.id);
           }
