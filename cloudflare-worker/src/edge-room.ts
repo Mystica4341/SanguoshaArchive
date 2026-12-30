@@ -612,4 +612,92 @@ export class EdgeGameRoom {
     this.clearTimers();
     this.socketsByPlayer.clear();
   }
+
+  serializeForPersistence(): PersistedEdgeRoom {
+    return {
+      id: this.id,
+      name: this.name,
+      mode: this.mode,
+      maxSeats: this.maxSeats,
+      debugMode: this.debugMode,
+      mulliganLimit: this.mulliganLimit,
+      showBotHands: this.showBotHands,
+      hostPlayerId: this.hostPlayerId,
+      seats: this.seats.map((s) => ({
+        ...s,
+        connected: s.isBot ? true : false,
+      })),
+      botSeq: this.botSeq,
+      replay: this.exportReplay(),
+    };
+  }
+
+  static restoreFromPersistence(
+    data: PersistedEdgeRoom,
+    runtime: {
+      generalCatalog: GeneralVariant[];
+      skillRegistry: SkillRegistry;
+      customDeck: CardInstance[];
+    }
+  ): EdgeGameRoom {
+    const hostSeat =
+      data.seats.find((s) => s.playerId === data.hostPlayerId) ??
+      data.seats[0] ?? {
+        seatIndex: 0,
+        playerId: data.hostPlayerId,
+        displayName: "Chủ phòng",
+        avatarUrl: null,
+        isBot: false,
+        connected: false,
+        isHost: true,
+      };
+    const room = new EdgeGameRoom({
+      id: data.id,
+      name: data.name,
+      mode: data.mode,
+      maxSeats: data.maxSeats,
+      debugMode: data.debugMode,
+      mulliganLimit: data.mulliganLimit,
+      host: {
+        playerId: hostSeat.playerId,
+        displayName: hostSeat.displayName,
+        avatarUrl: hostSeat.avatarUrl,
+      },
+      generalCatalog: runtime.generalCatalog,
+      skillRegistry: runtime.skillRegistry,
+      customDeck: runtime.customDeck,
+    });
+    room.showBotHands = Boolean(data.showBotHands);
+    room.hostPlayerId = data.hostPlayerId;
+    room.botSeq = data.botSeq ?? 0;
+    room.seats = data.seats.map((s) => ({
+      ...s,
+      connected: s.isBot ? true : false,
+    }));
+
+    if (data.replay) {
+      try {
+        const { state } = replayFromBundle(data.replay, runtime.skillRegistry);
+        room.state = state;
+        room.initialMatchOptions = { ...data.replay.matchOptions };
+      } catch {
+        // Fallback to waiting lobby if replay snapshot is incompatible
+      }
+    }
+    return room;
+  }
+}
+
+export interface PersistedEdgeRoom {
+  id: string;
+  name: string;
+  mode: GameMode;
+  maxSeats: number;
+  debugMode: boolean;
+  mulliganLimit: number;
+  showBotHands: boolean;
+  hostPlayerId: string;
+  seats: RoomSeatInfo[];
+  botSeq: number;
+  replay: ReplayBundle | null;
 }

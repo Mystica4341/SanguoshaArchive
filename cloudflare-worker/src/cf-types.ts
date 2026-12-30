@@ -20,9 +20,28 @@ export interface DurableObjectNamespaceLike {
   get(id: DurableObjectIdLike): DurableObjectStubLike;
 }
 
+export interface SqlStorageCursorLike<T = Record<string, unknown>> {
+  toArray(): T[];
+}
+
+export interface SqlStorageLike {
+  exec<T = Record<string, unknown>>(
+    query: string,
+    ...bindings: unknown[]
+  ): SqlStorageCursorLike<T>;
+}
+
+export interface DurableObjectStorageLike {
+  sql: SqlStorageLike;
+  setAlarm(scheduledTime: number | Date): Promise<void>;
+  getAlarm(): Promise<number | null>;
+}
+
 export interface DurableObjectStateLike {
   id: DurableObjectIdLike;
+  storage: DurableObjectStorageLike;
   waitUntil(promise: Promise<unknown>): void;
+  blockConcurrencyWhile<T>(callback: () => Promise<T>): Promise<T>;
 }
 
 export interface CfWebSocket extends WebSocket {

@@ -10,7 +10,7 @@ import type {
   WorkerEnv,
 } from "./cf-types";
 import { loadEdgeRuntimeBundle, type EdgeRuntimeBundle } from "./edge-loader";
-import { EdgeGameRoom } from "./edge-room";
+import { EdgeGameRoom, type PersistedEdgeRoom } from "./edge-room";
 
 declare const WebSocketPair: CfWebSocketPairConstructor;
 
@@ -42,43 +42,136 @@ export default workerExport;
  * Drop-in compatible with src/lib/game-client.ts!
  */
 export class GameHubDO {
+  private readonly state: DurableObjectStateLike;
   private readonly env: WorkerEnv;
   private readonly rooms = new Map<string, EdgeGameRoom>();
-  private readonly emptyRoomTimers = new Map<
-    string,
-    ReturnType<typeof setTimeout>
-  >();
   private readonly sockets = new Map<
     CfWebSocket,
     { playerId?: string; roomId?: string }
   >();
   private runtimeBundle: EdgeRuntimeBundle | null = null;
   private loadingPromise: Promise<EdgeRuntimeBundle> | null = null;
+  private hydrated = false;
+  private lastStorageError: string | null = null;
 
-  constructor(_state: DurableObjectStateLike, env: WorkerEnv) {
+  private static readonly ROOM_GRACE_MS = 60_000;
+
+  constructor(state: DurableObjectStateLike, env: WorkerEnv) {
+    this.state = state;
     this.env = env;
+    this.state.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS persisted_rooms (
+        id TEXT PRIMARY KEY,
+        payload TEXT NOT NULL,
+        empty_since INTEGER
+      )
+    `);
   }
 
-  private cancelRoomCleanup(roomId: string): void {
-    const existing = this.emptyRoomTimers.get(roomId);
-    if (existing) {
-      clearTimeout(existing);
-      this.emptyRoomTimers.delete(roomId);
+  private persistRoom(room: EdgeGameRoom, markEmpty: boolean): void {
+    try {
+      const payload = JSON.stringify(room.serializeForPersistence());
+      const emptySince = markEmpty ? Date.now() : null;
+      this.state.storage.sql.exec(
+        `INSERT INTO persisted_rooms (id, payload, empty_since)
+         VALUES (?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, empty_since = excluded.empty_since`,
+        room.id,
+        payload,
+        emptySince
+      );
+      if (markEmpty) {
+        void this.state.storage.setAlarm(Date.now() + GameHubDO.ROOM_GRACE_MS);
+      }
+    } catch (err) {
+      this.lastStorageError =
+        "persist: " + (err instanceof Error ? err.message : String(err));
     }
   }
 
-  private scheduleRoomCleanup(roomId: string, delayMs = 30_000): void {
-    this.cancelRoomCleanup(roomId);
-    const timer = setTimeout(() => {
-      this.emptyRoomTimers.delete(roomId);
-      const current = this.rooms.get(roomId);
-      if (current && current.isEmptyOfConnectedHumans()) {
-        current.destroy();
-        this.rooms.delete(roomId);
-        this.broadcastRoomList();
+  private deletePersistedRoom(roomId: string): void {
+    try {
+      this.state.storage.sql.exec(
+        `DELETE FROM persisted_rooms WHERE id = ?`,
+        roomId
+      );
+    } catch {
+      // ignore
+    }
+  }
+
+  private async ensureHydrated(): Promise<EdgeRuntimeBundle> {
+    const bundle = await this.ensureRuntime(false);
+    if (this.hydrated) return bundle;
+    this.hydrated = true;
+
+    const now = Date.now();
+    const rows = this.state.storage.sql
+      .exec<{ id: string; payload: string; empty_since: number | null }>(
+        `SELECT id, payload, empty_since FROM persisted_rooms`
+      )
+      .toArray();
+
+    for (const row of rows) {
+      if (
+        row.empty_since !== null &&
+        now - row.empty_since > GameHubDO.ROOM_GRACE_MS
+      ) {
+        this.deletePersistedRoom(row.id);
+        continue;
       }
-    }, delayMs);
-    this.emptyRoomTimers.set(roomId, timer);
+      if (this.rooms.has(row.id)) continue;
+      try {
+        const parsed = JSON.parse(row.payload) as PersistedEdgeRoom;
+        const restored = EdgeGameRoom.restoreFromPersistence(parsed, {
+          generalCatalog: bundle.generals,
+          skillRegistry: bundle.registry,
+          customDeck: bundle.deck,
+        });
+        this.rooms.set(restored.id, restored);
+      } catch (err) {
+        this.lastStorageError =
+          "restore: " + (err instanceof Error ? err.message : String(err));
+        this.deletePersistedRoom(row.id);
+      }
+    }
+    return bundle;
+  }
+
+  async alarm(): Promise<void> {
+    const now = Date.now();
+    const cutoff = now - (GameHubDO.ROOM_GRACE_MS - 2_000);
+    const rows = this.state.storage.sql
+      .exec<{ id: string; empty_since: number | null }>(
+        `SELECT id, empty_since FROM persisted_rooms WHERE empty_since IS NOT NULL`
+      )
+      .toArray();
+
+    let nextAlarmAt: number | null = null;
+    for (const row of rows) {
+      if (row.empty_since === null) continue;
+      const room = this.rooms.get(row.id);
+      if (room && !room.isEmptyOfConnectedHumans()) {
+        this.persistRoom(room, false);
+        continue;
+      }
+      if (row.empty_since <= cutoff) {
+        if (room) {
+          room.destroy();
+          this.rooms.delete(row.id);
+        }
+        this.deletePersistedRoom(row.id);
+      } else {
+        const target = row.empty_since + GameHubDO.ROOM_GRACE_MS;
+        if (nextAlarmAt === null || target < nextAlarmAt) {
+          nextAlarmAt = target;
+        }
+      }
+    }
+    if (nextAlarmAt !== null) {
+      await this.state.storage.setAlarm(nextAlarmAt);
+    }
+    this.broadcastRoomList();
   }
 
   private async ensureRuntime(force = false): Promise<EdgeRuntimeBundle> {
@@ -146,12 +239,23 @@ export class GameHubDO {
     }
 
     if (url.pathname === "/health") {
-      const bundle = await this.ensureRuntime(false);
+      const bundle = await this.ensureHydrated();
+      let persistedRooms = -1;
+      try {
+        persistedRooms = this.state.storage.sql
+          .exec<{ c: number }>(`SELECT COUNT(*) AS c FROM persisted_rooms`)
+          .toArray()[0]?.c ?? 0;
+      } catch (err) {
+        this.lastStorageError =
+          "count: " + (err instanceof Error ? err.message : String(err));
+      }
       return new Response(
         JSON.stringify({
           ok: true,
           runtime: "cloudflare-workers-durable-objects",
           rooms: this.rooms.size,
+          persistedRooms,
+          lastStorageError: this.lastStorageError,
           generals: bundle.generals.length,
           skills: bundle.registry.list().length,
           deckSize: bundle.deck.length,
@@ -248,8 +352,10 @@ export class GameHubDO {
         if (room) {
           room.detachSocket(meta.playerId, ws);
           if (room.isEmptyOfConnectedHumans()) {
-            // Keep room alive 30s so /play -> /play/[roomId] navigation and F5 reconnects succeed
-            this.scheduleRoomCleanup(room.id, 30_000);
+            // Persist room to DO SQLite + schedule 60s alarm so /play -> /play/[roomId] navigation & F5 survive DO eviction
+            this.persistRoom(room, true);
+          } else {
+            this.persistRoom(room, false);
           }
         }
       }
@@ -270,6 +376,7 @@ export class GameHubDO {
     }
 
     const meta = this.sockets.get(ws) ?? {};
+    await this.ensureHydrated();
 
     switch (msg.type) {
       case "list_rooms": {
@@ -300,8 +407,8 @@ export class GameHubDO {
           customDeck: bundle.deck,
         });
         this.rooms.set(roomId, room);
-        this.cancelRoomCleanup(roomId);
         room.attachSocket(msg.playerId, ws);
+        this.persistRoom(room, false);
         meta.playerId = msg.playerId;
         meta.roomId = roomId;
         this.sockets.set(ws, meta);
@@ -336,7 +443,7 @@ export class GameHubDO {
           });
           break;
         }
-        this.cancelRoomCleanup(code);
+        this.persistRoom(room, false);
         meta.playerId = msg.playerId;
         meta.roomId = code;
         this.sockets.set(ws, meta);
@@ -349,9 +456,11 @@ export class GameHubDO {
         if (room) {
           room.leavePlayer(msg.playerId);
           if (room.isEmptyOfConnectedHumans()) {
-            this.cancelRoomCleanup(room.id);
             room.destroy();
             this.rooms.delete(room.id);
+            this.deletePersistedRoom(room.id);
+          } else {
+            this.persistRoom(room, false);
           }
         }
         meta.roomId = undefined;
@@ -365,6 +474,7 @@ export class GameHubDO {
         if (!room) return this.send(ws, { type: "error", message: "Phòng không tồn tại." });
         const res = room.addBot(msg.playerId);
         if (!res.ok) this.send(ws, { type: "error", message: res.error ?? "Lỗi thêm Bot." });
+        else this.persistRoom(room, false);
         this.broadcastRoomList();
         break;
       }
@@ -374,6 +484,7 @@ export class GameHubDO {
         if (!room) return this.send(ws, { type: "error", message: "Phòng không tồn tại." });
         const res = room.removeBot(msg.playerId, msg.seatIndex);
         if (!res.ok) this.send(ws, { type: "error", message: res.error ?? "Lỗi xóa Bot." });
+        else this.persistRoom(room, false);
         this.broadcastRoomList();
         break;
       }
@@ -389,6 +500,7 @@ export class GameHubDO {
           showBotHands: msg.showBotHands,
         });
         if (!res.ok) this.send(ws, { type: "error", message: res.error ?? "Lỗi cài đặt." });
+        else this.persistRoom(room, false);
         this.broadcastRoomList();
         break;
       }
@@ -403,6 +515,7 @@ export class GameHubDO {
           presetGenerals: msg.presetGenerals,
         });
         if (!res.ok) this.send(ws, { type: "error", message: res.error ?? "Không thể bắt đầu." });
+        else this.persistRoom(room, false);
         this.broadcastRoomList();
         break;
       }
@@ -414,6 +527,7 @@ export class GameHubDO {
         room.refreshStudioAssets(bundle.generals, bundle.registry, bundle.deck);
         const res = room.startMatch(msg.playerId, { seed: msg.seed });
         if (!res.ok) this.send(ws, { type: "error", message: res.error ?? "Không thể tạo lại." });
+        else this.persistRoom(room, false);
         this.broadcastRoomList();
         break;
       }
@@ -423,6 +537,7 @@ export class GameHubDO {
         if (!room) return this.send(ws, { type: "error", message: "Phòng không tồn tại." });
         const res = room.handleAction(msg.playerId, msg.action);
         if (!res.ok) this.send(ws, { type: "error", message: res.error ?? "Hành động không hợp lệ." });
+        else this.persistRoom(room, false);
         break;
       }
 
