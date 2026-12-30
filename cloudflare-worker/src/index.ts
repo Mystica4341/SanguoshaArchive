@@ -29,7 +29,7 @@ const workerExport = {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
-    const hubId = env.GAME_HUB.idFromName("global-hub");
+    const hubId = env.GAME_HUB.idFromName("global-hub-v2");
     const stub = env.GAME_HUB.get(hubId);
     return stub.fetch(request);
   },
@@ -252,6 +252,7 @@ export class GameHubDO {
       return new Response(
         JSON.stringify({
           ok: true,
+          build: "v2-fast-assets",
           runtime: "cloudflare-workers-durable-objects",
           rooms: this.rooms.size,
           persistedRooms,
