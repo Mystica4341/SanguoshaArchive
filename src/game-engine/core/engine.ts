@@ -1838,7 +1838,7 @@ function enqueueTriggers(
   eventData: Record<string, unknown>,
   registry: SkillRegistry
 ): void {
-  if (timing === "card_used") {
+  if (timing === "card_used" || timing === "card_responded") {
     const actorSeat =
       typeof eventData.seatIndex === "number" ? eventData.seatIndex : -1;
     const actor = state.players[actorSeat];
@@ -1849,12 +1849,19 @@ function enqueueTriggers(
           ? eventData.virtualKind
           : undefined) ?? usedCard?.kind;
       if (usedCard?.suit) {
-        actor.suitsUsedThisTurn = actor.suitsUsedThisTurn ?? [];
-        if (!actor.suitsUsedThisTurn.includes(usedCard.suit)) {
-          actor.suitsUsedThisTurn.push(usedCard.suit);
+        const col = getCardColor(usedCard.suit);
+        actor.colorsUsedThisTurn = actor.colorsUsedThisTurn ?? [];
+        if (!actor.colorsUsedThisTurn.includes(col)) {
+          actor.colorsUsedThisTurn.push(col);
+        }
+        if (timing === "card_used") {
+          actor.suitsUsedThisTurn = actor.suitsUsedThisTurn ?? [];
+          if (!actor.suitsUsedThisTurn.includes(usedCard.suit)) {
+            actor.suitsUsedThisTurn.push(usedCard.suit);
+          }
         }
       }
-      if (effKind && CARD_DEFINITIONS[effKind]?.category) {
+      if (timing === "card_used" && effKind && CARD_DEFINITIONS[effKind]?.category) {
         const cat = CARD_DEFINITIONS[effKind].category;
         actor.categoriesUsedThisTurn = actor.categoriesUsedThisTurn ?? [];
         if (!actor.categoriesUsedThisTurn.includes(cat)) {
@@ -2321,6 +2328,7 @@ function resetPerTargetUseFlags(
   frame.borrowSlashAsked = undefined;
   frame.fireAttackRevealedCardId = undefined;
   frame.fireAttackDiscardAsked = undefined;
+  frame.huongLacChecked = undefined;
   frame.fanTried = undefined;
   frame.doubleSwordsTried = undefined;
   frame.doubleSwordsChoice = undefined;
@@ -3623,6 +3631,50 @@ export function advanceEngine(
               break;
             }
 
+            if (!frame.huongLacChecked) {
+              frame.huongLacChecked = true;
+              const huongLacEntry = getAllPlayerSkillEntries(target, true).find(
+                (e) =>
+                  e.skillId === "huong_lac" &&
+                  !target.disabledSkillIds.includes("huong_lac")
+              );
+              if (huongLacEntry) {
+                primitives.revealGeneral(targetSeat, huongLacEntry.slot);
+                const basicHand = actor.hand.filter(
+                  (c) => CARD_DEFINITIONS[c.kind].category === "basic"
+                );
+                if (basicHand.length === 0) {
+                  appendLog(
+                    state,
+                    "skill",
+                    `${target.displayName} kích hoạt [Hưởng Lạc]: ${actor.displayName} không có lá [Cơ Bản] để bỏ → [Sát] vô hiệu!`,
+                    { actorSeat: targetSeat, targetSeat: frame.actorSeat }
+                  );
+                  resetPerTargetUseFlags(frame);
+                  frame.currentTargetIdx += 1;
+                  break;
+                }
+                state.pendingPrompt = {
+                  id: nextId(state, "prompt"),
+                  type: "discard_phase",
+                  seatIndex: frame.actorSeat,
+                  skillId: "huong_lac",
+                  skillName: "Hưởng Lạc",
+                  message: `[Hưởng Lạc] (${target.displayName}): Bỏ 1 lá [Cơ Bản] trên tay, nếu không [Sát] này vô hiệu!`,
+                  timeoutSeconds: state.config.responseTimeoutSeconds,
+                  minCards: 1,
+                  maxCards: 1,
+                  allowedCardIds: basicHand.map((c) => c.instanceId),
+                  canCancel: true,
+                  meta: {
+                    kind: "huong_lac_discard",
+                    targetSeat,
+                  },
+                };
+                break;
+              }
+            }
+
             if (frame.dodgesNeeded === undefined) {
               const voSongEntry = getAllPlayerSkillEntries(actor, true).find(
                 (e) => e.skillId === "vo_song"
@@ -4084,7 +4136,13 @@ export function advanceEngine(
 
           if (frame.virtualKind === "scroll_await_exhausted") {
             primitives.drawCards(targetSeat, 2, "Dĩ Dật Đãi Lao");
-            const dropCount = Math.min(2, target.hand.length);
+            const equipCards = (
+              ["weapon", "armor", "horse_plus", "horse_minus", "treasure"] as const
+            )
+              .map((s) => target.equip[s])
+              .filter((c): c is CardInstance => Boolean(c));
+            const allDiscardable = [...target.hand, ...equipCards];
+            const dropCount = Math.min(2, allDiscardable.length);
             resetPerTargetUseFlags(frame);
             frame.currentTargetIdx += 1;
             if (dropCount > 0) {
@@ -4092,11 +4150,11 @@ export function advanceEngine(
                 id: nextId(state, "prompt"),
                 type: "discard_phase",
                 seatIndex: targetSeat,
-                message: `[Dĩ Dật Đãi Lao]: Chọn bỏ ${dropCount} lá bài trên tay.`,
+                message: `[Dĩ Dật Đãi Lao]: Chọn bỏ ${dropCount} lá bài (trên tay hoặc khu trang bị).`,
                 timeoutSeconds: state.config.responseTimeoutSeconds,
                 minCards: dropCount,
                 maxCards: dropCount,
-                allowedCardIds: target.hand.map((c) => c.instanceId),
+                allowedCardIds: allDiscardable.map((c) => c.instanceId),
                 canCancel: false,
                 meta: { kind: "scroll_discard", label: "Dĩ Dật Đãi Lao" },
               };
@@ -4357,6 +4415,7 @@ export function advanceEngine(
             player.alcoholBuffActive = false;
             player.suitsUsedThisTurn = [];
             player.categoriesUsedThisTurn = [];
+            player.colorsUsedThisTurn = [];
             player.skillUsesThisTurn = {};
             player.skillUsesThisPhase = {};
             appendLog(
@@ -5848,6 +5907,37 @@ export function applyAction(
           "action",
           `[Hỏa Công]: ${actor.displayName} mở ${formatCardLabel(card)}.`,
           { actorSeat: action.seatIndex, cardIds: [cid] }
+        );
+        advanceEngine(state, registry);
+        return { ok: true, state };
+      }
+
+      // Special Case A2: [Hưởng Lạc] — Slash caster must discard 1 Basic card or Slash is nullified
+      if (prompt.meta?.kind === "huong_lac_discard") {
+        state.pendingPrompt = null;
+        const topUse = state.stack[state.stack.length - 1];
+        const tgtSeat = Number(prompt.meta.targetSeat);
+        const tgtPlayer = state.players[tgtSeat];
+        if (action.pass || action.cardIds.length === 0) {
+          appendLog(
+            state,
+            "skill",
+            `[Hưởng Lạc]: ${actor.displayName} không bỏ lá [Cơ Bản] → [Sát] lên ${tgtPlayer?.displayName ?? "mục tiêu"} vô hiệu!`,
+            { actorSeat: tgtSeat, targetSeat: action.seatIndex }
+          );
+          if (topUse && topUse.kind === "use_card_resolve") {
+            resetPerTargetUseFlags(topUse);
+            topUse.currentTargetIdx += 1;
+          }
+          advanceEngine(state, registry);
+          return { ok: true, state };
+        }
+        primitives.discardCards(action.seatIndex, action.cardIds, "Hưởng Lạc");
+        appendLog(
+          state,
+          "skill",
+          `${actor.displayName} bỏ 1 lá [Cơ Bản] cho [Hưởng Lạc] — [Sát] tiếp tục có hiệu lực!`,
+          { actorSeat: action.seatIndex, targetSeat: tgtSeat }
         );
         advanceEngine(state, registry);
         return { ok: true, state };

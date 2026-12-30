@@ -233,6 +233,7 @@ export interface PlayerState {
   alcoholBuffActive: boolean;
   suitsUsedThisTurn?: Suit[];
   categoriesUsedThisTurn?: CardCategory[];
+  colorsUsedThisTurn?: ("red" | "black")[];
   skillUsesThisTurn: Record<string, number>;
   skillUsesThisPhase: Record<string, number>;
   skillUsesThisGame: Record<string, number>;
@@ -337,6 +338,7 @@ export type ResolutionFrame =
       borrowSlashAsked?: boolean;
       fireAttackRevealedCardId?: string;
       fireAttackDiscardAsked?: boolean;
+      huongLacChecked?: boolean;
       fanTried?: boolean;
       doubleSwordsTried?: boolean;
       doubleSwordsChoice?: string;

@@ -1423,7 +1423,8 @@ export function GameTable({
                   {/* Quick toggle chips for own equipped cards when [Quán Thạch Phủ] or Trigger Cost allows discarding equipment */}
                   {(prompt.type === "choose_axe_discard" ||
                     (prompt.type === "discard_phase" &&
-                      prompt.meta?.kind === "flow_pay_cost")) &&
+                      (prompt.meta?.kind === "flow_pay_cost" ||
+                        prompt.meta?.kind === "scroll_discard"))) &&
                     selfPlayer && (
                     (() => {
                       const equipChoices = (

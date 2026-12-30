@@ -720,7 +720,7 @@ export const QC_EXTRA_SKILLS: RuntimeSkill[] = [
     id: "than_toc",
     name: "Thần Tốc",
     description:
-      "Bạn có thể chọn bỏ qua giai đoạn phán xét & rút bài (hoặc bỏ 1 Trang bị bỏ qua giai đoạn ra bài) để xem như sử dụng 1 [Sát] không hạn chế cự ly.",
+      "Bạn có thể chọn 1 trong 3 hạng mục để xem như sử dụng 1 [Sát] không hạn chế cự ly: (1) Bỏ qua giai đoạn phán xét & rút bài; (2) Bỏ 1 lá Trang bị và bỏ qua giai đoạn ra bài; (3) Chồng tướng và bỏ qua giai đoạn bỏ bài.",
     tags: ["Bị Động"],
     triggers: [
       {
@@ -730,7 +730,7 @@ export const QC_EXTRA_SKILLS: RuntimeSkill[] = [
           {
             op: "pick_target",
             filter: "other_alive",
-            message: "[Thần Tốc]: Bỏ qua Phán xét & Rút bài để xem như dùng [Sát] không hạn chế cự ly lên 1 người chơi!",
+            message: "[Thần Tốc ①]: Bỏ qua Phán xét & Rút bài → xem như dùng [Sát] không hạn chế cự ly!",
           },
           {
             op: "if_else",
@@ -738,6 +738,52 @@ export const QC_EXTRA_SKILLS: RuntimeSkill[] = [
             thenSteps: [
               { op: "skip_phase", target: "self", phase: "judge" },
               { op: "skip_phase", target: "self", phase: "draw" },
+              { op: "virtual_use", asKind: "slash_normal", target: "chosen_target" },
+            ],
+          },
+        ],
+      },
+      {
+        timings: ["phase_play_start"],
+        conditions: [{ kind: "event_role", role: "owner" }],
+        cost: {
+          cardAction: "discard",
+          zones: ["hand", "equip"],
+          cardCategory: "equipment",
+          minCards: 1,
+          maxCards: 1,
+        },
+        steps: [
+          {
+            op: "pick_target",
+            filter: "other_alive",
+            message: "[Thần Tốc ②]: Bỏ 1 lá Trang bị & bỏ qua giai đoạn ra bài → xem như dùng [Sát] không hạn chế cự ly!",
+          },
+          {
+            op: "if_else",
+            conditions: [{ kind: "interaction_check", interaction: "not_cancelled" }],
+            thenSteps: [
+              { op: "skip_phase", target: "self", phase: "play" },
+              { op: "virtual_use", asKind: "slash_normal", target: "chosen_target" },
+            ],
+          },
+        ],
+      },
+      {
+        timings: ["phase_discard_start"],
+        conditions: [{ kind: "event_role", role: "owner" }],
+        steps: [
+          {
+            op: "pick_target",
+            filter: "other_alive",
+            message: "[Thần Tốc ③]: Chồng tướng & bỏ qua giai đoạn bỏ bài → xem như dùng [Sát] không hạn chế cự ly!",
+          },
+          {
+            op: "if_else",
+            conditions: [{ kind: "interaction_check", interaction: "not_cancelled" }],
+            thenSteps: [
+              { op: "flip_over", target: "self" },
+              { op: "skip_phase", target: "self", phase: "discard" },
               { op: "virtual_use", asKind: "slash_normal", target: "chosen_target" },
             ],
           },
@@ -1273,14 +1319,18 @@ export const QC_EXTRA_SKILLS: RuntimeSkill[] = [
     version: 2,
     id: "khac_ky",
     name: "Khắc Kỷ",
-    description: "Tỏa Định Kỹ. Đầu giai đoạn bỏ bài, nếu lượt này bạn chưa dùng [Sát], giới hạn trữ bài lượt này +4.",
+    description:
+      "Tỏa Định Kỹ. Đầu giai đoạn bỏ bài, nếu trong lượt này bạn không sử dụng hoặc đả xuất bài khác màu nhau, giới hạn trữ bài lượt này +4.",
     tags: ["Tỏa Định Kỹ"],
     compulsory: true,
     triggers: [
       {
         timings: ["phase_discard_start"],
         compulsory: true,
-        conditions: [{ kind: "event_role", role: "owner" }],
+        conditions: [
+          { kind: "event_role", role: "owner" },
+          { kind: "turn_state", turnScope: "same_color_or_none" },
+        ],
         steps: [
           {
             op: "add_temp_modifier",
