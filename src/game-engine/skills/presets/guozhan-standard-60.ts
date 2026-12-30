@@ -1297,14 +1297,18 @@ export const QC_EXTRA_SKILLS: RuntimeSkill[] = [
     version: 2,
     id: "muu_doan",
     name: "Mưu Đoạn",
-    description: "Giai đoạn kết thúc, bạn có thể di dời/hủy 1 lá bài trên bàn chơi.",
+    description:
+      "Giai đoạn kết thúc, nếu trong lượt này bạn đã sử dụng ít nhất 4 chất hoặc 3 loại bài, bạn có thể di dời 1 lá bài trên bàn chơi.",
     tags: ["Bị Động"],
     triggers: [
       {
         timings: ["phase_finish"],
-        conditions: [{ kind: "event_role", role: "owner" }],
+        conditions: [
+          { kind: "event_role", role: "owner" },
+          { kind: "turn_state", turnScope: "used_4_suits_or_3_types" },
+        ],
         steps: [
-          { op: "pick_target", filter: "other_alive", message: "[Mưu Đoạn]: Chọn 1 người chơi để hủy 1 lá bài!" },
+          { op: "pick_target", filter: "other_alive", message: "[Mưu Đoạn]: Chọn 1 người chơi để di dời/hủy 1 lá bài!" },
           {
             op: "if_else",
             conditions: [{ kind: "interaction_check", interaction: "not_cancelled" }],
@@ -1337,21 +1341,18 @@ export const QC_EXTRA_SKILLS: RuntimeSkill[] = [
     description: "Khi bạn trở thành mục tiêu của [Sát], bạn có thể bỏ 1 lá để chuyển mục tiêu sang 1 người chơi khác trong tầm đánh.",
     tags: ["Bị Động"],
   }),
-  // Tôn Kiên: Anh Hồn
+  // Tôn Kiên: Anh Hồn (không cần bị thương — X = sinh lực đã mất, kể cả X = 0)
   compileFlowSkillV2({
     version: 2,
     id: "anh_hon",
     name: "Anh Hồn",
     description:
-      "Giai đoạn chuẩn bị (khi bị thương), bạn chọn 1 người chơi khác: lệnh họ rút X lá rồi bỏ 1 lá, HOẶC rút 1 lá rồi bỏ X lá (X = sinh lực bạn đã mất).",
+      "Giai đoạn chuẩn bị, bạn có thể chọn 1 người chơi khác: lệnh họ rút X lá rồi bỏ 1 lá, HOẶC rút 1 lá rồi bỏ X lá (X = sinh lực bạn đã mất).",
     tags: ["Bị Động"],
     triggers: [
       {
         timings: ["phase_prepare"],
-        conditions: [
-          { kind: "event_role", role: "owner" },
-          { kind: "player_hp_check", subject: "self", hpState: "wounded" },
-        ],
+        conditions: [{ kind: "event_role", role: "owner" }],
         steps: [
           { op: "pick_target", filter: "other_alive", message: "[Anh Hồn]: Chọn 1 người chơi khác!" },
           {
@@ -1367,7 +1368,7 @@ export const QC_EXTRA_SKILLS: RuntimeSkill[] = [
                     id: "ah_draw_x",
                     label: "Rút X lá, sau đó bỏ 1 lá",
                     steps: [
-                      { op: "draw", target: "chosen_target", amount: { source: "self_lost_hp", min: 1 } },
+                      { op: "draw", target: "chosen_target", amount: { source: "self_lost_hp", min: 0 } },
                       { op: "discard_cards", target: "chosen_target", amount: { source: "const", value: 1 } },
                     ],
                   },
@@ -1376,7 +1377,7 @@ export const QC_EXTRA_SKILLS: RuntimeSkill[] = [
                     label: "Rút 1 lá, sau đó bỏ X lá",
                     steps: [
                       { op: "draw", target: "chosen_target", amount: { source: "const", value: 1 } },
-                      { op: "discard_cards", target: "chosen_target", amount: { source: "self_lost_hp", min: 1 } },
+                      { op: "discard_cards", target: "chosen_target", amount: { source: "self_lost_hp", min: 0 } },
                     ],
                   },
                 ],

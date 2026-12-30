@@ -231,6 +231,8 @@ export interface PlayerState {
   slashUsedThisTurn: number;
   alcoholUsedThisTurn: number;
   alcoholBuffActive: boolean;
+  suitsUsedThisTurn?: Suit[];
+  categoriesUsedThisTurn?: CardCategory[];
   skillUsesThisTurn: Record<string, number>;
   skillUsesThisPhase: Record<string, number>;
   skillUsesThisGame: Record<string, number>;

@@ -1838,6 +1838,32 @@ function enqueueTriggers(
   eventData: Record<string, unknown>,
   registry: SkillRegistry
 ): void {
+  if (timing === "card_used") {
+    const actorSeat =
+      typeof eventData.seatIndex === "number" ? eventData.seatIndex : -1;
+    const actor = state.players[actorSeat];
+    if (actor) {
+      const usedCard = eventData.card as CardInstance | undefined;
+      const effKind =
+        (typeof eventData.virtualKind === "string"
+          ? eventData.virtualKind
+          : undefined) ?? usedCard?.kind;
+      if (usedCard?.suit) {
+        actor.suitsUsedThisTurn = actor.suitsUsedThisTurn ?? [];
+        if (!actor.suitsUsedThisTurn.includes(usedCard.suit)) {
+          actor.suitsUsedThisTurn.push(usedCard.suit);
+        }
+      }
+      if (effKind && CARD_DEFINITIONS[effKind]?.category) {
+        const cat = CARD_DEFINITIONS[effKind].category;
+        actor.categoriesUsedThisTurn = actor.categoriesUsedThisTurn ?? [];
+        if (!actor.categoriesUsedThisTurn.includes(cat)) {
+          actor.categoriesUsedThisTurn.push(cat);
+        }
+      }
+    }
+  }
+
   const seatOrder = getClockwiseSeatsStartingFrom(state, state.activeSeatIndex);
   const candidates: Array<{
     seatIndex: number;
@@ -4329,6 +4355,8 @@ export function advanceEngine(
             player.slashUsedThisTurn = 0;
             player.alcoholUsedThisTurn = 0;
             player.alcoholBuffActive = false;
+            player.suitsUsedThisTurn = [];
+            player.categoriesUsedThisTurn = [];
             player.skillUsesThisTurn = {};
             player.skillUsesThisPhase = {};
             appendLog(
@@ -5362,6 +5390,7 @@ export function applyAction(
       { actorSeat: action.seatIndex }
     );
 
+    let transferredOxTreasure: CardInstance | null = null;
     if (
       action.targetSeat !== undefined &&
       action.targetSeat !== action.seatIndex
@@ -5369,6 +5398,7 @@ export function applyAction(
       const receiver = state.players[action.targetSeat];
       if (receiver?.alive && receiver.equip.treasure === null) {
         const oxTreasure = actor.equip.treasure;
+        transferredOxTreasure = oxTreasure;
         actor.equip.treasure = null;
         receiver.equip.treasure = oxTreasure;
         const movingCards = actor.specialPiles.wooden_ox ?? [];
@@ -5399,7 +5429,10 @@ export function applyAction(
       "cards_lost",
       {
         lostFromSeat: action.seatIndex,
-        lostCardIds: [card.instanceId],
+        lostCardIds: transferredOxTreasure
+          ? [card.instanceId, transferredOxTreasure.instanceId]
+          : [card.instanceId],
+        lostEquipCount: transferredOxTreasure ? 1 : 0,
         hadHandBefore,
       },
       registry

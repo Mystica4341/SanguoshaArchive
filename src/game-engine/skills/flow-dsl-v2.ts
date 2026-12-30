@@ -148,7 +148,7 @@ export interface FlowConditionExpr {
   multiTargetOnly?: boolean;
   nthSlashInTurn?: number;
   role?: "owner" | "target" | "damage_source" | "other_player" | "same_faction" | "other_faction";
-  turnScope?: "own" | "outside";
+  turnScope?: "own" | "outside" | "used_4_suits_or_3_types";
   subject?: "self" | "target" | "owner";
   cardsState?:
     | "empty_hand"
@@ -1241,11 +1241,21 @@ export function evaluateFlowConditions(
         break;
       }
 
-      case "turn_state":
-        ok = (cond.turnScope ?? "own") === "own"
-          ? state.activeSeatIndex === seatIndex
-          : state.activeSeatIndex !== seatIndex;
+      case "turn_state": {
+        const scope = cond.turnScope ?? "own";
+        if (scope === "used_4_suits_or_3_types") {
+          const pSelf = state.players[seatIndex];
+          ok =
+            (pSelf?.suitsUsedThisTurn?.length ?? 0) >= 4 ||
+            (pSelf?.categoriesUsedThisTurn?.length ?? 0) >= 3;
+        } else {
+          ok =
+            scope === "own"
+              ? state.activeSeatIndex === seatIndex
+              : state.activeSeatIndex !== seatIndex;
+        }
         break;
+      }
 
       case "player_cards_check": {
         const subj = cond.subject ?? "self";
