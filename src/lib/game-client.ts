@@ -232,8 +232,16 @@ export function useGameSocket(onReplayExport?: (bundle: ReplayBundle) => void) {
           if (msg.type === "room_list") {
             setRooms(msg.rooms);
           } else if (msg.type === "room_state") {
+            // Normalize server deadline into local browser clock so PC/phone clock skew never shortens timers
+            const adjustedDeadlineMs =
+              msg.room.promptDeadlineMs !== null &&
+              typeof msg.room.serverNowMs === "number"
+                ? Date.now() +
+                  Math.max(0, msg.room.promptDeadlineMs - msg.room.serverNowMs)
+                : msg.room.promptDeadlineMs;
             setRoom((prev) => ({
               ...msg.room,
+              promptDeadlineMs: adjustedDeadlineMs,
               generalCatalog:
                 msg.room.generalCatalog && msg.room.generalCatalog.length > 0
                   ? msg.room.generalCatalog

@@ -132,6 +132,7 @@ export class EdgeGameRoom {
       hostPlayerId: this.hostPlayerId,
       seats: this.seats.map((s) => ({ ...s })),
       promptDeadlineMs: this.promptDeadlineMs,
+      serverNowMs: Date.now(),
       generalCatalog: includeCatalog ? this.generalCatalog : [],
     };
   }

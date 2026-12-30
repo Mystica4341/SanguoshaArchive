@@ -127,6 +127,7 @@ export class GameRoom {
       hostPlayerId: this.hostPlayerId,
       seats: this.seats.map((s) => ({ ...s })),
       promptDeadlineMs: this.promptDeadlineMs,
+      serverNowMs: Date.now(),
       generalCatalog: this.generalCatalog,
     };
   }

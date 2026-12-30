@@ -41,6 +41,7 @@ export interface RoomSnapshot {
   hostPlayerId: string;
   seats: RoomSeatInfo[];
   promptDeadlineMs: number | null;
+  serverNowMs?: number;
   generalCatalog: GeneralVariant[];
 }
 
