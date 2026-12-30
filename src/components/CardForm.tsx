@@ -67,7 +67,9 @@ export function CardForm({
       ? `/cards/${initialCard.slug}`
       : f.isDiy
       ? "/diy"
-      : "/";
+      : f.gameMode === "standard"
+      ? "/standard"
+      : "/guozhan";
 
   return (
     <div className="space-y-6">

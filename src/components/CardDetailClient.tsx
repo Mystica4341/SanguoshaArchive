@@ -142,7 +142,7 @@ export function CardDetailClient({
 
   const homePath =
     getEffectiveGameMode(card.pack?.game_mode) === "guozhan"
-      ? "/"
+      ? "/guozhan"
       : "/standard";
 
   const lightboxOpenRef = useRef(lightboxOpen);
@@ -370,7 +370,7 @@ export function CardDetailClient({
       if (!res.ok) throw new Error(data.error || "Xóa lá bài thất bại.");
       const backPath =
         getEffectiveGameMode(card.pack?.game_mode) === "guozhan"
-          ? "/"
+          ? "/guozhan"
           : "/standard";
       router.replace(backPath);
       router.refresh();
@@ -387,7 +387,7 @@ export function CardDetailClient({
         <Link
           href={
             getEffectiveGameMode(card.pack?.game_mode) === "guozhan"
-              ? "/"
+              ? "/guozhan"
               : "/standard"
           }
           className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent-gold)]"
