@@ -44,6 +44,12 @@ interface FloatingPopAnim {
   colorClass: string;
 }
 
+interface LightningStrikeAnim {
+  key: string;
+  target: Point;
+  label: string;
+}
+
 interface CardFlightLayerProps {
   visualEvents: VisualGameEvent[];
   viewerSeat: number;
@@ -124,6 +130,7 @@ export function CardFlightLayer({
   const [flights, setFlights] = useState<FlyingCardAnim[]>([]);
   const [beams, setBeams] = useState<TargetBeamAnim[]>([]);
   const [pops, setPops] = useState<FloatingPopAnim[]>([]);
+  const [strikes, setStrikes] = useState<LightningStrikeAnim[]>([]);
 
   useEffect(() => {
     if (!onActiveFlightCardsChange) return;
@@ -162,6 +169,7 @@ export function CardFlightLayer({
     const newFlights: FlyingCardAnim[] = [];
     const newBeams: TargetBeamAnim[] = [];
     const newPops: FloatingPopAnim[] = [];
+    const newStrikes: LightningStrikeAnim[] = [];
 
     for (const ev of fresh) {
       if (
@@ -359,6 +367,17 @@ export function CardFlightLayer({
             durationMs: 580,
           });
         });
+      } else if (ev.kind === "lightning_strike") {
+        const tSeat = ev.targetSeats?.[0] ?? ev.actorSeat;
+        const pos = getSeatPoint(tSeat, viewerSeat, false);
+        newStrikes.push({
+          key: `strike_${ev.id}_${tSeat}`,
+          target: pos,
+          label: ev.label ?? "Thiểm Điện",
+        });
+        onSeatHitEffect?.(tSeat, "damage");
+        gameAudio.playCard("slash_thunder");
+        gameAudio.playDamage(3, false);
       } else if (ev.kind === "damage") {
         const tSeat = ev.targetSeats?.[0] ?? ev.actorSeat;
         const pos = getSeatPoint(tSeat, viewerSeat, false);
@@ -415,6 +434,14 @@ export function CardFlightLayer({
       setTimeout(() => {
         setPops((prev) => prev.filter((p) => !keys.has(p.key)));
       }, 1050);
+    }
+
+    if (newStrikes.length > 0) {
+      setStrikes((prev) => [...prev, ...newStrikes]);
+      const keys = new Set(newStrikes.map((s) => s.key));
+      setTimeout(() => {
+        setStrikes((prev) => prev.filter((s) => !keys.has(s.key)));
+      }, 960);
     }
   }, [
     visualEvents,
@@ -527,6 +554,89 @@ export function CardFlightLayer({
           {p.text}
         </div>
       ))}
+
+      {/* [Thiểm Điện] Lightning Strike Bolt + Electric Flash + Impact Shockwave */}
+      {strikes.map((s) => {
+        const tx = s.target.x;
+        const ty = s.target.y;
+        const seg1 = ty * 0.22;
+        const seg2 = ty * 0.44;
+        const seg3 = ty * 0.66;
+        const seg4 = ty * 0.84;
+        const mainPath = `M ${tx + 18} 0 L ${tx - 24} ${seg1} L ${tx + 14} ${seg2} L ${tx - 28} ${seg3} L ${tx + 16} ${seg4} L ${tx} ${ty}`;
+        const forkA = `M ${tx - 24} ${seg1} L ${tx - 58} ${seg1 + 58} L ${tx - 46} ${seg1 + 98}`;
+        const forkB = `M ${tx + 14} ${seg2} L ${tx + 56} ${seg2 + 52} L ${tx + 44} ${seg2 + 88}`;
+        return (
+          <div key={s.key} className="pointer-events-none fixed inset-0 z-50">
+            {/* Single brief cyan-white electric sky flash (WCAG-safe) */}
+            <div className="animate-tqs-lightning-flash absolute inset-0 bg-gradient-to-b from-cyan-200/75 via-sky-300/35 to-transparent" />
+
+            {/* Jagged SVG Lightning Bolt striking straight down onto victim seat */}
+            <svg className="animate-tqs-lightning-bolt absolute inset-0 h-full w-full">
+              <defs>
+                <filter id="tqsLightningGlow" x="-40%" y="-20%" width="180%" height="140%">
+                  <feGaussianBlur stdDeviation="5" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+              {/* Outer electric cyan aura */}
+              <path
+                d={mainPath}
+                fill="none"
+                stroke="#38bdf8"
+                strokeWidth="12"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity="0.72"
+                filter="url(#tqsLightningGlow)"
+              />
+              {/* Bright core bolt */}
+              <path
+                d={mainPath}
+                fill="none"
+                stroke="#f0f9ff"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {/* Secondary electric forks */}
+              <path
+                d={forkA}
+                fill="none"
+                stroke="#7dd3fc"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                filter="url(#tqsLightningGlow)"
+              />
+              <path
+                d={forkB}
+                fill="none"
+                stroke="#a5f3fc"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                filter="url(#tqsLightningGlow)"
+              />
+            </svg>
+
+            {/* Electric shockwave ring + impact burst at seat center */}
+            <div
+              style={{ left: tx, top: ty }}
+              className="animate-tqs-lightning-ring absolute h-28 w-28 rounded-full border-4 border-cyan-200 bg-cyan-300/35 shadow-[0_0_40px_rgba(56,189,248,0.95)]"
+            />
+            <div
+              style={{ left: tx, top: Math.max(40, ty - 56) }}
+              className="animate-tqs-float-pop absolute -translate-x-1/2 whitespace-nowrap rounded-lg border border-cyan-300/80 bg-slate-950/90 px-3 py-1 text-sm font-black tracking-wider text-cyan-200 shadow-[0_0_20px_rgba(56,189,248,0.8)]"
+            >
+              ⚡ {s.label.toUpperCase()}!
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

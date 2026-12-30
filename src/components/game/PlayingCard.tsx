@@ -1,5 +1,6 @@
 "use client";
 
+import React from "react";
 import type { CardDefinition, CardInstance } from "@/game-engine";
 import {
   CARD_DEFINITIONS,
@@ -19,6 +20,8 @@ interface PlayingCardProps {
   selected?: boolean;
   playable?: boolean;
   dimmed?: boolean;
+  isJudge?: boolean;
+  showTooltip?: boolean;
   badgeText?: string;
   subBadgeText?: string;
   onClick?: () => void;
@@ -204,12 +207,14 @@ export function CardCalligraphyTitle({
   );
 }
 
-export function PlayingCard({
+export const PlayingCard = React.memo(function PlayingCard({
   card,
   size = "md",
   selected = false,
   playable = true,
   dimmed = false,
+  isJudge = false,
+  showTooltip = true,
   badgeText,
   subBadgeText,
   onClick,
@@ -232,81 +237,127 @@ export function PlayingCard({
       data-card-anchor={dataCardAnchor}
       onClick={onClick}
       disabled={!onClick}
-      title={`${def.name} [${suitSymbol}${rank}] — ${def.description}`}
-      style={{ containerType: "inline-size" }}
-      className={`group relative select-none overflow-hidden rounded-lg border text-left transition-all duration-150 ${SIZE_CLASSES[size]} ${
+      className={`group relative select-none rounded-lg text-left transition-all duration-150 ${SIZE_CLASSES[size]} ${
         selected
-          ? "-translate-y-4 border-amber-300 ring-2 ring-amber-400/90 shadow-[0_12px_28px_rgba(251,191,36,0.45)] z-20"
+          ? "-translate-y-4 z-30"
           : playable
-            ? "border-amber-200/40 hover:-translate-y-2 hover:border-amber-300/90 hover:shadow-[0_10px_22px_rgba(0,0,0,0.65)] cursor-pointer"
-            : "border-stone-700/60"
-      } ${dimmed && !selected ? "brightness-50 saturate-50" : "brightness-100"}`}
+            ? "hover:-translate-y-2 hover:z-40 cursor-pointer"
+            : "hover:z-40"
+      }`}
     >
-      {/* Artwork from public/game-assets/cards/*.webp or authentic parchment fallback */}
-      {def.imagePath ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={def.imagePath}
-          alt={def.name}
-          draggable={false}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <ParchmentCardFace def={def} size={size} />
-      )}
-
-      {/* Dynamic UVN But Long 2 Calligraphy Title (for textless Scroll/Equipment cards) */}
-      {titleSpec && <CardCalligraphyTitle spec={titleSpec} />}
-
-      {/* Dynamic Suit & Rank Badge (Top-Left — crisp, large & readable at a glance) */}
-      <div
-        className={`pointer-events-none absolute left-1 top-1 z-20 flex flex-col items-center leading-none rounded-md bg-[#f3ead6]/90 px-1 py-0.5 backdrop-blur-[1px] ${
-          isRed ? "text-red-600" : "text-stone-950"
-        }`}
-        style={{ textShadow: "0 1px 0 rgba(255,255,255,0.85)" }}
-      >
-        <span
-          className={`font-black tracking-tighter ${
-            size === "sm"
-              ? "text-[13px]"
-              : size === "lg"
-                ? "text-[20px]"
-                : "text-[17px]"
-          }`}
-        >
-          {rank}
-        </span>
-        <span
-          className={`-mt-0.5 leading-none ${
-            size === "sm"
-              ? "text-[13px]"
-              : size === "lg"
-                ? "text-[19px]"
-                : "text-[16px]"
-          }`}
-        >
-          {suitSymbol}
-        </span>
-      </div>
-
-      {/* Optional Center Table Actor / Action Caption */}
-      {(badgeText || subBadgeText) && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/95 via-black/82 to-black/60 px-1 py-1 text-center leading-tight">
-          {badgeText && (
-            <p className="truncate text-[10px] font-black text-amber-200">
-              {badgeText}
-            </p>
-          )}
-          {subBadgeText && (
-            <p className="truncate text-[9px] font-semibold text-stone-200/90">
-              {subBadgeText}
-            </p>
-          )}
+      {/* Rich Pop-up Tooltip ABOVE the card on hover */}
+      {showTooltip && (
+        <div className="pointer-events-none invisible absolute bottom-full left-1/2 z-[95] mb-2 w-[230px] -translate-x-1/2 rounded-xl border border-amber-400/65 bg-[#15100c]/98 p-2.5 text-left opacity-0 shadow-[0_12px_30px_rgba(0,0,0,0.92)] backdrop-blur-md transition-all duration-120 group-hover:visible group-hover:opacity-100">
+          <div className="flex items-center justify-between gap-2 border-b border-amber-500/25 pb-1">
+            <span className="font-serif-title text-xs font-black text-amber-200">
+              {def.name}
+            </span>
+            <span className={`text-xs font-black ${isRed ? "text-red-400" : "text-stone-100"}`}>
+              {suitSymbol}
+              {rank}
+            </span>
+          </div>
+          <p className="mt-1 text-[9.5px] font-bold uppercase tracking-wide text-amber-300/80">
+            {def.shortSubTitle}
+          </p>
+          <p className="mt-1 text-[11px] leading-snug text-stone-200">
+            {def.effectLabel || def.description}
+          </p>
         </div>
       )}
+
+      {/* Clipped inner card frame */}
+      <div
+        style={{ containerType: "inline-size" }}
+        className={`relative h-full w-full overflow-hidden rounded-lg border transition-all duration-150 ${
+          isJudge
+            ? "border-2 border-fuchsia-400 ring-2 ring-cyan-300/80 shadow-[0_0_20px_rgba(217,70,239,0.65)]"
+            : selected
+              ? "border-amber-300 ring-2 ring-amber-400/90 shadow-[0_12px_28px_rgba(251,191,36,0.45)]"
+              : playable
+                ? "border-amber-200/40 group-hover:border-amber-300/90 group-hover:shadow-[0_10px_22px_rgba(0,0,0,0.65)]"
+                : "border-stone-700/60"
+        } ${dimmed && !selected ? "brightness-50 saturate-50" : "brightness-100"}`}
+      >
+        {/* Artwork from public/game-assets/cards/*.webp or authentic parchment fallback */}
+        {def.imagePath ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={def.imagePath}
+            alt={def.name}
+            draggable={false}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <ParchmentCardFace def={def} size={size} />
+        )}
+
+        {/* Dynamic UVN But Long 2 Calligraphy Title (for textless Scroll/Equipment cards) */}
+        {titleSpec && <CardCalligraphyTitle spec={titleSpec} />}
+
+        {/* Suit & Rank Flush Top-Left (zero wasted corner padding!) */}
+        <div
+          className={`pointer-events-none absolute left-0 top-0 z-20 flex flex-col items-center leading-none rounded-br-md bg-[#f5ecd9]/85 px-1 pt-[2px] pb-[1px] ${
+            isRed ? "text-red-600" : "text-stone-950"
+          }`}
+          style={{ textShadow: "0 1px 0 rgba(255,255,255,0.9)" }}
+        >
+          <span
+            className={`font-black tracking-tighter leading-[0.95] ${
+              size === "sm"
+                ? "text-[13px]"
+                : size === "lg"
+                  ? "text-[20px]"
+                  : "text-[17px]"
+            }`}
+          >
+            {rank}
+          </span>
+          <span
+            className={`-mt-[1px] leading-[0.95] ${
+              size === "sm"
+                ? "text-[12px]"
+                : size === "lg"
+                  ? "text-[18px]"
+                  : "text-[15px]"
+            }`}
+          >
+            {suitSymbol}
+          </span>
+        </div>
+
+        {/* Distinct Judge Card Stamp (no need to read small caption!) */}
+        {isJudge && (
+          <div className="pointer-events-none absolute right-0 top-0 z-25 rounded-bl-md bg-gradient-to-r from-fuchsia-600 to-indigo-600 px-1.5 py-[2px] text-[8.5px] font-black tracking-wide text-white shadow">
+            ⚖ PHÁN XÉT
+          </div>
+        )}
+
+        {/* Optional Center Table Actor / Action Caption */}
+        {(badgeText || subBadgeText) && (
+          <div
+            className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 px-1 py-1 text-center leading-tight ${
+              isJudge
+                ? "bg-gradient-to-t from-fuchsia-950/95 via-indigo-950/88 to-indigo-950/60"
+                : "bg-gradient-to-t from-black/95 via-black/82 to-black/60"
+            }`}
+          >
+            {badgeText && (
+              <p className="truncate text-[10px] font-black text-amber-200">
+                {badgeText}
+              </p>
+            )}
+            {subBadgeText && (
+              <p className="truncate text-[9px] font-semibold text-stone-200/90">
+                {subBadgeText}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
     </button>
   );
-}
+});
 
 export function CardBack({
   size = "sm",

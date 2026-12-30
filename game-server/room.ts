@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import type { WebSocket } from "ws";
 import {
   applyAction,
@@ -6,13 +7,19 @@ import {
   exportReplayBundle,
   replayFromBundle,
   sanitizeStateForSeat,
+  type CardInstance,
   type CreateMatchOptions,
   type GameAction,
   type GameMode,
   type GameState,
   type GeneralVariant,
   type ReplayBundle,
+  type SkillRegistry,
 } from "../src/game-engine";
+import {
+  getActiveCustomDeck,
+  getActiveSkillRegistry,
+} from "./archive-loader";
 import type {
   RoomSeatInfo,
   RoomSnapshot,
@@ -37,10 +44,13 @@ export class GameRoom {
   mode: GameMode;
   maxSeats: number;
   debugMode: boolean;
+  mulliganLimit: number;
   showBotHands = false;
   hostPlayerId: string;
   seats: RoomSeatInfo[] = [];
   generalCatalog: GeneralVariant[];
+  skillRegistry: SkillRegistry;
+  customDeck: CardInstance[];
 
   state: GameState | null = null;
   initialMatchOptions: CreateMatchOptions | null = null;
@@ -57,6 +67,7 @@ export class GameRoom {
     mode: GameMode;
     maxSeats: number;
     debugMode: boolean;
+    mulliganLimit?: number;
     host: { playerId: string; displayName: string; avatarUrl?: string | null };
     generalCatalog: GeneralVariant[];
   }) {
@@ -65,8 +76,11 @@ export class GameRoom {
     this.mode = params.mode;
     this.maxSeats = Math.max(2, Math.min(8, params.maxSeats));
     this.debugMode = params.debugMode;
+    this.mulliganLimit = Math.max(0, Math.min(5, params.mulliganLimit ?? 1));
     this.hostPlayerId = params.host.playerId;
     this.generalCatalog = params.generalCatalog;
+    this.skillRegistry = getActiveSkillRegistry();
+    this.customDeck = getActiveCustomDeck();
 
     this.seats.push({
       seatIndex: 0,
@@ -95,6 +109,7 @@ export class GameRoom {
       botCount: this.seats.filter((s) => s.isBot).length,
       status: this.status,
       debugMode: this.debugMode,
+      mulliganLimit: this.mulliganLimit,
       hostName: host?.displayName ?? "Chủ phòng",
     };
   }
@@ -107,6 +122,7 @@ export class GameRoom {
       maxSeats: this.maxSeats,
       status: this.status,
       debugMode: this.debugMode,
+      mulliganLimit: this.mulliganLimit,
       showBotHands: this.showBotHands,
       hostPlayerId: this.hostPlayerId,
       seats: this.seats.map((s) => ({ ...s })),
@@ -255,6 +271,7 @@ export class GameRoom {
       mode?: GameMode;
       maxSeats?: number;
       debugMode?: boolean;
+      mulliganLimit?: number;
       showBotHands?: boolean;
     }
   ): { ok: boolean; error?: string } {
@@ -273,9 +290,21 @@ export class GameRoom {
         );
       }
       if (patch.debugMode !== undefined) this.debugMode = patch.debugMode;
+      if (patch.mulliganLimit !== undefined) {
+        this.mulliganLimit = Math.max(0, Math.min(5, Math.floor(patch.mulliganLimit)));
+      }
     }
     this.broadcastState();
     return { ok: true };
+  }
+
+  refreshStudioAssets(catalog: GeneralVariant[]): void {
+    this.generalCatalog = catalog;
+    this.skillRegistry = getActiveSkillRegistry();
+    this.customDeck = getActiveCustomDeck();
+    if (!this.state || this.state.status === "finished") {
+      this.broadcastState();
+    }
   }
 
   startMatch(
@@ -299,14 +328,27 @@ export class GameRoom {
     }
 
     this.clearTimers();
+
+    // Randomize seat order at match start (not lobby join order!) unless preset debug test
+    if (!opts?.presetGenerals && this.seats.length >= 2) {
+      for (let i = this.seats.length - 1; i > 0; i -= 1) {
+        const j = crypto.randomInt(0, i + 1);
+        const tmp = this.seats[i];
+        this.seats[i] = this.seats[j];
+        this.seats[j] = tmp;
+      }
+      this.reindexSeats();
+    }
+
     const matchOptions: CreateMatchOptions = {
       id: `${this.id}_${Date.now()}`,
       config: {
         mode: this.mode,
         seatCount: this.seats.length,
-        seed: opts?.seed ?? Math.floor(Math.random() * 2_000_000_000),
+        seed: opts?.seed ?? crypto.randomInt(1, 2_000_000_000),
         debugMode: this.debugMode,
         draftPoolSize: 7,
+        mulliganLimit: this.mulliganLimit,
         turnTimeoutSeconds: 60,
         responseTimeoutSeconds: 20,
       },
@@ -317,11 +359,13 @@ export class GameRoom {
         isBot: s.isBot,
       })),
       generalCatalog: this.generalCatalog,
+      customDeck: this.customDeck,
       presetGenerals: opts?.presetGenerals,
     };
 
     this.initialMatchOptions = matchOptions;
-    this.state = createMatch(matchOptions);
+    this.skillRegistry = getActiveSkillRegistry();
+    this.state = createMatch(matchOptions, this.skillRegistry);
     this.broadcastState();
     this.scheduleAutomation();
     return { ok: true };
@@ -348,7 +392,7 @@ export class GameRoom {
       return { ok: false, error: "Không thể thao tác hộ ghế người khác." };
     }
 
-    const res = applyAction(this.state, action);
+    const res = applyAction(this.state, action, this.skillRegistry);
     if (!res.ok) {
       return { ok: false, error: res.error };
     }
@@ -373,7 +417,7 @@ export class GameRoom {
     }
     try {
       this.clearTimers();
-      const { state } = replayFromBundle(bundle);
+      const { state } = replayFromBundle(bundle, this.skillRegistry);
       this.initialMatchOptions = bundle.matchOptions;
       this.state = state;
       this.broadcastState();
@@ -422,9 +466,9 @@ export class GameRoom {
       if (pendingBot) {
         this.botTimer = setTimeout(() => {
           if (!this.state) return;
-          const act = chooseBotAction(this.state, pendingBot.seatIndex);
+          const act = chooseBotAction(this.state, pendingBot.seatIndex, this.skillRegistry);
           if (act) {
-            const res = applyAction(this.state, act);
+            const res = applyAction(this.state, act, this.skillRegistry);
             if (res.ok) {
               this.state = res.state;
               this.broadcastState();
@@ -444,11 +488,56 @@ export class GameRoom {
         }
         for (const p of this.state.players) {
           if (!this.state.pendingPrompt?.draftSelections?.[p.seatIndex]) {
-            const auto = chooseBotAction(this.state, p.seatIndex);
+            const auto = chooseBotAction(this.state, p.seatIndex, this.skillRegistry);
             if (auto) {
-              const res = applyAction(this.state, auto);
+              const res = applyAction(this.state, auto, this.skillRegistry);
               if (res.ok) this.state = res.state;
             }
+          }
+        }
+        this.broadcastState();
+        this.scheduleAutomation();
+      }, prompt.timeoutSeconds * 1000);
+      return;
+    }
+
+    // 1.5 Opening hand mulligan phase: let Bots auto-ready quickly, countdown for humans
+    if (prompt.type === "mulligan_hand") {
+      const pendingBot = this.state.players.find(
+        (p) => p.isBot && !prompt.mulliganReady?.[p.seatIndex]
+      );
+      if (pendingBot) {
+        this.botTimer = setTimeout(() => {
+          if (!this.state || this.state.pendingPrompt?.type !== "mulligan_hand") return;
+          const act = chooseBotAction(this.state, pendingBot.seatIndex, this.skillRegistry);
+          if (act) {
+            const res = applyAction(this.state, act, this.skillRegistry);
+            if (res.ok) {
+              this.state = res.state;
+              this.broadcastState();
+              this.scheduleAutomation();
+            }
+          }
+        }, 200);
+        return;
+      }
+
+      this.promptDeadlineMs = Date.now() + prompt.timeoutSeconds * 1000;
+      this.broadcastState();
+      this.promptTimer = setTimeout(() => {
+        if (!this.state || this.state.pendingPrompt?.type !== "mulligan_hand") return;
+        for (const p of this.state.players) {
+          if (!this.state.pendingPrompt?.mulliganReady?.[p.seatIndex]) {
+            const res = applyAction(
+              this.state,
+              {
+                type: "mulligan_hand",
+                seatIndex: p.seatIndex,
+                action: "keep",
+              },
+              this.skillRegistry
+            );
+            if (res.ok) this.state = res.state;
           }
         }
         this.broadcastState();
@@ -464,9 +553,9 @@ export class GameRoom {
     if (promptedPlayer.isBot || promptedPlayer.isDelegated) {
       this.botTimer = setTimeout(() => {
         if (!this.state || !this.state.pendingPrompt) return;
-        const act = chooseBotAction(this.state, prompt.seatIndex);
+        const act = chooseBotAction(this.state, prompt.seatIndex, this.skillRegistry);
         if (act) {
-          const res = applyAction(this.state, act);
+          const res = applyAction(this.state, act, this.skillRegistry);
           if (res.ok) {
             this.state = res.state;
             this.broadcastState();
@@ -482,9 +571,9 @@ export class GameRoom {
     this.broadcastState();
     this.promptTimer = setTimeout(() => {
       if (!this.state || this.state.pendingPrompt?.id !== prompt.id) return;
-      const fallback = chooseBotAction(this.state, prompt.seatIndex);
+      const fallback = chooseBotAction(this.state, prompt.seatIndex, this.skillRegistry);
       if (fallback) {
-        const res = applyAction(this.state, fallback);
+        const res = applyAction(this.state, fallback, this.skillRegistry);
         if (res.ok) {
           this.state = res.state;
           this.broadcastState();

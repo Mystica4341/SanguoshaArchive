@@ -11,16 +11,24 @@ import {
   type FactionCode,
 } from "@/game-engine";
 import { gameAssetUrl } from "@/lib/game-assets";
+import { buildCloudinarySizedUrl } from "@/lib/server-image-watermark";
+import { loadFullStudioSnapshot } from "@/lib/game-studio/store";
+import {
+  isValidCropBox,
+  type DualCropConfig,
+  type PortraitCropBox,
+  type StoredCropEntry,
+} from "@/lib/portrait-crop-layout";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export interface PortraitCropBox {
-  leftPct: number;
-  topPct: number;
-  widthPct: number;
-  heightPct: number;
-  updatedAt?: number;
+export type { DualCropConfig, PortraitCropBox, StoredCropEntry };
+
+export interface CropperSourceImage {
+  id: string;
+  url: string;
+  label?: string;
 }
 
 export interface CropperGeneralItem {
@@ -34,9 +42,15 @@ export interface CropperGeneralItem {
   archiveCardId: string | null;
   archiveImageId: string | null;
   sourceUrl: string | null;
+  sourceImages: CropperSourceImage[];
   hasCropped: boolean;
   croppedUrl: string | null;
+  hasGzCropped: boolean;
+  gzCroppedUrl: string | null;
   savedCrop: PortraitCropBox | null;
+  savedCardDual: DualCropConfig | null;
+  savedGzCrop: PortraitCropBox | null;
+  savedGzDual: DualCropConfig | null;
 }
 
 function normalizeVietnamese(str: string): string {
@@ -68,7 +82,7 @@ function mapFactionSlug(
   return "qun";
 }
 
-function readSavedCrops(): Record<string, PortraitCropBox> {
+function readSavedCrops(): Record<string, StoredCropEntry> {
   try {
     const filePath = path.join(
       process.cwd(),
@@ -78,7 +92,7 @@ function readSavedCrops(): Record<string, PortraitCropBox> {
     );
     if (!fs.existsSync(filePath)) return {};
     const parsed = JSON.parse(fs.readFileSync(filePath, "utf8")) as {
-      crops?: Record<string, PortraitCropBox>;
+      crops?: Record<string, StoredCropEntry>;
     };
     return parsed.crops ?? {};
   } catch {
@@ -86,16 +100,20 @@ function readSavedCrops(): Record<string, PortraitCropBox> {
   }
 }
 
-function getCroppedFileInfo(generalId: string): {
+function getCroppedFileInfo(
+  generalId: string,
+  variant: "card" | "gz" = "card"
+): {
   exists: boolean;
   url: string | null;
 } {
+  const fileName = variant === "gz" ? `${generalId}-gz.webp` : `${generalId}.webp`;
   const filePath = path.join(
     process.cwd(),
     "public",
     "game-assets",
     "portraits",
-    `${generalId}.webp`
+    fileName
   );
   if (!fs.existsSync(filePath)) {
     return { exists: false, url: null };
@@ -103,7 +121,7 @@ function getCroppedFileInfo(generalId: string): {
   const mtime = Math.floor(fs.statSync(filePath).mtimeMs);
   return {
     exists: true,
-    url: `${gameAssetUrl(`portraits/${generalId}.webp`)}?v=${mtime}`,
+    url: `${gameAssetUrl(`portraits/${fileName}`)}?v=${mtime}`,
   };
 }
 
@@ -112,7 +130,7 @@ interface ArchiveCardRow {
   name: string;
   title: string | null;
   hp: number | null;
-  images: Array<{ id: string; url: string; is_primary?: boolean }> | null;
+  images: Array<{ id: string; url: string; label?: string; is_primary?: boolean }> | null;
   faction: { slug?: string; name?: string } | null;
   pack: { name?: string; game_mode?: string; sort_order?: number } | null;
 }
@@ -178,14 +196,63 @@ export async function GET() {
   const items: CropperGeneralItem[] = [];
   const coveredNames = new Set<string>();
 
-  // 1. All 24 in-game Official Generals first
-  for (const base of DEFAULT_OFFICIAL_GENERALS) {
+  // Merge Studio generals (including newly added custom generals!) with built-in 24
+  let inGameGenerals = DEFAULT_OFFICIAL_GENERALS.map((g) => ({
+    id: g.id,
+    name: g.name,
+    title: g.title ?? null,
+    faction: g.faction,
+    hp: g.hp,
+    packName: g.packName ?? null,
+    imageUrl: g.imageUrl ?? null,
+  }));
+  try {
+    const studio = await loadFullStudioSnapshot();
+    if (studio.generals.length > 0) {
+      inGameGenerals = studio.generals.map((g) => ({
+        id: g.id,
+        name: g.name,
+        title: g.title,
+        faction: g.faction,
+        hp: g.hp,
+        packName: g.packName,
+        imageUrl: g.imageUrl,
+      }));
+    }
+  } catch {
+    // fallback to DEFAULT_OFFICIAL_GENERALS
+  }
+
+  // 1. All in-game Generals first (using direct Cloudinary CDN w_900 preview for instant loading!)
+  for (const base of inGameGenerals) {
     const norm = normalizeVietnamese(base.name);
     coveredNames.add(norm);
     const best = pickBestRow(rowsByName.get(norm) ?? []);
     const primaryImg =
       best?.images?.find((img) => img.is_primary) ?? best?.images?.[0];
-    const cropped = getCroppedFileInfo(base.id);
+    const cropped = getCroppedFileInfo(base.id, "card");
+    const croppedGz = getCroppedFileInfo(base.id, "gz");
+    const savedEntry = savedCrops[base.id] ?? null;
+
+    const directCdnUrl = primaryImg?.url
+      ? buildCloudinarySizedUrl(primaryImg.url, 900, {
+          format: "auto",
+          quality: "good",
+        })
+      : base.imageUrl && !base.imageUrl.includes("/portraits/")
+        ? base.imageUrl
+        : null;
+
+    const sourceImages: CropperSourceImage[] = (best?.images ?? [])
+      .filter((img) => Boolean(img?.url))
+      .map((img, idx) => ({
+        id: img.id,
+        url: buildCloudinarySizedUrl(img.url, 900, {
+          format: "auto",
+          quality: "good",
+        }),
+        label: img.label || (img.is_primary ? "Ảnh chính" : `Ảnh #${idx + 1}`),
+      }));
 
     items.push({
       id: base.id,
@@ -197,13 +264,26 @@ export async function GET() {
       packName: best?.pack?.name ?? base.packName ?? null,
       archiveCardId: best?.id ?? null,
       archiveImageId: primaryImg?.id ?? null,
-      sourceUrl:
-        best && primaryImg
-          ? `/api/card-image/${best.id}/${encodeURIComponent(primaryImg.id)}?original=1&w=1000`
-          : null,
+      sourceUrl: directCdnUrl,
+      sourceImages,
       hasCropped: cropped.exists,
       croppedUrl: cropped.url,
-      savedCrop: savedCrops[base.id] ?? null,
+      hasGzCropped: croppedGz.exists,
+      gzCroppedUrl: croppedGz.url,
+      savedCrop:
+        savedEntry && isValidCropBox(savedEntry)
+          ? {
+              leftPct: savedEntry.leftPct,
+              topPct: savedEntry.topPct,
+              widthPct: savedEntry.widthPct,
+              heightPct: savedEntry.heightPct,
+              updatedAt: savedEntry.updatedAt,
+            }
+          : null,
+      savedCardDual: savedEntry?.cardDual ?? null,
+      savedGzCrop:
+        savedEntry?.gz && isValidCropBox(savedEntry.gz) ? savedEntry.gz : null,
+      savedGzDual: savedEntry?.gzDual ?? null,
     });
   }
 
@@ -216,7 +296,19 @@ export async function GET() {
       best.images?.find((img) => img.is_primary) ?? best.images?.[0];
     if (!primaryImg) continue;
     const genId = toSafeGeneralId(best.name);
-    const cropped = getCroppedFileInfo(genId);
+    const cropped = getCroppedFileInfo(genId, "card");
+    const croppedGz = getCroppedFileInfo(genId, "gz");
+    const savedEntry = savedCrops[genId] ?? null;
+    const sourceImages: CropperSourceImage[] = (best.images ?? [])
+      .filter((img) => Boolean(img?.url))
+      .map((img, idx) => ({
+        id: img.id,
+        url: buildCloudinarySizedUrl(img.url, 900, {
+          format: "auto",
+          quality: "good",
+        }),
+        label: img.label || (img.is_primary ? "Ảnh chính" : `Ảnh #${idx + 1}`),
+      }));
 
     items.push({
       id: genId,
@@ -228,10 +320,29 @@ export async function GET() {
       packName: best.pack?.name ?? null,
       archiveCardId: best.id,
       archiveImageId: primaryImg.id,
-      sourceUrl: `/api/card-image/${best.id}/${encodeURIComponent(primaryImg.id)}?original=1&w=1000`,
+      sourceUrl: buildCloudinarySizedUrl(primaryImg.url, 900, {
+        format: "auto",
+        quality: "good",
+      }),
+      sourceImages,
       hasCropped: cropped.exists,
       croppedUrl: cropped.url,
-      savedCrop: savedCrops[genId] ?? null,
+      hasGzCropped: croppedGz.exists,
+      gzCroppedUrl: croppedGz.url,
+      savedCrop:
+        savedEntry && isValidCropBox(savedEntry)
+          ? {
+              leftPct: savedEntry.leftPct,
+              topPct: savedEntry.topPct,
+              widthPct: savedEntry.widthPct,
+              heightPct: savedEntry.heightPct,
+              updatedAt: savedEntry.updatedAt,
+            }
+          : null,
+      savedCardDual: savedEntry?.cardDual ?? null,
+      savedGzCrop:
+        savedEntry?.gz && isValidCropBox(savedEntry.gz) ? savedEntry.gz : null,
+      savedGzDual: savedEntry?.gzDual ?? null,
     });
   }
 

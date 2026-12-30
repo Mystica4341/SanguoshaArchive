@@ -139,6 +139,51 @@ export function moveCardToTopOfDeck(
   return card;
 }
 
+export function moveCardToBottomOfDeck(
+  state: GameState,
+  instanceId: string
+): CardInstance | null {
+  const card = extractCardById(state, instanceId);
+  if (!card) return null;
+  // Bottom of deck is index 0 of drawPile
+  state.drawPile.unshift(card);
+  return card;
+}
+
+export function moveCardToJudge(
+  state: GameState,
+  instanceId: string,
+  seatIndex: number
+): CardInstance | null {
+  const player = state.players[seatIndex];
+  if (!player) return null;
+  const card = extractCardById(state, instanceId);
+  if (!card) return null;
+  player.judge.push(card);
+  return card;
+}
+
+export function drawFromBottomOfDeck(
+  state: GameState,
+  count: number
+): { cards: CardInstance[]; reshuffled: boolean } {
+  const drawn: CardInstance[] = [];
+  let reshuffled = false;
+
+  for (let i = 0; i < count; i += 1) {
+    if (state.drawPile.length === 0) {
+      if (state.discardPile.length === 0) break;
+      state.drawPile = state.discardPile;
+      state.discardPile = [];
+      shuffleInPlace(state.drawPile, state.rng);
+      reshuffled = true;
+    }
+    const card = state.drawPile.shift();
+    if (card) drawn.push(card);
+  }
+  return { cards: drawn, reshuffled };
+}
+
 /**
  * Draws N cards from drawPile. Automatically reshuffles discardPile (NOT limbo!)
  * using the deterministic seeded RNG when drawPile empties.

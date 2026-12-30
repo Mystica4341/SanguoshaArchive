@@ -1,4 +1,5 @@
 import { getCardColor, isSlashKind } from "../rules/deck-v1";
+import { isCompulsorySkill, getSkillSwitchState } from "./tag-rules";
 import {
   DeclarativeSkillSchema,
   matchesCardFilter,
@@ -43,11 +44,13 @@ function runDeclarativeEffects(
       case "obtain_damage_cards": {
         const dmg = event?.damage;
         if (!dmg) break;
-        const limboIds = dmg.sourceCardIds.filter((cid) =>
-          state.limbo.some((e) => e.card.instanceId === cid)
+        const claimableIds = dmg.sourceCardIds.filter(
+          (cid) =>
+            state.limbo.some((e) => e.card.instanceId === cid) ||
+            state.discardPile.some((c) => c.instanceId === cid)
         );
-        if (limboIds.length > 0) {
-          primitives.moveCardsToHand(limboIds, seatIndex, ctx.skillId);
+        if (claimableIds.length > 0) {
+          primitives.moveCardsToHand(claimableIds, seatIndex, ctx.skillId);
         }
         break;
       }
@@ -96,7 +99,7 @@ export function compileDeclarativeSkill(raw: unknown): RuntimeSkill {
     description: spec.description,
     tags: spec.tags,
     frequency: spec.frequency ?? null,
-    compulsory: spec.compulsory,
+    compulsory: spec.compulsory || isCompulsorySkill(spec),
     sourceLayer: "dsl",
     dslSpec: spec,
   };
@@ -203,6 +206,11 @@ export function compileDeclarativeSkill(raw: unknown): RuntimeSkill {
         const target = event.damage?.targetSeat ?? event.seatIndex;
         if (target === undefined) return false;
         if ((state.players[target]?.marks[cond.targetHasMark] ?? 0) <= 0) {
+          return false;
+        }
+      }
+      if (cond.switchState) {
+        if (getSkillSwitchState(player, spec.id) !== cond.switchState) {
           return false;
         }
       }

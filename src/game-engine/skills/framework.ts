@@ -21,7 +21,9 @@ import type {
  */
 export interface SkillPrimitives {
   drawCards: (seatIndex: number, count: number, reason?: string) => CardInstance[];
+  drawFromBottom: (seatIndex: number, count: number, reason?: string) => CardInstance[];
   discardCards: (seatIndex: number, cardIds: string[], reason?: string) => CardInstance[];
+  discardAllHand: (seatIndex: number, reason?: string) => CardInstance[];
   moveCardsToHand: (cardIds: string[], targetSeat: number, reason?: string) => CardInstance[];
   dealDamage: (
     sourceSeat: number | null,
@@ -32,7 +34,43 @@ export interface SkillPrimitives {
   ) => void;
   recoverHp: (seatIndex: number, amount: number, reason?: string) => number;
   loseHp: (seatIndex: number, amount: number, reason?: string) => void;
-  startJudge: (seatIndex: number, reason: string) => void;
+  changeMaxHp: (seatIndex: number, delta: number, reason?: string) => void;
+  startJudge: (seatIndex: number, reason: string, delayedCard?: CardInstance) => void;
+  modifyJudgeCard: (seatIndex: number, replacementCardId: string, reason?: string) => boolean;
+  startScry: (seatIndex: number, count: number, reason?: string) => void;
+  startPindian: (initiatorSeat: number, targetSeat: number, reason?: string) => void;
+  flipOver: (seatIndex: number, reason?: string) => boolean;
+  setChained: (seatIndex: number, chained: boolean, reason?: string) => void;
+  hideGeneral: (seatIndex: number, slot: "primary" | "deputy", reason?: string) => void;
+  skipPhase: (seatIndex: number, phase: "judge" | "draw" | "play" | "discard", reason?: string) => void;
+  grantExtraTurn: (seatIndex: number, reason?: string) => void;
+  putOnGeneralPile: (
+    seatIndex: number,
+    pileKey: string,
+    label: string,
+    cardIds: string[],
+    visibility?: "public" | "private"
+  ) => CardInstance[];
+  takeFromGeneralPile: (
+    ownerSeat: number,
+    pileKey: string,
+    cardIds: string[],
+    toSeat: number | "discard"
+  ) => CardInstance[];
+  recastCard: (seatIndex: number, cardId: string, reason?: string) => CardInstance[];
+  swapHands: (seatA: number, seatB: number, reason?: string) => void;
+  virtualUseCard: (
+    actorSeat: number,
+    asKind: CardKind,
+    targetSeats: number[],
+    options?: { viaSkillId?: string; sourceCardIds?: string[] }
+  ) => void;
+  disableSkillsTemporarily: (
+    targetSeat: number,
+    expires?: "end_of_turn" | "end_of_round"
+  ) => void;
+  removeGeneralSkills: (targetSeat: number, slot: "primary" | "deputy") => void;
+  grantSkill: (targetSeat: number, skillId: string) => void;
   addMark: (targetSeat: number, markKey: string, delta: number) => number;
   removeAllMarks: (targetSeat: number, markKey: string) => number;
   getMark: (targetSeat: number, markKey: string) => number;
@@ -50,14 +88,26 @@ export interface SkillPrimitives {
 export interface TriggerEventPayload {
   timing: TriggerTiming;
   seatIndex?: number;
+  targetSeat?: number;
   damage?: DamageContext;
   judge?: JudgeContext;
+  pindian?: {
+    initiatorSeat: number;
+    targetSeat: number;
+    won: boolean;
+    initiatorCard?: CardInstance;
+    targetCard?: CardInstance;
+  };
   lostFromSeat?: number;
   lostCardIds?: string[];
   lostEquipCount?: number;
   hadHandBefore?: boolean;
   cardIds?: string[];
   virtualKind?: CardKind;
+  viaSkillId?: string;
+  targetSeats?: number[];
+  slashDodged?: boolean;
+  discardedCardIds?: string[];
   [key: string]: unknown;
 }
 
@@ -67,6 +117,7 @@ export interface SkillExecutionContext {
   player: PlayerState;
   skillId: string;
   slot: "primary" | "deputy";
+  switchState?: "yang" | "yin";
   primitives: SkillPrimitives;
   event?: TriggerEventPayload;
 }
@@ -130,7 +181,7 @@ const ALL_CARD_KINDS = [
 export const CardFilterSchema = z.object({
   color: z.enum(["red", "black"]).optional(),
   suits: z.array(z.enum(["spade", "heart", "club", "diamond"])).optional(),
-  kinds: z.array(z.enum(ALL_CARD_KINDS)).optional(),
+  kinds: z.array(z.string().min(1)).optional(),
   isSlash: z.boolean().optional(),
   zones: z.array(z.enum(["hand", "equip"])).default(["hand"]),
 });
@@ -145,6 +196,7 @@ export const TriggerConditionSchema = z.object({
   judgeCardInLimbo: z.boolean().optional(),
   targetHasMark: z.string().optional(),
   outsideOwnTurn: z.boolean().optional(),
+  switchState: z.enum(["yang", "yin"]).optional(),
 });
 
 export const DeclarativeEffectSchema = z.discriminatedUnion("op", [
@@ -170,7 +222,7 @@ export const DeclarativeSkillSchema = z.object({
   viewAs: z
     .array(
       z.object({
-        asKind: z.enum(ALL_CARD_KINDS),
+        asKind: z.string().min(1),
         usages: z.array(
           z.enum([
             "play_phase",
@@ -202,18 +254,41 @@ export const DeclarativeSkillSchema = z.object({
   // For kind === "trigger"
   timing: z
     .enum([
+      "turn_start",
       "phase_prepare",
       "phase_judge",
+      "phase_draw_start",
       "phase_draw",
+      "phase_draw_end",
       "phase_play_start",
+      "phase_play_end",
+      "phase_discard_start",
+      "phase_discard_end",
       "phase_finish",
+      "turn_end",
       "card_used",
+      "card_responded",
+      "target_specifying",
+      "becoming_target",
+      "target_confirmed",
+      "card_missed",
+      "card_entering_discard",
       "damage_before",
       "damage_inflicting",
+      "after_damage_dealt",
       "after_damage_taken",
+      "hp_recovered",
+      "hp_lost",
+      "dying",
+      "death",
+      "kill_player",
+      "judge_before_effective",
       "after_judge_resolved",
       "cards_lost",
+      "cards_gained",
       "general_revealed",
+      "general_flipped",
+      "pindian_resolved",
     ])
     .optional(),
   condition: TriggerConditionSchema.optional(),
@@ -242,8 +317,10 @@ export interface RuntimeSkill {
   tags: string[];
   frequency?: string | null;
   compulsory: boolean;
-  sourceLayer: "dsl" | "custom";
+  sourceLayer: "dsl" | "flow_v2" | "custom" | "sandbox";
   dslSpec?: DeclarativeSkillSpec;
+  flowSpec?: unknown;
+  codeSource?: string;
 
   /** Static modifiers active while this general is revealed */
   getPassiveModifiers?: (
@@ -261,6 +338,10 @@ export interface RuntimeSkill {
   ) => {
     usable: boolean;
     discardCount: number;
+    maxCards?: number;
+    minTargets?: number;
+    maxTargets?: number;
+    multiCardRule?: "any" | "same_suit" | "diff_suit" | "same_color" | "diff_color";
     allowedCardIds: string[];
     allowedTargetSeats: number[];
     reason?: string;
@@ -274,6 +355,7 @@ export interface RuntimeSkill {
 
   /** Trigger matching & execution */
   timings?: TriggerTiming[];
+  isCompulsoryForTiming?: (timing: TriggerTiming) => boolean;
   canTrigger?: (ctx: SkillExecutionContext) => boolean;
   onTrigger?: (ctx: SkillExecutionContext) => void;
 
@@ -299,6 +381,10 @@ export class SkillRegistry {
 
   listAll(): RuntimeSkill[] {
     return Array.from(this.skills.values());
+  }
+
+  list(): RuntimeSkill[] {
+    return this.listAll();
   }
 }
 

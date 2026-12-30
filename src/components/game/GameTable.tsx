@@ -12,7 +12,9 @@ import {
   LogOut,
   Music,
   Package,
+  RefreshCw,
   RotateCcw,
+  RotateCw,
   ScrollText,
   Settings2,
   Volume2,
@@ -21,7 +23,13 @@ import {
 } from "lucide-react";
 import { gameAssetUrl } from "@/lib/game-assets";
 import { gameAudio, type AudioSettings } from "@/lib/game-audio";
+import { ScryModal } from "./ScryModal";
+import {
+  AmazingGraceModal,
+  type AmazingGraceCardEntry,
+} from "./AmazingGraceModal";
 import type {
+  CardInstance,
   CardKind,
   ClientGameView,
   GameAction,
@@ -65,6 +73,9 @@ interface ActiveSkillMeta {
   description: string;
   usable: boolean;
   discardCount: number;
+  maxCards?: number;
+  minTargets?: number;
+  maxTargets?: number;
   allowedCardIds: string[];
   allowedTargetSeats: number[];
   reason?: string;
@@ -164,6 +175,36 @@ export function GameTable({
     Record<number, "damage" | "recover" | null>
   >({});
   const [activeFlightIds, setActiveFlightIds] = useState<string[]>([]);
+  const [viewportFit, setViewportFit] = useState<{
+    scale: number;
+    isPortraitMobile: boolean;
+  }>({ scale: 1, isPortraitMobile: false });
+  const [dismissPortraitHint, setDismissPortraitHint] = useState(false);
+
+  // Viewport Auto-Scale for Laptops (1280x720, 1366x768) & Landscape Mobile (844x390)
+  useEffect(() => {
+    const updateFit = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const refW = 1440;
+      const refH = 820;
+      const scale = Math.min(1, vw / refW, vh / refH);
+      const isPortraitMobile = vh > vw && vw < 640;
+      setViewportFit((prev) =>
+        Math.abs(prev.scale - scale) < 0.005 &&
+        prev.isPortraitMobile === isPortraitMobile
+          ? prev
+          : { scale, isPortraitMobile }
+      );
+    };
+    updateFit();
+    window.addEventListener("resize", updateFit, { passive: true });
+    window.addEventListener("orientationchange", updateFit, { passive: true });
+    return () => {
+      window.removeEventListener("resize", updateFit);
+      window.removeEventListener("orientationchange", updateFit);
+    };
+  }, []);
   const lastPlayedCardRectRef = useRef<Record<string, { x: number; y: number }>>(
     {}
   );
@@ -285,6 +326,16 @@ export function GameTable({
   // Extract play-phase helpers from prompt.meta
   const cardTargetsMap =
     (prompt?.meta?.cardTargets as Record<string, number[]> | undefined) ?? {};
+  const recastableCardIds = useMemo(
+    () => new Set((prompt?.meta?.recastableCardIds as string[] | undefined) ?? []),
+    [prompt?.meta?.recastableCardIds]
+  );
+  const canRecastSelected =
+    isMyPrompt &&
+    prompt?.type === "play_phase" &&
+    !activeSkillMode &&
+    selectedCardIds.length === 1 &&
+    recastableCardIds.has(selectedCardIds[0]);
   const playViewAsSpecs =
     (prompt?.meta?.viewAsSpecs as Array<ViewAsSpec & { allowedTargets: number[] }> | undefined) ??
     [];
@@ -314,7 +365,10 @@ export function GameTable({
     if (activeSkillMode) {
       return new Set(activeSkillMode.allowedTargets);
     }
-    if (prompt.type === "choose_cards_and_target") {
+    if (
+      prompt.type === "choose_cards_and_target" ||
+      prompt.type === "pick_target"
+    ) {
       return new Set(prompt.allowedTargetSeats ?? []);
     }
     if (prompt.type === "play_phase" && selectedCardIds.length === 1) {
@@ -381,9 +435,14 @@ export function GameTable({
 
   const handleSeatTargetClick = (seatIdx: number) => {
     if (!targetableSeats.has(seatIdx)) return;
-    setSelectedTargets((prev) =>
-      prev.includes(seatIdx) ? prev.filter((s) => s !== seatIdx) : [seatIdx]
-    );
+    const maxTargets =
+      prompt?.type === "pick_target" ? (prompt.maxTargets ?? 1) : 1;
+    setSelectedTargets((prev) => {
+      if (prev.includes(seatIdx)) return prev.filter((s) => s !== seatIdx);
+      if (maxTargets === 1) return [seatIdx];
+      if (prev.length >= maxTargets) return [...prev.slice(1), seatIdx];
+      return [...prev, seatIdx];
+    });
   };
 
   // Can press XÁC NHẬN?
@@ -391,7 +450,9 @@ export function GameTable({
     if (!isMyPrompt || !prompt) return false;
     if (prompt.type === "confirm_skill") return true;
     if (prompt.type === "discard_phase" || prompt.type === "choose_axe_discard") {
-      return selectedCardIds.length === (prompt.minCards ?? 1);
+      const minC = prompt.minCards ?? 1;
+      const maxC = prompt.maxCards ?? minC;
+      return selectedCardIds.length >= minC && selectedCardIds.length <= maxC;
     }
     if (prompt.type === "respond_slash") {
       if (selectedCardIds.length === 2) {
@@ -417,6 +478,14 @@ export function GameTable({
     }
     if (prompt.type === "choose_cards_and_target") {
       return selectedCardIds.length >= 1 && selectedTargets.length === 1;
+    }
+    if (prompt.type === "pindian_pick" || prompt.type === "modify_judge") {
+      return selectedCardIds.length === 1;
+    }
+    if (prompt.type === "pick_target") {
+      const minT = prompt.minTargets ?? 1;
+      const maxT = prompt.maxTargets ?? minT;
+      return selectedTargets.length >= minT && selectedTargets.length <= maxT;
     }
     if (prompt.type === "play_phase") {
       if (activeSkillMode?.kind === "wooden_ox") {
@@ -455,7 +524,8 @@ export function GameTable({
         selectedDef &&
         (selectedDef.category === "equipment" ||
           selectedDef.isAoeScroll ||
-          selectedDef.kind === "scroll_ex_nihilo")
+          selectedDef.kind === "scroll_ex_nihilo" ||
+          selectedDef.kind === "scroll_lightning")
       ) {
         return true;
       }
@@ -542,6 +612,30 @@ export function GameTable({
       });
       return;
     }
+    if (prompt.type === "pindian_pick") {
+      onAction({
+        type: "submit_pindian",
+        seatIndex: yourSeatIndex,
+        cardId: selectedCardIds[0],
+      });
+      return;
+    }
+    if (prompt.type === "modify_judge") {
+      onAction({
+        type: "modify_judge_action",
+        seatIndex: yourSeatIndex,
+        cardId: selectedCardIds[0],
+      });
+      return;
+    }
+    if (prompt.type === "pick_target") {
+      onAction({
+        type: "choose_targets",
+        seatIndex: yourSeatIndex,
+        targetSeats: selectedTargets,
+      });
+      return;
+    }
     if (prompt.type === "play_phase") {
       if (activeSkillMode?.kind === "wooden_ox") {
         onAction({
@@ -593,6 +687,7 @@ export function GameTable({
             ? legal
             : def?.category === "equipment" ||
                 def?.kind === "scroll_ex_nihilo" ||
+                def?.kind === "scroll_lightning" ||
                 (legal.length === 1 && legal[0] === yourSeatIndex)
               ? [yourSeatIndex]
               : [];
@@ -620,12 +715,26 @@ export function GameTable({
     }
     if (prompt.type === "confirm_skill") {
       onAction({ type: "confirm_skill", seatIndex: yourSeatIndex, accept: false });
+    } else if (prompt.type === "modify_judge") {
+      onAction({
+        type: "modify_judge_action",
+        seatIndex: yourSeatIndex,
+        pass: true,
+      });
+    } else if (prompt.type === "pick_target") {
+      onAction({
+        type: "choose_targets",
+        seatIndex: yourSeatIndex,
+        targetSeats: [],
+        cancel: true,
+      });
     } else if (
       prompt.type === "respond_dodge" ||
       prompt.type === "respond_slash" ||
       prompt.type === "respond_dying" ||
       prompt.type === "respond_nullification" ||
-      prompt.type === "choose_axe_discard"
+      prompt.type === "choose_axe_discard" ||
+      (prompt.type === "discard_phase" && prompt.canCancel)
     ) {
       onAction({
         type: "respond_cards",
@@ -650,6 +759,7 @@ export function GameTable({
       id: string;
       name: string;
       description: string;
+      tags?: string[];
       ownerSlot: "primary" | "deputy";
     }> = [];
     if (selfPlayer.primary) {
@@ -665,11 +775,6 @@ export function GameTable({
     return list;
   }, [selfPlayer]);
 
-  const recentFeed = useMemo(
-    () => gameView.logs.filter((l) => l.kind !== "stack").slice(-3),
-    [gameView.logs]
-  );
-
   const selfHandLimit = selfPlayer
     ? getHandLimit(
         gameView as unknown as Parameters<typeof getHandLimit>[0],
@@ -677,16 +782,91 @@ export function GameTable({
       )
     : 0;
 
+  // Compute Amazing Grace Modal state (active during BOTH pick turns AND Nullification Windows!)
+  const amazingGraceOverlay = useMemo<{
+    entries: AmazingGraceCardEntry[];
+    pickerPlayer: SanitizedPlayerView | null;
+    isMyPick: boolean;
+    isNullifyWindow: boolean;
+    isMyNullify: boolean;
+  } | null>(() => {
+    if (!prompt) return null;
+    if (
+      prompt.type === "choose_option" &&
+      prompt.meta?.kind === "amazing_grace" &&
+      Array.isArray(prompt.meta.cards)
+    ) {
+      const pickerSeat = Number(prompt.meta.pickerSeat ?? prompt.seatIndex);
+      return {
+        entries: prompt.meta.cards as AmazingGraceCardEntry[],
+        pickerPlayer: gameView.players[pickerSeat] ?? null,
+        isMyPick: isMyPrompt,
+        isNullifyWindow: false,
+        isMyNullify: false,
+      };
+    }
+    if (
+      prompt.type === "respond_nullification" &&
+      Array.isArray(prompt.meta?.amazingGraceCards)
+    ) {
+      const targetSeat = Number(prompt.meta.targetSeat ?? -1);
+      return {
+        entries: prompt.meta.amazingGraceCards as AmazingGraceCardEntry[],
+        pickerPlayer: gameView.players[targetSeat] ?? null,
+        isMyPick: false,
+        isNullifyWindow: true,
+        isMyNullify: isMyPrompt,
+      };
+    }
+    return null;
+  }, [prompt, gameView.players, isMyPrompt]);
+
+  const useScaledStage = viewportFit.scale < 0.995;
+
   return (
     <div
-      className="relative flex h-screen w-screen flex-col overflow-hidden text-stone-100"
+      className="relative flex h-dvh w-screen items-center justify-center overflow-hidden text-stone-100"
       style={{
         background:
           "radial-gradient(ellipse at 50% 25%, #2a534c 0%, #173432 42%, #0c1b1d 76%, #080d0f 100%)",
+        paddingLeft: "env(safe-area-inset-left)",
+        paddingRight: "env(safe-area-inset-right)",
       }}
     >
       {/* Subtle painted mountain/water atmosphere overlay */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_62%,rgba(251,191,36,0.06),transparent_60%)]" />
+
+      {/* Mobile Portrait Rotate Hint */}
+      {viewportFit.isPortraitMobile && !dismissPortraitHint && (
+        <div className="fixed inset-x-3 top-3 z-[95] flex items-center justify-between gap-2 rounded-xl border border-amber-400/70 bg-[#18120c]/95 px-3 py-2 text-xs text-amber-100 shadow-2xl">
+          <span className="inline-flex items-center gap-2 font-bold">
+            <RotateCw className="h-4 w-4 text-amber-300 shrink-0" />
+            Xoay ngang điện thoại để xem bàn đấu sắc nét nhất!
+          </span>
+          <button
+            type="button"
+            onClick={() => setDismissPortraitHint(true)}
+            className="rounded bg-stone-800 px-2 py-0.5 text-[10px] font-bold text-stone-300"
+          >
+            Đóng
+          </button>
+        </div>
+      )}
+
+      {/* Viewport-Adaptive Stage Container (auto-scales smoothly on Laptops & Landscape Mobile with 0 overlap!) */}
+      <div
+        className={`relative flex flex-col overflow-hidden ${
+          useScaledStage ? "h-[820px] w-[1440px] shrink-0" : "h-full w-full"
+        }`}
+        style={
+          useScaledStage
+            ? {
+                transform: `scale(${viewportFit.scale})`,
+                transformOrigin: "center center",
+              }
+            : undefined
+        }
+      >
 
       {/* TOP BAR */}
       <header className="relative z-20 flex shrink-0 items-center justify-between px-4 py-2">
@@ -878,10 +1058,14 @@ export function GameTable({
           <button
             type="button"
             onClick={() => setLogOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-600/80 bg-black/55 px-3 py-1.5 text-xs font-bold text-stone-200 backdrop-blur-sm hover:bg-stone-800"
+            title="Mở lịch sử trận đấu"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/45 bg-black/60 px-3 py-1.5 text-xs font-bold text-amber-100 backdrop-blur-sm hover:bg-stone-800"
           >
-            <ScrollText className="h-3.5 w-3.5" />
-            Nhật ký
+            <ScrollText className="h-3.5 w-3.5 text-amber-300" />
+            Lịch sử
+            <span className="rounded-full bg-amber-500/20 px-1.5 py-0.2 text-[10px] font-black text-amber-300">
+              {gameView.logs.length}
+            </span>
           </button>
           <button
             type="button"
@@ -894,8 +1078,8 @@ export function GameTable({
         </div>
       </header>
 
-      {/* MAIN ARENA (Opponents Horseshoe Arch + Center Turn Cards & Battle Feed) */}
-      <main className="relative z-10 flex min-h-0 flex-1 flex-col justify-end overflow-hidden px-4 pb-1.5">
+      {/* MAIN ARENA (Opponents Horseshoe Arch + Fixed Center Limbo + Prompt Bar) */}
+      <main className="relative z-10 flex min-h-0 flex-1 flex-col justify-end overflow-visible px-4 pb-1.5">
         {/* Opponents Horseshoe Arch (index 0 = seat+1 on RIGHT flank -> arcing RIGHT -> TOP -> LEFT!) */}
         {(() => {
           const oppCount = orderedOpponents.length;
@@ -930,6 +1114,11 @@ export function GameTable({
                       isPrompted={prompt?.seatIndex === opp.seatIndex}
                       isTargetable={targetableSeats.has(opp.seatIndex)}
                       isSelectedTarget={selectedTargets.includes(opp.seatIndex)}
+                      skillsDisabled={gameView.modifiers.some(
+                        (m) =>
+                          m.type === "disable_skills" &&
+                          m.targetSeat === opp.seatIndex
+                      )}
                       onSelectTarget={() => handleSeatTargetClick(opp.seatIndex)}
                       onInspect={() => setInspectedPlayer(opp)}
                     />
@@ -959,29 +1148,13 @@ export function GameTable({
           );
         })()}
 
-        {/* Center Resolution Zone (Turn Center Cards + Battle Feed + Deck/Discard Counters) */}
-        <div className="relative z-10 mt-[235px] mb-auto flex min-h-0 flex-1 items-center justify-center py-1">
+        {/* FIXED Center Limbo Zone (locked vertically in center — NEVER jumps when prompts appear/hide!) */}
+        <div className="pointer-events-none absolute inset-x-0 top-[53%] z-15 flex -translate-y-1/2 items-center justify-center px-6">
           <div
             data-center-anchor
-            className="flex min-h-[120px] flex-col items-center justify-center gap-1.5 text-center"
+            className="pointer-events-auto flex min-h-[138px] flex-col items-center justify-center text-center"
           >
-            {/* Concise Battle Feed (Ref Image 2 style) */}
-            <div className="space-y-0.5">
-              {recentFeed.map((entry, idx) => (
-                <div
-                  key={entry.id}
-                  className={`rounded px-3 py-0.5 text-xs ${
-                    idx === recentFeed.length - 1
-                      ? "bg-black/70 font-semibold text-amber-100 shadow"
-                      : "text-stone-300/80"
-                  }`}
-                >
-                  {entry.text}
-                </div>
-              ))}
-            </div>
-
-            {/* Turn Center Cards: all cards played/responded/judged/discarded this turn stay visible with actor + target names! */}
+            {/* Turn Center Cards: all cards played/responded/judged/discarded this turn */}
             {(() => {
               const turnCards = (gameView.turnCenterCards ?? []).filter(
                 (entry) => !activeFlightIds.includes(entry.card.instanceId)
@@ -1014,6 +1187,7 @@ export function GameTable({
                         card={entry.card}
                         size="md"
                         playable={false}
+                        isJudge={Boolean(entry.isJudge)}
                         badgeText={entry.actorName}
                         subBadgeText={
                           entry.targetNames.length > 0
@@ -1028,11 +1202,11 @@ export function GameTable({
             })()}
           </div>
 
-          {/* Right-side Draw / Discard Pile Counter (positioned in open water below right flank seat!) */}
+          {/* Right-side Draw / Discard Pile Counter */}
           <div
-            className={`absolute z-20 hidden sm:flex flex-col gap-2 ${
+            className={`pointer-events-auto absolute z-20 flex flex-col gap-2 ${
               orderedOpponents.length >= 3
-                ? "right-[15%] bottom-1"
+                ? "right-[15%] top-1/2 -translate-y-1/2"
                 : "right-6 top-1/2 -translate-y-1/2"
             }`}
           >
@@ -1098,8 +1272,8 @@ export function GameTable({
           </div>
         </div>
 
-        {/* ACTION PROMPT BAR + COUNTDOWN + CONFIRM / CANCEL / END TURN */}
-        <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-2 pb-1">
+        {/* ACTION PROMPT BAR + COUNTDOWN + CONFIRM / RECAST / CANCEL (anchored cleanly below fixed Limbo!) */}
+        <div className="relative z-25 mx-auto mt-auto flex w-full max-w-3xl flex-col items-center gap-1.5 pb-2 pr-[120px]">
           {prompt && (
             <>
               <div className="w-full max-w-2xl text-center">
@@ -1122,13 +1296,127 @@ export function GameTable({
                 </div>
               </div>
 
-              {isMyPrompt && prompt.type !== "draft_generals" && (
+              {/* Mulligan Opening Hand Controls (simultaneous for all players!) */}
+              {prompt.type === "mulligan_hand" && yourSeatIndex >= 0 && (
+                (() => {
+                  const myRem = prompt.mulliganRemaining?.[yourSeatIndex] ?? 0;
+                  const myReady = Boolean(prompt.mulliganReady?.[yourSeatIndex]);
+                  const readyCount = gameView.players.filter((p) =>
+                    Boolean(prompt.mulliganReady?.[p.seatIndex])
+                  ).length;
+                  return (
+                    <div className="flex flex-wrap items-center justify-center gap-2.5">
+                      {!myReady ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={myRem <= 0}
+                            onClick={() =>
+                              onAction({
+                                type: "mulligan_hand",
+                                seatIndex: yourSeatIndex,
+                                action: "redraw",
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300/80 bg-gradient-to-b from-sky-400 to-sky-700 px-4 py-2 text-xs font-black text-stone-950 shadow-lg hover:from-sky-300 hover:to-sky-600 disabled:opacity-35"
+                          >
+                            🔀 XÀO LẠI BÀI (Còn {myRem}/{gameView.config.mulliganLimit} lần)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onAction({
+                                type: "mulligan_hand",
+                                seatIndex: yourSeatIndex,
+                                action: "keep",
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/80 bg-gradient-to-b from-amber-400 to-amber-700 px-5 py-2 text-xs font-black text-stone-950 shadow-lg hover:from-amber-300 hover:to-amber-600"
+                          >
+                            <Check className="h-4 w-4" />
+                            GIỮ BÀI · SẴN SÀNG
+                          </button>
+                        </>
+                      ) : (
+                        <span className="rounded-lg border border-emerald-400/50 bg-emerald-950/75 px-4 py-1.5 text-xs font-bold text-emerald-200">
+                          ✓ Bạn đã giữ bài — đang chờ người chơi khác ({readyCount}/{gameView.players.length})...
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()
+              )}
+
+              {/* [Hỏa Công] Visual preview of target's opened card while choosing matching-suit card */}
+              {prompt.type === "discard_phase" &&
+                prompt.meta?.kind === "fire_attack_discard" &&
+                Boolean(prompt.meta.revealedCard) && (
+                  <div className="flex items-center gap-3 rounded-xl border border-orange-400/55 bg-[#1a0e0a]/95 px-4 py-2 shadow-xl">
+                    <PlayingCard
+                      card={prompt.meta.revealedCard as CardInstance}
+                      size="sm"
+                    />
+                    <div className="text-left text-xs">
+                      <p className="font-black text-orange-300">
+                        🔥 LÁ BÀI MỤC TIÊU VỪA MỞ
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-stone-300">
+                        {isMyPrompt
+                          ? "Chọn bỏ 1 lá trên tay CÙNG CHẤT để gây 1 Sát thương Hỏa, hoặc bấm HỦY để bỏ qua."
+                          : "Đang chờ người dùng [Hỏa Công] quyết định bỏ bài..."}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+              {/* Option Prompt (e.g., Turn-Start Reveal Chủ / Phó / Cả 2 / Không mở) */}
+              {isMyPrompt &&
+                prompt.type === "choose_option" &&
+                prompt.meta?.kind !== "amazing_grace" && (
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {(prompt.options ?? []).map((opt) => {
+                    const isNone = opt.id === "reveal_none";
+                    const isBoth = opt.id === "reveal_both";
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        title={opt.description}
+                        onClick={() =>
+                          onAction({
+                            type: "choose_option",
+                            seatIndex: yourSeatIndex,
+                            optionId: opt.id,
+                          })
+                        }
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-4 py-2 text-xs font-black tracking-wide shadow-lg transition-all ${
+                          isNone
+                            ? "border-stone-500 bg-stone-800/90 text-stone-100 hover:bg-stone-700"
+                            : isBoth
+                              ? "border-emerald-300/80 bg-gradient-to-b from-emerald-400 to-emerald-700 text-stone-950 hover:from-emerald-300 hover:to-emerald-600"
+                              : "border-amber-300/80 bg-gradient-to-b from-amber-400 to-amber-700 text-stone-950 hover:from-amber-300 hover:to-amber-600"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {isMyPrompt &&
+                prompt.type !== "draft_generals" &&
+                prompt.type !== "mulligan_hand" &&
+                prompt.type !== "choose_option" && (
                 <>
-                  {/* Quick toggle chips for own equipped cards when [Quán Thạch Phủ] asks to discard 2 */}
-                  {prompt.type === "choose_axe_discard" && selfPlayer && (
+                  {/* Quick toggle chips for own equipped cards when [Quán Thạch Phủ] or Trigger Cost allows discarding equipment */}
+                  {(prompt.type === "choose_axe_discard" ||
+                    (prompt.type === "discard_phase" &&
+                      prompt.meta?.kind === "flow_pay_cost")) &&
+                    selfPlayer && (
                     (() => {
                       const equipChoices = (
-                        ["armor", "horse_minus", "horse_plus", "treasure"] as const
+                        ["weapon", "armor", "horse_minus", "horse_plus", "treasure"] as const
                       )
                         .map((s) => selfPlayer.equip[s])
                         .filter(
@@ -1162,45 +1450,51 @@ export function GameTable({
                       );
                     })()
                   )}
-                  <div className="flex flex-wrap items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    disabled={!canConfirm}
-                    onClick={handleConfirm}
-                    className="inline-flex min-w-[116px] items-center justify-center gap-1.5 rounded-lg border border-amber-300/80 bg-gradient-to-b from-amber-400 to-amber-700 px-5 py-2 text-xs font-black tracking-wide text-stone-950 shadow-lg hover:from-amber-300 hover:to-amber-600 disabled:opacity-35 disabled:cursor-not-allowed"
-                  >
-                    <Check className="h-4 w-4" />
-                    XÁC NHẬN
-                  </button>
-
-                  {(prompt.canCancel ||
-                    activeSkillMode ||
-                    selectedCardIds.length > 0) && (
+                  <div className="flex flex-wrap items-center justify-center gap-2.5">
                     <button
                       type="button"
-                      onClick={handleCancel}
-                      className="inline-flex min-w-[96px] items-center justify-center gap-1.5 rounded-lg border border-stone-500 bg-stone-800/90 px-4 py-2 text-xs font-black tracking-wide text-stone-100 shadow hover:bg-stone-700"
+                      disabled={!canConfirm}
+                      onClick={handleConfirm}
+                      className="inline-flex min-w-[116px] items-center justify-center gap-1.5 rounded-lg border border-amber-300/80 bg-gradient-to-b from-amber-400 to-amber-700 px-5 py-2 text-xs font-black tracking-wide text-stone-950 shadow-lg hover:from-amber-300 hover:to-amber-600 disabled:opacity-35 disabled:cursor-not-allowed"
                     >
-                      <X className="h-4 w-4" />
-                      HỦY
+                      <Check className="h-4 w-4" />
+                      XÁC NHẬN
                     </button>
-                  )}
 
-                  {prompt.type === "play_phase" && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onAction({
-                          type: "end_play_phase",
-                          seatIndex: yourSeatIndex,
-                        })
-                      }
-                      className="inline-flex min-w-[128px] items-center justify-center rounded-lg border border-amber-400/60 bg-gradient-to-b from-[#6b5323] to-[#423212] px-4 py-2 text-xs font-black tracking-wide text-amber-100 shadow hover:from-[#82662b] hover:to-[#544017]"
-                    >
-                      KẾT THÚC LƯỢT
-                    </button>
-                  )}
-                </div>
+                    {/* Dedicated [Trọng Chú] Button for Thiết Tác Liên Hoàn & Tri Kỷ Tri Bỉ */}
+                    {canRecastSelected && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          captureSelectedCardRects(selectedCardIds);
+                          onAction({
+                            type: "play_card",
+                            seatIndex: yourSeatIndex,
+                            cardIds: [selectedCardIds[0]],
+                            targetSeats: [],
+                            recast: true,
+                          });
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-300/80 bg-gradient-to-b from-emerald-400 to-emerald-700 px-4 py-2 text-xs font-black tracking-wide text-stone-950 shadow-lg hover:from-emerald-300 hover:to-emerald-600"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        TRỌNG CHÚ
+                      </button>
+                    )}
+
+                    {(prompt.canCancel ||
+                      activeSkillMode ||
+                      selectedCardIds.length > 0) && (
+                      <button
+                        type="button"
+                        onClick={handleCancel}
+                        className="inline-flex min-w-[96px] items-center justify-center gap-1.5 rounded-lg border border-stone-500 bg-stone-800/90 px-4 py-2 text-xs font-black tracking-wide text-stone-100 shadow hover:bg-stone-700"
+                      >
+                        <X className="h-4 w-4" />
+                        HỦY
+                      </button>
+                    )}
+                  </div>
                 </>
               )}
             </>
@@ -1208,11 +1502,11 @@ export function GameTable({
         </div>
       </main>
 
-      {/* BOTTOM PLAYER DOCK (Ủy thác/Sắp xếp + Hand Fan + Skill Grid + Self Player Frame) */}
-      <footer className="relative z-20 shrink-0 border-t border-amber-400/25 bg-gradient-to-t from-[#120d0a] via-[#1c140f]/95 to-[#221913]/90 px-3 py-2 shadow-[0_-10px_30px_rgba(0,0,0,0.7)]">
-        <div className="mx-auto flex max-w-[1480px] items-end justify-between gap-3">
-          {/* Bottom-Left Controls: Ủy thác & Sắp xếp (padded clear of corner badge) */}
-          <div className="flex shrink-0 flex-col gap-2 pb-4 pl-10 sm:pl-12">
+      {/* BOTTOM PLAYER DOCK — Brown bar height matches Hand Cards ONLY; Self Player Frame rises cleanly above it! */}
+      <footer className="relative z-30 h-[152px] shrink-0 overflow-visible border-t border-amber-400/30 bg-gradient-to-t from-[#120d0a] via-[#1c140f]/96 to-[#241a13]/92 px-3 py-1.5 shadow-[0_-10px_30px_rgba(0,0,0,0.72)]">
+        <div className="mx-auto flex h-full max-w-[1440px] items-end justify-between gap-3">
+          {/* Bottom-Left Controls: Ủy thác & Sắp xếp */}
+          <div className="flex shrink-0 flex-col gap-2 pb-3 pl-2">
             {yourSeatIndex >= 0 && selfPlayer && (
               <button
                 type="button"
@@ -1279,10 +1573,10 @@ export function GameTable({
             </div>
           )}
 
-          {/* Center: Hand Fan (clean spacing for <= 7 cards so Suit/Rank badges never clip!) */}
+          {/* Center: Hand Fan (overflow-visible so card pop-up tooltips render cleanly above cards!) */}
           <div
             data-hand-anchor
-            className="flex min-h-[146px] flex-1 items-end justify-center overflow-x-auto px-2 pb-1 pt-4"
+            className="flex h-[138px] flex-1 items-end justify-center overflow-visible px-2 pb-1"
           >
             {displayedHand.length === 0 ? (
               <p className="mb-10 text-xs text-stone-400">Không có lá bài trên tay</p>
@@ -1293,7 +1587,9 @@ export function GameTable({
                     ? "gap-1.5"
                     : displayedHand.length <= 10
                       ? "-space-x-3"
-                      : "-space-x-6"
+                      : displayedHand.length <= 13
+                        ? "-space-x-6"
+                        : "-space-x-9"
                 }`}
               >
                 {displayedHand.map((card) => {
@@ -1569,12 +1865,25 @@ export function GameTable({
                   prompt?.type === "play_phase" &&
                   (Boolean(viewAsSpec) || Boolean(activeMeta?.usable));
                 const isSelectedSkill = activeSkillMode?.skillId === sk.id;
+                const tags = sk.tags ?? [];
+                const isSwitch = tags.some((t) =>
+                  t.toLowerCase().includes("chuyển hoán")
+                );
+                const isLimited = tags.some(
+                  (t) =>
+                    t.toLowerCase().includes("hạn định") ||
+                    t.toLowerCase().includes("giác tỉnh")
+                );
+                const limitedUsed =
+                  isLimited && (selfPlayer?.skillUsesThisGame?.[sk.id] ?? 0) >= 1;
+                const switchState =
+                  selfPlayer?.skillSwitchStates?.[sk.id] === "yin" ? "yin" : "yang";
 
                 return (
                   <button
                     key={sk.id}
                     type="button"
-                    title={sk.description}
+                    title={`${sk.description}${tags.length ? ` [${tags.join(" · ")}]` : ""}`}
                     disabled={!isInteractive}
                     onClick={() => {
                       if (isSelectedSkill) {
@@ -1606,47 +1915,110 @@ export function GameTable({
                           skillName: activeMeta.skillName,
                           description: activeMeta.description,
                           minCards: activeMeta.discardCount,
-                          maxCards: activeMeta.discardCount,
+                          maxCards: activeMeta.maxCards ?? activeMeta.discardCount,
                           allowedCardIds: activeMeta.allowedCardIds,
                           allowedTargets: activeMeta.allowedTargetSeats,
                         });
                       }
                     }}
                     className={`flex items-center justify-between gap-1 rounded border px-2 py-1.5 text-[11px] font-bold transition-all ${
-                      isSelectedSkill
-                        ? "border-amber-300 bg-amber-400 text-black shadow"
-                        : isInteractive
-                          ? "border-amber-400/60 bg-[#3a2a19] text-amber-100 hover:bg-[#4e3821] cursor-pointer"
-                          : "border-stone-700/80 bg-stone-900/75 text-stone-400 cursor-default"
+                      limitedUsed
+                        ? "border-stone-800 bg-stone-950/75 text-stone-600 line-through cursor-not-allowed"
+                        : isSelectedSkill
+                          ? "border-amber-300 bg-amber-400 text-black shadow"
+                          : isInteractive
+                            ? "border-amber-400/60 bg-[#3a2a19] text-amber-100 hover:bg-[#4e3821] cursor-pointer"
+                            : "border-stone-700/80 bg-stone-900/75 text-stone-400 cursor-default"
                     }`}
                   >
                     <span className="truncate">{sk.name}</span>
-                    <Info className="h-3 w-3 shrink-0 opacity-70" />
+                    <span className="flex shrink-0 items-center gap-1">
+                      {isSwitch && (
+                        <span
+                          className={`rounded px-1 text-[9px] font-black ${
+                            switchState === "yang"
+                              ? "bg-amber-400/25 text-amber-200"
+                              : "bg-indigo-400/30 text-indigo-200"
+                          }`}
+                        >
+                          {switchState === "yang" ? "Dương" : "Âm"}
+                        </span>
+                      )}
+                      {limitedUsed ? (
+                        <span className="rounded bg-stone-800 px-1 text-[9px] text-stone-400">
+                          Hết
+                        </span>
+                      ) : (
+                        <Info className="h-3 w-3 shrink-0 opacity-70" />
+                      )}
+                    </span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Self Player Frame (always visible in bottom-right!) */}
+            {/* Self Player Frame (rises cleanly above the compact brown dock!) + Separate END TURN button right above it */}
             {selfPlayer && (
-              <PlayerSeatFrame
-                player={selfPlayer}
-                mode={gameView.config.mode}
-                isSelf
-                size="self"
-                handLimit={selfHandLimit}
-                hitEffect={seatHitEffects[selfSeat] ?? null}
-                isActiveTurn={gameView.activeSeatIndex === selfSeat}
-                isPrompted={prompt?.seatIndex === selfSeat}
-                isTargetable={targetableSeats.has(selfSeat)}
-                isSelectedTarget={selectedTargets.includes(selfSeat)}
-                onSelectTarget={() => handleSeatTargetClick(selfSeat)}
-                onInspect={() => setInspectedPlayer(selfPlayer)}
-              />
+              <div className="relative flex flex-col items-end">
+                {isMyPrompt && prompt?.type === "play_phase" && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAction({
+                        type: "end_play_phase",
+                        seatIndex: yourSeatIndex,
+                      })
+                    }
+                    className={`mb-2 inline-flex min-w-[138px] items-center justify-center rounded-lg border border-amber-300/80 bg-gradient-to-b from-[#7a5d22] to-[#423010] px-4 py-2 text-xs font-black tracking-wide text-amber-100 shadow-[0_6px_20px_rgba(0,0,0,0.75)] hover:from-[#96732b] hover:to-[#594115] ${
+                      selfPlayer.judge.length > 0 ? "mb-9" : ""
+                    }`}
+                  >
+                    KẾT THÚC LƯỢT
+                  </button>
+                )}
+                <PlayerSeatFrame
+                  player={selfPlayer}
+                  mode={gameView.config.mode}
+                  isSelf
+                  size="self"
+                  handLimit={selfHandLimit}
+                  hitEffect={seatHitEffects[selfSeat] ?? null}
+                  isActiveTurn={gameView.activeSeatIndex === selfSeat}
+                  isPrompted={prompt?.seatIndex === selfSeat}
+                  isTargetable={targetableSeats.has(selfSeat)}
+                  isSelectedTarget={selectedTargets.includes(selfSeat)}
+                  skillsDisabled={gameView.modifiers.some(
+                    (m) =>
+                      m.type === "disable_skills" && m.targetSeat === selfSeat
+                  )}
+                  onSelectTarget={() => handleSeatTargetClick(selfSeat)}
+                  onInspect={() => setInspectedPlayer(selfPlayer)}
+                />
+              </div>
             )}
           </div>
         </div>
       </footer>
+      </div>{/* End Viewport-Adaptive Stage Container */}
+
+      {/* [Ngũ Cốc Phong Đăng] Collapsible Modal (above hand dock so [Vô Giải Khả Kích] remains clickable!) */}
+      {amazingGraceOverlay && (
+        <AmazingGraceModal
+          entries={amazingGraceOverlay.entries}
+          pickerPlayer={amazingGraceOverlay.pickerPlayer}
+          isMyPick={amazingGraceOverlay.isMyPick}
+          isNullifyWindow={amazingGraceOverlay.isNullifyWindow}
+          isMyNullify={amazingGraceOverlay.isMyNullify}
+          secondsLeft={secondsLeft}
+          onPickCard={(cardId) =>
+            onAction({
+              type: "choose_option",
+              seatIndex: yourSeatIndex,
+              optionId: `ag_pick_${cardId}`,
+            })
+          }
+        />
+      )}
 
       {/* DRAFT MODAL */}
       {prompt?.type === "draft_generals" && yourSeatIndex >= 0 && (
@@ -1663,6 +2035,22 @@ export function GameTable({
               seatIndex: yourSeatIndex,
               primaryId,
               deputyId,
+            })
+          }
+        />
+      )}
+
+      {/* SCRY MODAL (Quan Tinh) */}
+      {isMyPrompt && prompt?.type === "scry_cards" && prompt.scryCards && (
+        <ScryModal
+          message={prompt.message}
+          cards={prompt.scryCards}
+          onSubmit={(topCardIds, bottomCardIds) =>
+            onAction({
+              type: "submit_scry",
+              seatIndex: yourSeatIndex,
+              topCardIds,
+              bottomCardIds,
             })
           }
         />

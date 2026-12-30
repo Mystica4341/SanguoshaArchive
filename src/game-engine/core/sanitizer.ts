@@ -35,7 +35,9 @@ function sanitizeGeneralSlot(
     faction: "wei",
     secondaryFaction: null,
     hp: 0,
+    gender: "unknown",
     imageUrl: null,
+    gzImageUrl: null,
     revealed: false,
     skillIds: [],
     skillsMeta: [],
@@ -76,7 +78,9 @@ export function sanitizeStateForSeat(
 
     const sanitizedSpecialPiles: Record<string, CardInstance[]> = {};
     for (const [k, pile] of Object.entries(p.specialPiles)) {
-      if (k === "wooden_ox" && !canSeeHand) {
+      const isPrivatePile =
+        k === "wooden_ox" || p.generalPileMeta?.[k]?.visibility === "private";
+      if (isPrivatePile && !canSeeHand) {
         sanitizedSpecialPiles[k] = [];
       } else {
         sanitizedSpecialPiles[k] = [...pile];
@@ -110,16 +114,52 @@ export function sanitizeStateForSeat(
             ? { [viewerSeat]: prompt.draftSelections[viewerSeat] }
             : {},
       };
+    } else if (prompt.type === "mulligan_hand") {
+      filteredPrompt = {
+        ...prompt,
+        mulliganRemaining: prompt.mulliganRemaining
+          ? { ...prompt.mulliganRemaining }
+          : {},
+        mulliganReady: prompt.mulliganReady ? { ...prompt.mulliganReady } : {},
+      };
     } else if (prompt.seatIndex === viewerSeat) {
       filteredPrompt = prompt;
     } else {
+      const publicMeta =
+        prompt.meta?.kind === "amazing_grace"
+          ? {
+              kind: "amazing_grace",
+              cards: prompt.meta.cards,
+              pickerName: prompt.meta.pickerName,
+              pickerSeat: prompt.meta.pickerSeat ?? prompt.seatIndex,
+            }
+          : prompt.type === "respond_nullification" &&
+              Array.isArray(prompt.meta?.amazingGraceCards)
+            ? {
+                amazingGraceCards: prompt.meta.amazingGraceCards,
+                targetSeat: prompt.meta.targetSeat,
+                scrollLabel: prompt.meta.scrollLabel,
+              }
+            : prompt.meta?.kind === "fire_attack_discard"
+              ? {
+                  kind: "fire_attack_discard",
+                  revealedCard: prompt.meta.revealedCard,
+                }
+              : undefined;
       filteredPrompt = {
         id: prompt.id,
         type: prompt.type,
         seatIndex: prompt.seatIndex,
-        message: `Đang chờ ${state.players[prompt.seatIndex]?.displayName ?? "người chơi"} phản hồi...`,
+        message:
+          prompt.meta?.kind === "amazing_grace"
+            ? `[Ngũ Cốc Phong Đăng]: Đang chờ ${state.players[prompt.seatIndex]?.displayName ?? "người chơi"} chọn thu 1 lá bài...`
+            : prompt.type === "respond_nullification" &&
+                Array.isArray(prompt.meta?.amazingGraceCards)
+              ? `[Ngũ Cốc Phong Đăng]: Đang chờ phản hồi [Vô Giải Khả Kích] cho ${state.players[Number(prompt.meta.targetSeat)]?.displayName ?? "người chơi"}...`
+              : `Đang chờ ${state.players[prompt.seatIndex]?.displayName ?? "người chơi"} phản hồi...`,
         skillName: prompt.skillName,
         timeoutSeconds: prompt.timeoutSeconds,
+        ...(publicMeta ? { meta: publicMeta } : {}),
       };
     }
   }

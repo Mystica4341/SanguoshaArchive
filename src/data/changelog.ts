@@ -13,14 +13,37 @@ export interface ChangelogRelease {
   items: ChangelogItem[];
 }
 
-export const LATEST_APP_VERSION = "v0.13.0-alpha";
+export const LATEST_APP_VERSION = "v0.14.0-alpha";
 
 export const APP_CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "v0.14.0-alpha",
+    date: "30/12/2026",
+    title: "Game Studio v2, Đủ 60 Tướng Quốc Chiến & Nâng cấp Bàn chơi",
+    isLatest: true,
+    items: [
+      {
+        category: "feature",
+        text: "Ra mắt Game Studio v2 (/play/studio) cho phép Admin thêm/sửa tướng, bài đánh và ghép kỹ năng No-Code/JS Sandbox hot-reload trực tiếp với đầy đủ 12 timing lượt và 11 nhóm điều kiện gộp.",
+      },
+      {
+        category: "feature",
+        text: "Bổ sung đủ 60 tướng Quốc Chiến – Tiêu Chuẩn (15 tướng/thế lực + Từ Vinh), bộ bài chuẩn Quốc Chiến 109 lá, cơ chế Dã Tâm Gia, Hoành Trí, Trọng Chú, xáo ghế ngẫu nhiên và AI Bot phối hợp phe.",
+      },
+      {
+        category: "ui",
+        text: "Tối ưu bố cục bàn chơi tự co giãn, phóng to icon thế lực góc khung, nâng cấp Studio Cắt Ảnh lưu riêng 3:4 / 2:5 kèm chế độ Song Tướng, hiệu ứng sét Thiểm Điện và tương tác Ngũ Cốc / Tá Đao / Hỏa Công.",
+      },
+      {
+        category: "fix",
+        text: "Chuẩn hóa cơ chế Châu Liên, Âm Dương Ngư, sửa Mã Siêu [Thiết Kỵ] khóa đúng kỹ năng phi Tỏa Định Kỹ của mục tiêu và hỗ trợ kết nối phòng chơi qua Dev Tunnels.",
+      },
+    ],
+  },
   {
     version: "v0.13.0-alpha",
     date: "29/12/2026",
     title: "Tam Quốc Sát Online (Thử nghiệm) — Bàn chơi Quốc Chiến, Trang bị & Cẩm nang",
-    isLatest: true,
     items: [
       {
         category: "feature",

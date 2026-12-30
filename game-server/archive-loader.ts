@@ -3,22 +3,31 @@ import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import {
   DEFAULT_OFFICIAL_GENERALS,
+  buildDeckV1,
+  createDefaultSkillRegistry,
+  type CardInstance,
   type FactionCode,
   type GeneralVariant,
+  type SkillRegistry,
 } from "../src/game-engine";
 import { gameAssetUrl } from "../src/lib/game-assets";
+import { buildStudioRuntimeBundle } from "../src/lib/game-studio/store";
 
-function resolvePreCroppedPortraitUrl(generalId: string): string | null {
+function resolvePreCroppedPortraitUrl(
+  generalId: string,
+  variant: "card" | "gz" = "card"
+): string | null {
+  const fileName = variant === "gz" ? `${generalId}-gz.webp` : `${generalId}.webp`;
   const localFile = path.join(
     process.cwd(),
     "public",
     "game-assets",
     "portraits",
-    `${generalId}.webp`
+    fileName
   );
   if (fs.existsSync(localFile)) {
     const mtime = Math.floor(fs.statSync(localFile).mtimeMs);
-    return `${gameAssetUrl(`portraits/${generalId}.webp`)}?v=${mtime}`;
+    return `${gameAssetUrl(`portraits/${fileName}`)}?v=${mtime}`;
   }
   const baseUrl = process.env.NEXT_PUBLIC_GAME_ASSETS_BASE_URL ?? "";
   if (baseUrl.startsWith("http://") || baseUrl.startsWith("https://")) {
@@ -31,11 +40,27 @@ function resolvePreCroppedPortraitUrl(generalId: string): string | null {
       );
       if (fs.existsSync(metaPath)) {
         const parsed = JSON.parse(fs.readFileSync(metaPath, "utf8")) as {
-          crops?: Record<string, { updatedAt?: number }>;
+          crops?: Record<
+            string,
+            {
+              leftPct?: number;
+              updatedAt?: number;
+              cardDual?: { updatedAt?: number } | null;
+              gz?: { updatedAt?: number } | null;
+              gzDual?: { updatedAt?: number } | null;
+            }
+          >;
         };
         const entry = parsed.crops?.[generalId];
-        if (entry) {
-          return `${gameAssetUrl(`portraits/${generalId}.webp`)}?v=${entry.updatedAt ?? 1}`;
+        if (variant === "gz" && (entry?.gz || entry?.gzDual)) {
+          return `${gameAssetUrl(`portraits/${fileName}`)}?v=${entry.gzDual?.updatedAt ?? entry.gz?.updatedAt ?? entry.updatedAt ?? 1}`;
+        }
+        if (
+          variant === "card" &&
+          entry &&
+          (typeof entry.leftPct === "number" || Boolean(entry.cardDual))
+        ) {
+          return `${gameAssetUrl(`portraits/${fileName}`)}?v=${entry.cardDual?.updatedAt ?? entry.updatedAt ?? 1}`;
         }
       }
     } catch {
@@ -113,6 +138,40 @@ interface ArchiveCardRow {
 
 let cachedCatalog: GeneralVariant[] | null = null;
 let cachedAt = 0;
+let cachedSkillRegistry: SkillRegistry = createDefaultSkillRegistry();
+let cachedCustomDeck: CardInstance[] = buildDeckV1();
+
+export function getActiveSkillRegistry(): SkillRegistry {
+  return cachedSkillRegistry;
+}
+
+export function getActiveCustomDeck(): CardInstance[] {
+  return cachedCustomDeck;
+}
+
+export async function reloadStudioRuntime(): Promise<{
+  generals: GeneralVariant[];
+  skillCount: number;
+  deckSize: number;
+  warnings: string[];
+}> {
+  const bundle = await buildStudioRuntimeBundle();
+  cachedSkillRegistry = bundle.registry;
+  cachedCustomDeck = bundle.deck;
+  const generals = await loadOfficialGeneralCatalog(true);
+  if (bundle.compileWarnings.length > 0) {
+    console.warn("[studio-runtime] Compile warnings:", bundle.compileWarnings);
+  }
+  console.log(
+    `[studio-runtime] Hot-reloaded ${generals.length} generals, ${bundle.registry.list().length} skills, ${bundle.deck.length} deck cards.`
+  );
+  return {
+    generals,
+    skillCount: bundle.registry.list().length,
+    deckSize: bundle.deck.length,
+    warnings: bundle.compileWarnings,
+  };
+}
 
 /**
  * Enriches the playable Official Generals with real Archive portraits & official variants
@@ -137,8 +196,29 @@ export async function loadOfficialGeneralCatalog(
       ? serviceKey
       : undefined;
 
+  // Always merge Studio overrides / additions first
+  let baseGenerals: GeneralVariant[] = DEFAULT_OFFICIAL_GENERALS;
+  try {
+    const bundle = await buildStudioRuntimeBundle();
+    cachedSkillRegistry = bundle.registry;
+    cachedCustomDeck = bundle.deck;
+    if (bundle.studioGenerals.length > 0) {
+      baseGenerals = bundle.studioGenerals;
+    }
+  } catch (err) {
+    console.warn("[archive-loader] Studio bundle load warning:", err);
+  }
+
   if (!url || !key) {
-    cachedCatalog = DEFAULT_OFFICIAL_GENERALS;
+    cachedCatalog = baseGenerals.map((g) => {
+      const preCropped = resolvePreCroppedPortraitUrl(g.id, "card");
+      const preCroppedGz = resolvePreCroppedPortraitUrl(g.id, "gz");
+      return {
+        ...g,
+        imageUrl: preCropped ?? g.imageUrl,
+        gzImageUrl: preCroppedGz ?? preCropped ?? g.imageUrl,
+      };
+    });
     cachedAt = Date.now();
     return cachedCatalog;
   }
@@ -180,7 +260,7 @@ export async function loadOfficialGeneralCatalog(
 
     const enriched: GeneralVariant[] = [];
 
-    for (const base of DEFAULT_OFFICIAL_GENERALS) {
+    for (const base of baseGenerals) {
       const matches = rowsByName.get(normalizeVietnamese(base.name)) ?? [];
       // Sort rows WITH images first, then GuoZhan packs first, then lowest sort_order
       matches.sort((a, b) => {
@@ -194,8 +274,13 @@ export async function loadOfficialGeneralCatalog(
       });
 
       if (matches.length === 0) {
-        const preCropped = resolvePreCroppedPortraitUrl(base.id);
-        enriched.push(preCropped ? { ...base, imageUrl: preCropped } : base);
+        const preCropped = resolvePreCroppedPortraitUrl(base.id, "card");
+        const preCroppedGz = resolvePreCroppedPortraitUrl(base.id, "gz");
+        enriched.push({
+          ...base,
+          imageUrl: preCropped ?? base.imageUrl,
+          gzImageUrl: preCroppedGz ?? preCropped ?? base.imageUrl,
+        });
         continue;
       }
 
@@ -207,19 +292,25 @@ export async function loadOfficialGeneralCatalog(
       distinctMatches.slice(0, 3).forEach((row, idx) => {
         const variantId = idx === 0 ? base.id : `${base.id}_v${idx + 1}`;
         const preCropped =
-          idx === 0 ? resolvePreCroppedPortraitUrl(base.id) : null;
-        const imageUrl = preCropped;
+          idx === 0 ? resolvePreCroppedPortraitUrl(base.id, "card") : null;
+        const preCroppedGz =
+          idx === 0 ? resolvePreCroppedPortraitUrl(base.id, "gz") : null;
+        const archiveImg = row.images?.[0]?.url ?? null;
+        const imageUrl = preCropped ?? base.imageUrl ?? archiveImg ?? null;
+        const gzImageUrl = preCroppedGz ?? imageUrl;
         const secondaryFaction = mapFactionSlug(
           row.secondary_faction?.slug ?? row.secondary_faction?.name
         );
 
-        const rawCompanions = [
-          ...(row.companion
-            ? row.companion.split(/[,;/|]+/).map((s) => s.trim())
-            : []),
-          ...(row.extra_metadata?.companion_fallback_names ?? []),
-          ...(base.companionNames ?? []),
-        ].filter(Boolean);
+        const rawCompanions =
+          base.companionNames !== undefined
+            ? [...base.companionNames]
+            : [
+                ...(row.companion
+                  ? row.companion.split(/[,;/|]+/).map((s) => s.trim())
+                  : []),
+                ...(row.extra_metadata?.companion_fallback_names ?? []),
+              ].filter(Boolean);
 
         enriched.push({
           ...base,
@@ -229,10 +320,8 @@ export async function loadOfficialGeneralCatalog(
           packName: row.pack?.name ?? base.packName,
           secondaryFaction: secondaryFaction ?? base.secondaryFaction ?? null,
           imageUrl,
-          companionNames:
-            rawCompanions.length > 0
-              ? Array.from(new Set(rawCompanions))
-              : undefined,
+          gzImageUrl,
+          companionNames: Array.from(new Set(rawCompanions)),
         });
       });
     }

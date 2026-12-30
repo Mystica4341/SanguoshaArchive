@@ -36,9 +36,19 @@ export function getWebSocketUrl(): string {
   }
   if (typeof window !== "undefined") {
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-    return `${proto}//${window.location.hostname}:3001`;
+    const host = window.location.hostname;
+    // Auto-support VS Code Dev Tunnels / GitHub Codespaces (e.g. abc-3000.asse.devtunnels.ms -> wss://abc-3001.asse.devtunnels.ms)
+    if (/-3000(\.|$)/.test(host)) {
+      return `${proto}//${host.replace(/-3000(\.|$)/, "-3001$1")}`;
+    }
+    return `${proto}//${host}:3001`;
   }
   return "ws://localhost:3001";
+}
+
+export function getGameServerHealthHttpUrl(): string {
+  const wsUrl = getWebSocketUrl();
+  return wsUrl.replace(/^wss:/, "https:").replace(/^ws:/, "http:") + "/health";
 }
 
 export function usePlayerIdentity() {

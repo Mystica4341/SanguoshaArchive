@@ -20,7 +20,12 @@ import {
   Wrench,
 } from "lucide-react";
 import type { GameMode } from "@/game-engine";
-import { useGameSocket, usePlayerIdentity } from "@/lib/game-client";
+import {
+  getGameServerHealthHttpUrl,
+  getWebSocketUrl,
+  useGameSocket,
+  usePlayerIdentity,
+} from "@/lib/game-client";
 import { PlayingDeckModal } from "@/components/game/PlayingDeckModal";
 
 export default function PlayLobbyPage() {
@@ -39,6 +44,7 @@ export default function PlayLobbyPage() {
   const [roomName, setRoomName] = useState("Bàn Test Quốc Chiến");
   const [mode, setMode] = useState<GameMode>("guozhan");
   const [maxSeats, setMaxSeats] = useState<number>(2);
+  const [mulliganLimit, setMulliganLimit] = useState<number>(1);
   const [debugMode, setDebugMode] = useState<boolean>(true);
   const [joinCode, setJoinCode] = useState("");
   const [guestNameInput, setGuestNameInput] = useState("");
@@ -75,6 +81,7 @@ export default function PlayLobbyPage() {
       mode,
       maxSeats,
       debugMode,
+      mulliganLimit,
     });
   };
 
@@ -122,13 +129,22 @@ export default function PlayLobbyPage() {
               Kho Tướng &amp; Bài
             </button>
             {archiveAccount?.role === "admin" && (
-              <Link
-                href="/play/portrait-cropper"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-purple-400/60 bg-purple-500/15 px-3.5 py-1.5 text-xs font-bold text-purple-200 hover:bg-purple-500/30 transition-colors"
-              >
-                <Crop className="h-4 w-4 text-purple-300" />
-                Cắt ảnh tướng (Admin)
-              </Link>
+              <>
+                <Link
+                  href="/play/studio"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/60 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/30 transition-colors"
+                >
+                  <Wrench className="h-4 w-4 text-emerald-300" />
+                  Game Studio (Admin)
+                </Link>
+                <Link
+                  href="/play/portrait-cropper"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-purple-400/60 bg-purple-500/15 px-3.5 py-1.5 text-xs font-bold text-purple-200 hover:bg-purple-500/30 transition-colors"
+                >
+                  <Crop className="h-4 w-4 text-purple-300" />
+                  Cắt ảnh tướng (Admin)
+                </Link>
+              </>
             )}
             <div
               className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold ${
@@ -154,18 +170,38 @@ export default function PlayLobbyPage() {
 
         {!connected && (
           <div className="mt-4 rounded-xl border border-amber-500/40 bg-amber-950/40 p-4 text-xs text-amber-100">
-            <p className="font-bold">Chưa kết nối được tới Game WebSocket Server (`localhost:3001`).</p>
-            <p className="mt-1 text-amber-200/80">
-              Khi chạy local, hãy dùng lệnh{" "}
-              <code className="rounded bg-black/60 px-1.5 py-0.5 text-amber-300">
-                npm run dev:game
-              </code>{" "}
-              (hoặc mở thêm terminal chạy{" "}
-              <code className="rounded bg-black/60 px-1.5 py-0.5 text-amber-300">
-                npm run game:server
-              </code>
-              ) để khởi động WebSocket Server.
+            <p className="font-bold">
+              Chưa kết nối được tới Game WebSocket Server ({getWebSocketUrl()}).
             </p>
+            {typeof window !== "undefined" &&
+            window.location.hostname.includes("devtunnels.ms") ? (
+              <div className="mt-2 space-y-1.5 text-amber-200/90">
+                <p>
+                  Bạn đang vào qua <b>VS Code Dev Tunnels</b>. Hãy chắc chắn chủ phòng đã bật{" "}
+                  <b>Visibility = Public</b> cho cả 2 port <code>3000</code> và <code>3001</code>, sau đó bấm nút dưới để xác nhận cổng 3001 rồi quay lại F5 trang này:
+                </p>
+                <a
+                  href={getGameServerHealthHttpUrl()}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-500/20 px-3 py-1.5 font-bold text-amber-200 hover:bg-amber-500/30"
+                >
+                  🔓 Mở cổng Game Server (bấm Continue rồi quay lại)
+                </a>
+              </div>
+            ) : (
+              <p className="mt-1 text-amber-200/80">
+                Khi chạy local, hãy dùng lệnh{" "}
+                <code className="rounded bg-black/60 px-1.5 py-0.5 text-amber-300">
+                  npm run dev:game
+                </code>{" "}
+                (hoặc mở thêm terminal chạy{" "}
+                <code className="rounded bg-black/60 px-1.5 py-0.5 text-amber-300">
+                  npm run game:server
+                </code>
+                ) để khởi động WebSocket Server.
+              </p>
+            )}
           </div>
         )}
 
@@ -350,6 +386,31 @@ export default function PlayLobbyPage() {
                       }`}
                     >
                       {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 flex items-center justify-between font-bold text-stone-300">
+                  <span>Xào lại bài khởi đầu (Mulligan)</span>
+                  <span className="text-amber-300">
+                    {mulliganLimit === 0 ? "Tắt" : `${mulliganLimit} lần`}
+                  </span>
+                </label>
+                <div className="grid grid-cols-6 gap-1.5">
+                  {[0, 1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setMulliganLimit(n)}
+                      className={`rounded-lg border py-1.5 font-black transition-colors ${
+                        mulliganLimit === n
+                          ? "border-emerald-400 bg-emerald-500 text-black"
+                          : "border-stone-700 bg-stone-900 text-stone-300 hover:border-emerald-400/50"
+                      }`}
+                    >
+                      {n === 0 ? "0" : `${n}x`}
                     </button>
                   ))}
                 </div>

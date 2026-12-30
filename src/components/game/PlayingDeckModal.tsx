@@ -71,7 +71,7 @@ const CATEGORY_TABS: Array<{ id: DeckCategoryTab; label: string }> = [
   { id: "all", label: "Tất cả" },
   { id: "basic", label: "Cơ bản" },
   { id: "scroll", label: "Cẩm nang" },
-  { id: "delayed_scroll", label: "Trì hoãn" },
+  { id: "delayed_scroll", label: "Thời gian" },
   { id: "weapon", label: "Vũ khí" },
   { id: "armor", label: "Phòng cụ" },
   { id: "horse", label: "Tọa kỵ" },
@@ -110,7 +110,7 @@ function matchesTab(def: CardDefinition, tab: DeckCategoryTab): boolean {
 function getTypeDisplayLabel(def: CardDefinition): string {
   if (def.category === "basic") return "Lá cơ bản";
   if (def.category === "scroll") {
-    return def.isDelayedScroll ? "Cẩm nang trì hoãn" : "Cẩm nang tức thời";
+    return def.isDelayedScroll ? "Cẩm nang Thời gian" : "Cẩm nang tức thời";
   }
   if (def.equipSlot === "weapon") {
     return `Trang bị · Vũ khí (Tầm ${def.weaponRange ?? 1})`;

@@ -248,6 +248,30 @@ export default function PlayRoomPage({
                 <span className="rounded-lg bg-stone-800 px-2.5 py-1 font-bold text-stone-200">
                   {room.seats.length}/{room.maxSeats} ghế
                 </span>
+                <span className="rounded-lg bg-teal-500/20 px-2.5 py-1 font-bold text-teal-200">
+                  Xào lại bài: {room.mulliganLimit === 0 ? "Tắt" : `${room.mulliganLimit} lần`}
+                </span>
+                {isHost && identity && (
+                  <select
+                    aria-label="Số lần xào lại bài khởi đầu"
+                    value={room.mulliganLimit}
+                    onChange={(e) =>
+                      send({
+                        type: "update_room_settings",
+                        roomId: room.id,
+                        playerId: identity.playerId,
+                        mulliganLimit: Number(e.target.value),
+                      })
+                    }
+                    className="rounded-lg border border-teal-400/40 bg-stone-900 px-2 py-1 text-[11px] font-bold text-teal-200 focus:border-amber-400 focus:outline-none"
+                  >
+                    {[0, 1, 2, 3, 4, 5].map((n) => (
+                      <option key={n} value={n}>
+                        Mulligan: {n === 0 ? "Tắt" : `${n} lần`}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 {room.debugMode && (
                   <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 py-1 font-bold text-emerald-200">
                     <Wrench className="h-3.5 w-3.5" />

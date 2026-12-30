@@ -2,28 +2,102 @@ import {
   canPairInGuoZhan,
   getPlayPhaseAvailability,
 } from "../core/engine";
-import type { GameAction, GameState } from "../core/types";
+import type { FactionCode, GameAction, GameState } from "../core/types";
 import { CARD_DEFINITIONS, isSlashKind } from "../rules/deck-v1";
 import type { SkillRegistry, ViewAsSpec } from "../skills/framework";
 import { createDefaultSkillRegistry } from "../skills/presets/official-v1";
 
 const DEFAULT_REGISTRY = createDefaultSkillRegistry();
 
-function isAlly(state: GameState, seatA: number, seatB: number): boolean {
-  if (seatA === seatB) return true;
+function getBotKnownFaction(
+  state: GameState,
+  botSeat: number
+): FactionCode {
+  const p = state.players[botSeat];
+  if (!p) return "hidden";
+  if (p.faction !== "hidden") return p.faction;
+  // Fair AI: Bot knows its OWN hidden generals' faction (never peeks opponents!)
+  const ownF = p.primary?.faction ?? p.deputy?.faction ?? "hidden";
+  if (ownF === "hidden") return "hidden";
+  if (state.config.mode === "guozhan" && state.players.length >= 4) {
+    const maxPerFaction = Math.floor(state.players.length / 2);
+    const existing = state.players.filter(
+      (o) => o.seatIndex !== botSeat && o.faction === ownF
+    ).length;
+    if (existing >= maxPerFaction) return "careerist";
+  }
+  return ownF;
+}
+
+function isAlly(state: GameState, botSeat: number, otherSeat: number): boolean {
+  if (botSeat === otherSeat) return true;
   if (state.players.length <= 2) return false;
-  const a = state.players[seatA];
-  const b = state.players[seatB];
-  if (!a || !b) return false;
+  const b = state.players[otherSeat];
+  if (!b) return false;
   if (state.config.mode === "guozhan") {
+    const myFaction = getBotKnownFaction(state, botSeat);
     return (
-      a.faction !== "hidden" &&
+      myFaction !== "hidden" &&
+      myFaction !== "careerist" &&
       b.faction !== "hidden" &&
-      a.faction !== "careerist" &&
-      a.faction === b.faction
+      b.faction !== "careerist" &&
+      myFaction === b.faction
     );
   }
   return false;
+}
+
+function analyzeFactionBalance(state: GameState, botSeat: number): {
+  myFaction: FactionCode;
+  myPower: number;
+  myCount: number;
+  dominantFaction: FactionCode | null;
+  factionCounts: Partial<Record<FactionCode, number>>;
+  factionPower: Partial<Record<FactionCode, number>>;
+} {
+  const myFaction = getBotKnownFaction(state, botSeat);
+  const factionCounts: Partial<Record<FactionCode, number>> = {};
+  const factionPower: Partial<Record<FactionCode, number>> = {};
+
+  for (const p of state.players) {
+    if (!p.alive) continue;
+    const f = p.seatIndex === botSeat ? myFaction : p.faction;
+    if (f === "hidden" || f === "careerist") continue;
+    const eqCount =
+      (p.equip.weapon ? 1 : 0) +
+      (p.equip.armor ? 1 : 0) +
+      (p.equip.horse_minus ? 1 : 0) +
+      (p.equip.horse_plus ? 1 : 0) +
+      (p.equip.treasure ? 1 : 0);
+    const score = p.hp * 2 + p.hand.length * 0.55 + eqCount * 0.75 + 2;
+    factionCounts[f] = (factionCounts[f] ?? 0) + 1;
+    factionPower[f] = (factionPower[f] ?? 0) + score;
+  }
+
+  const myCount =
+    myFaction !== "hidden" && myFaction !== "careerist"
+      ? (factionCounts[myFaction] ?? 1)
+      : 1;
+  const myPower =
+    myFaction !== "hidden" && myFaction !== "careerist"
+      ? (factionPower[myFaction] ?? 4)
+      : 4;
+
+  let dominantFaction: FactionCode | null = null;
+  let bestDomScore = 0;
+  for (const f of ["wei", "shu", "wu", "qun"] as const) {
+    if (f === myFaction) continue;
+    const cnt = factionCounts[f] ?? 0;
+    const pwr = factionPower[f] ?? 0;
+    const isDominant =
+      cnt >= 2 && (cnt > myCount || (state.players.length >= 4 && pwr >= myPower * 1.45));
+    if (isDominant && pwr > bestDomScore) {
+      bestDomScore = pwr;
+      dominantFaction = f;
+    }
+  }
+
+  return { myFaction, myPower, myCount, dominantFaction, factionCounts, factionPower };
 }
 
 function pickBestEnemy(
@@ -33,7 +107,28 @@ function pickBestEnemy(
 ): number | null {
   const enemies = candidates.filter((s) => !isAlly(state, botSeat, s));
   if (enemies.length === 0) return null;
-  enemies.sort((a, b) => state.players[a].hp - state.players[b].hp);
+
+  const { dominantFaction } =
+    state.config.mode === "guozhan" && state.players.length >= 4
+      ? analyzeFactionBalance(state, botSeat)
+      : { dominantFaction: null };
+
+  const targetPriority = (seat: number): number => {
+    const p = state.players[seat];
+    if (!p) return 999;
+    // 0: Dominant enemy kingdom (team up against the strong!)
+    if (dominantFaction && p.faction === dominantFaction) {
+      return p.hp;
+    }
+    // 1: Other revealed enemy factions / careerists
+    if (p.faction !== "hidden") {
+      return 20 + p.hp;
+    }
+    // 2: Unrevealed (hidden) players — lowest priority so we attack known enemies first
+    return 40 + p.hp;
+  };
+
+  enemies.sort((a, b) => targetPriority(a) - targetPriority(b));
   return enemies[0];
 }
 
@@ -70,9 +165,113 @@ export function chooseBotAction(
     };
   }
 
+  if (prompt.type === "mulligan_hand") {
+    if (prompt.mulliganReady?.[seatIndex]) return null;
+    const bot = state.players[seatIndex];
+    const rem = prompt.mulliganRemaining?.[seatIndex] ?? 0;
+    if (bot && rem > 0) {
+      const slashCount = bot.hand.filter((c) => isSlashKind(c.kind)).length;
+      const hasSaveOrDraw = bot.hand.some(
+        (c) =>
+          c.kind === "peach" ||
+          c.kind === "dodge" ||
+          c.kind === "scroll_ex_nihilo"
+      );
+      if (slashCount >= 3 && !hasSaveOrDraw) {
+        return { type: "mulligan_hand", seatIndex, action: "redraw" };
+      }
+    }
+    return { type: "mulligan_hand", seatIndex, action: "keep" };
+  }
+
   if (prompt.seatIndex !== seatIndex) return null;
   const bot = state.players[seatIndex];
   if (!bot?.alive) return null;
+
+  if (prompt.type === "scry_cards") {
+    const cards = prompt.scryCards ?? [];
+    const topCardIds: string[] = [];
+    const bottomCardIds: string[] = [];
+    for (const c of cards) {
+      if (
+        c.kind === "peach" ||
+        c.kind === "scroll_ex_nihilo" ||
+        c.kind === "scroll_nullification" ||
+        c.kind === "dodge"
+      ) {
+        topCardIds.push(c.instanceId);
+      } else {
+        bottomCardIds.push(c.instanceId);
+      }
+    }
+    return {
+      type: "submit_scry",
+      seatIndex,
+      topCardIds,
+      bottomCardIds,
+    };
+  }
+
+  if (prompt.type === "pindian_pick") {
+    const allowed = prompt.allowedCardIds ?? [];
+    const candidates = bot.hand
+      .filter((c) => allowed.includes(c.instanceId))
+      .sort((a, b) => b.rank - a.rank);
+    const chosen = candidates[0] ?? bot.hand[0];
+    return {
+      type: "submit_pindian",
+      seatIndex,
+      cardId: chosen?.instanceId ?? allowed[0] ?? "",
+    };
+  }
+
+  if (prompt.type === "modify_judge") {
+    return {
+      type: "modify_judge_action",
+      seatIndex,
+      pass: true,
+    };
+  }
+
+  if (prompt.type === "pick_target") {
+    const allowed = prompt.allowedTargetSeats ?? [];
+    const minT = prompt.minTargets ?? 1;
+    const enemies = allowed.filter((s) => !isAlly(state, seatIndex, s));
+    const chosen = (enemies.length >= minT ? enemies : allowed).slice(0, minT);
+    if (chosen.length < minT && prompt.canCancel) {
+      return { type: "choose_targets", seatIndex, targetSeats: [], cancel: true };
+    }
+    return { type: "choose_targets", seatIndex, targetSeats: chosen };
+  }
+
+  if (prompt.type === "choose_option") {
+    const opts = prompt.options ?? [];
+    if (prompt.meta?.kind === "turn_start_reveal") {
+      // Reveal aggressively from round 2+, or reveal primary on round 1 if both hidden
+      const hasBoth = opts.some((o) => o.id === "reveal_both");
+      const hasPrimary = opts.some((o) => o.id === "reveal_primary");
+      const hasDeputy = opts.some((o) => o.id === "reveal_deputy");
+      if (state.round >= 2 && hasBoth) {
+        return { type: "choose_option", seatIndex, optionId: "reveal_both" };
+      }
+      if (hasPrimary && (state.round >= 2 || bot.hand.length >= 4)) {
+        return { type: "choose_option", seatIndex, optionId: "reveal_primary" };
+      }
+      if (hasDeputy && state.round >= 2) {
+        return { type: "choose_option", seatIndex, optionId: "reveal_deputy" };
+      }
+      return {
+        type: "choose_option",
+        seatIndex,
+        optionId: opts.find((o) => o.id === "reveal_none")?.id ?? opts[0]?.id ?? "reveal_none",
+      };
+    }
+    return {
+      type: "choose_option",
+      seatIndex,
+      optionId: opts[0]?.id ?? "",
+    };
+  }
 
   if (prompt.type === "confirm_skill") {
     return {
@@ -130,6 +329,16 @@ export function chooseBotAction(
     const allowed = prompt.allowedCardIds ?? [];
     if (allowed.length === 0) {
       return { type: "respond_cards", seatIndex, cardIds: [], pass: true };
+    }
+    if (prompt.meta?.kind === "borrow_sword_slash") {
+      const victimSeat = Number(prompt.meta.victimSeat ?? -1);
+      if (
+        victimSeat >= 0 &&
+        isAlly(state, seatIndex, victimSeat) &&
+        (state.players[victimSeat]?.hp ?? 99) <= 1
+      ) {
+        return { type: "respond_cards", seatIndex, cardIds: [], pass: true };
+      }
     }
     const usableCards = [
       ...bot.hand,
@@ -212,7 +421,30 @@ export function chooseBotAction(
 
   if (prompt.type === "respond_dying") {
     const dyingSeat = (prompt.meta?.dyingSeat as number | undefined) ?? -1;
-    const shouldSave = dyingSeat === seatIndex || isAlly(state, seatIndex, dyingSeat);
+    let shouldSave = dyingSeat === seatIndex || isAlly(state, seatIndex, dyingSeat);
+
+    // GuoZhan Coalition Strategy: when Bot is in a weaker position and a dominant
+    // enemy faction exists, rescue another weak/underdog player with spare [Đào]
+    // so the weaker factions can keep fighting the dominant faction!
+    if (
+      !shouldSave &&
+      dyingSeat >= 0 &&
+      state.config.mode === "guozhan" &&
+      state.players.length >= 4
+    ) {
+      const { dominantFaction } = analyzeFactionBalance(state, seatIndex);
+      const dyingPlayer = state.players[dyingSeat];
+      const peachCount = bot.hand.filter((c) => c.kind === "peach").length;
+      if (
+        dominantFaction &&
+        dyingPlayer &&
+        dyingPlayer.faction !== dominantFaction &&
+        (bot.hp >= 2 || peachCount >= 2)
+      ) {
+        shouldSave = true;
+      }
+    }
+
     const allowed = prompt.allowedCardIds ?? [];
     if (!shouldSave || allowed.length === 0) {
       return { type: "respond_cards", seatIndex, cardIds: [], pass: true };
@@ -293,17 +525,37 @@ export function chooseBotAction(
 
   if (prompt.type === "discard_phase") {
     const needed = prompt.minCards ?? 1;
+    const allowedSet =
+      prompt.allowedCardIds && prompt.allowedCardIds.length > 0
+        ? new Set(prompt.allowedCardIds)
+        : null;
+    const pool = allowedSet
+      ? bot.hand.filter((c) => allowedSet.has(c.instanceId))
+      : [...bot.hand];
+    if (pool.length < needed && prompt.canCancel) {
+      return { type: "respond_cards", seatIndex, cardIds: [], pass: true };
+    }
     const priority = (kind: string) => {
       if (kind === "peach") return 5;
-      if (kind === "scroll_nullification") return 4;
+      if (kind === "scroll_nullification" || kind === "scroll_nullification_gz") return 4;
       if (kind === "dodge") return 3;
       if (kind === "scroll_ex_nihilo" || kind === "dismantle") return 2;
       if (kind === "alcohol") return 1;
       return 0;
     };
-    const sorted = [...bot.hand].sort(
+    const sorted = [...pool].sort(
       (a, b) => priority(a.kind) - priority(b.kind)
     );
+    // For Hỏa Công discard, skip if target is ally or only card is Peach
+    if (prompt.meta?.kind === "fire_attack_discard") {
+      const tgtSeat = Number(prompt.meta.targetSeat ?? -1);
+      if (tgtSeat >= 0 && isAlly(state, seatIndex, tgtSeat)) {
+        return { type: "respond_cards", seatIndex, cardIds: [], pass: true };
+      }
+      if (sorted[0]?.kind === "peach" && bot.hp < bot.hpMax) {
+        return { type: "respond_cards", seatIndex, cardIds: [], pass: true };
+      }
+    }
     return {
       type: "respond_cards",
       seatIndex,
@@ -440,13 +692,30 @@ export function chooseBotAction(
       (s) => s.skillId === "kho_nhuc" && s.usable
     );
     if (khoNhuc && bot.hp >= 3) {
-      return {
-        type: "activate_skill",
-        seatIndex,
-        skillId: "kho_nhuc",
-        cardIds: [],
-        targetSeats: [],
-      };
+      if (khoNhuc.discardCount > 0) {
+        const dropId =
+          khoNhuc.allowedCardIds.find((id) => {
+            const c = bot.hand.find((h) => h.instanceId === id);
+            return c && c.kind !== "peach";
+          }) ?? khoNhuc.allowedCardIds[0];
+        if (dropId) {
+          return {
+            type: "activate_skill",
+            seatIndex,
+            skillId: "kho_nhuc",
+            cardIds: [dropId],
+            targetSeats: [],
+          };
+        }
+      } else {
+        return {
+          type: "activate_skill",
+          seatIndex,
+          skillId: "kho_nhuc",
+          cardIds: [],
+          targetSeats: [],
+        };
+      }
     }
 
     const hungHoach = avail.activeSkills.find(
@@ -511,7 +780,7 @@ export function chooseBotAction(
       }
     }
 
-    // 6. Play AOE Scrolls ([Nam Man Xâm Nhập] / [Vạn Tiễn Tề Phát]) if enemies outnumber allies
+    // 6. Play AOE Scrolls ([Nam Man Xâm Nhập] / [Vạn Tiễn Tề Phát]) if enemies outnumber allies and no ally is at 1 HP
     const aoeCard = bot.hand.find(
       (c) =>
         (c.kind === "scroll_savage" || c.kind === "scroll_archery") &&
@@ -519,9 +788,10 @@ export function chooseBotAction(
     );
     if (aoeCard) {
       const targets = avail.cardTargets[aoeCard.instanceId] ?? [];
-      const enemyCount = targets.filter((s) => !isAlly(state, seatIndex, s)).length;
-      const allyCount = targets.length - enemyCount;
-      if (enemyCount >= Math.max(1, allyCount)) {
+      const allies = targets.filter((s) => isAlly(state, seatIndex, s));
+      const enemyCount = targets.length - allies.length;
+      const allyAtCriticalHp = allies.some((s) => (state.players[s]?.hp ?? 9) <= 1);
+      if (enemyCount > allies.length && !allyAtCriticalHp) {
         return {
           type: "play_card",
           seatIndex,
@@ -589,6 +859,107 @@ export function chooseBotAction(
           seatIndex,
           cardIds: [duelCard.instanceId],
           targetSeats: [enemy],
+        };
+      }
+    }
+
+    // 7.5 Play GuoZhan & Time Scrolls smartly
+    const drawBoostScroll = usableHand.find(
+      (c) =>
+        (c.kind === "scroll_befriend_distant" ||
+          c.kind === "scroll_await_exhausted" ||
+          c.kind === "scroll_amazing_grace") &&
+        avail.playableCardIds.includes(c.instanceId)
+    );
+    if (drawBoostScroll) {
+      const targets = avail.cardTargets[drawBoostScroll.instanceId] ?? [];
+      if (drawBoostScroll.kind === "scroll_befriend_distant") {
+        const enemy = pickBestEnemy(state, seatIndex, targets);
+        if (enemy !== null) {
+          return {
+            type: "play_card",
+            seatIndex,
+            cardIds: [drawBoostScroll.instanceId],
+            targetSeats: [enemy],
+          };
+        }
+      } else if (targets.length > 0) {
+        return {
+          type: "play_card",
+          seatIndex,
+          cardIds: [drawBoostScroll.instanceId],
+          targetSeats: targets,
+        };
+      }
+    }
+
+    const offenseScroll = usableHand.find(
+      (c) =>
+        (c.kind === "scroll_indulgence" ||
+          c.kind === "scroll_supply_shortage" ||
+          c.kind === "scroll_fire_attack" ||
+          c.kind === "scroll_borrow_sword") &&
+        avail.playableCardIds.includes(c.instanceId)
+    );
+    if (offenseScroll) {
+      const enemy = pickBestEnemy(
+        state,
+        seatIndex,
+        avail.cardTargets[offenseScroll.instanceId] ?? []
+      );
+      if (enemy !== null) {
+        return {
+          type: "play_card",
+          seatIndex,
+          cardIds: [offenseScroll.instanceId],
+          targetSeats: [enemy],
+        };
+      }
+    }
+
+    const utilityScroll = usableHand.find(
+      (c) =>
+        (c.kind === "scroll_iron_chain" || c.kind === "scroll_know_enemy") &&
+        avail.playableCardIds.includes(c.instanceId)
+    );
+    if (utilityScroll) {
+      const targets = avail.cardTargets[utilityScroll.instanceId] ?? [];
+      if (utilityScroll.kind === "scroll_iron_chain") {
+        const unchainedEnemies = targets.filter(
+          (s) => s !== seatIndex && !isAlly(state, seatIndex, s) && !state.players[s].chained
+        );
+        const pick = pickBestEnemy(state, seatIndex, unchainedEnemies);
+        if (pick !== null) {
+          return {
+            type: "play_card",
+            seatIndex,
+            cardIds: [utilityScroll.instanceId],
+            targetSeats: [pick],
+          };
+        }
+        return {
+          type: "play_card",
+          seatIndex,
+          cardIds: [utilityScroll.instanceId],
+          targetSeats: [],
+          recast: true,
+        };
+      } else {
+        const enemy = pickBestEnemy(state, seatIndex, targets);
+        if (enemy !== null) {
+          return {
+            type: "play_card",
+            seatIndex,
+            cardIds: [utilityScroll.instanceId],
+            targetSeats: [enemy],
+          };
+        }
+        return {
+          type: "play_card",
+          seatIndex,
+          cardIds: [utilityScroll.instanceId],
+          targetSeats: [],
+          recast: true,
         };
       }
     }

@@ -1,0 +1,346 @@
+{
+  "skills": {
+    "ket_nhan": {
+      "id": "ket_nhan",
+      "name": "Kết Nhân",
+      "description": "Giai đoạn ra bài 1 lần, bạn có thể chọn 1 người chơi Nam khác đang bị thương và tự bỏ 2 lá trên tay, sau đó bạn và họ hồi 1 sinh lực.",
+      "tags": [
+        "Bị Động"
+      ],
+      "frequency": "Giai đoạn ra bài 1 lần",
+      "compulsory": false,
+      "authorMode": "dsl",
+      "dslSpec": null,
+      "flowSpec": {
+        "version": 2,
+        "id": "ket_nhan",
+        "name": "Kết Nhân",
+        "description": "Giai đoạn ra bài 1 lần, bạn có thể chọn 1 người chơi Nam khác đang bị thương và tự bỏ 2 lá trên tay, sau đó bạn và họ hồi 1 sinh lực.",
+        "tags": [
+          "Bị Động"
+        ],
+        "frequency": "Giai đoạn ra bài 1 lần",
+        "compulsory": false,
+        "active": {
+          "maxUsesPerPlayPhase": 1,
+          "discardCount": 2,
+          "cost": {
+            "cardAction": "discard",
+            "zones": [
+              "hand"
+            ],
+            "minCards": 2,
+            "maxCards": 2
+          },
+          "targetFilter": "other_alive",
+          "targetSpec": {
+            "scope": "other_alive",
+            "minTargets": 1,
+            "maxTargets": 1,
+            "gender": "male"
+          },
+          "steps": [
+            {
+              "op": "recover_hp",
+              "target": "chosen_target",
+              "amount": {
+                "source": "const",
+                "value": 1
+              }
+            },
+            {
+              "op": "recover_hp",
+              "target": "self",
+              "amount": {
+                "source": "const",
+                "value": 1
+              }
+            }
+          ]
+        }
+      },
+      "codeSource": "// Viết logic kỹ năng bằng JavaScript (Node VM sandbox an toàn).\n// ctx.primitives hỗ trợ đầy đủ 30+ API: drawCards, drawFromBottom, discardCards, discardAllHand,\n// moveCardsToHand, dealDamage, recoverHp, loseHp, changeMaxHp, startJudge, modifyJudgeCard,\n// startScry, startPindian, flipOver, setChained, hideGeneral, skipPhase, grantExtraTurn,\n// putOnGeneralPile, takeFromGeneralPile, recastCard, swapHands, virtualUseCard,\n// disableSkillsTemporarily, removeGeneralSkills, grantSkill, addMark, addModifier, revealGeneral\n\nreturn {\n  timings: [\"phase_finish\"],\n  canTrigger(ctx) {\n    return ctx.event?.seatIndex === ctx.seatIndex;\n  },\n  onTrigger(ctx) {\n    ctx.primitives.drawCards(ctx.seatIndex, 1, ctx.skillId);\n  },\n};",
+      "enabled": true,
+      "updatedAt": "2026-12-30T03:25:23.978Z"
+    },
+    "lac_than": {
+      "id": "lac_than",
+      "name": "Lạc Thần",
+      "description": "Giai đoạn chuẩn bị, bạn có thể mở phán xét Nếu kết quả là màu Đen thì bạn có thể lập lại quá trình trên, sau đó bạn thu lấy tất cả các là phán xét màu Đen.",
+      "tags": [
+        "Chủ Động"
+      ],
+      "frequency": null,
+      "compulsory": false,
+      "authorMode": "dsl",
+      "dslSpec": null,
+      "flowSpec": {
+        "version": 2,
+        "id": "lac_than",
+        "name": "Lạc Thần",
+        "description": "Giai đoạn chuẩn bị, bạn có thể mở phán xét Nếu kết quả là màu Đen thì bạn có thể lập lại quá trình trên, sau đó bạn thu lấy tất cả các là phán xét màu Đen.",
+        "tags": [
+          "Chủ Động"
+        ],
+        "frequency": null,
+        "compulsory": false,
+        "triggers": [
+          {
+            "timings": [
+              "phase_prepare"
+            ],
+            "conditions": [
+              {
+                "kind": "is_event_owner"
+              }
+            ],
+            "conditionLogic": "all",
+            "stepMode": "all",
+            "steps": [
+              {
+                "op": "start_judge",
+                "target": "self"
+              },
+              {
+                "op": "if_else",
+                "conditions": [
+                  {
+                    "kind": "judge_color_is",
+                    "color": "black"
+                  }
+                ],
+                "conditionLogic": "all",
+                "thenSteps": [
+                  {
+                    "op": "repeat_steps",
+                    "fromStep": 1,
+                    "span": 1,
+                    "askConfirm": false,
+                    "confirmMessage": "Tiếp tục phát động lặp lại?",
+                    "maxIterations": 20
+                  }
+                ],
+                "elseSteps": []
+              },
+              {
+                "op": "obtain_judge_card"
+              }
+            ]
+          }
+        ]
+      },
+      "codeSource": "// Viết logic kỹ năng bằng JavaScript (Node VM sandbox an toàn).\n// ctx.primitives hỗ trợ đầy đủ 30+ API: drawCards, drawFromBottom, discardCards, discardAllHand,\n// moveCardsToHand, dealDamage, recoverHp, loseHp, changeMaxHp, startJudge, modifyJudgeCard,\n// startScry, startPindian, flipOver, setChained, hideGeneral, skipPhase, grantExtraTurn,\n// putOnGeneralPile, takeFromGeneralPile, recastCard, swapHands, virtualUseCard,\n// disableSkillsTemporarily, removeGeneralSkills, grantSkill, addMark, addModifier, revealGeneral\n\nreturn {\n  timings: [\"phase_finish\"],\n  canTrigger(ctx) {\n    return ctx.event?.seatIndex === ctx.seatIndex;\n  },\n  onTrigger(ctx) {\n    ctx.primitives.drawCards(ctx.seatIndex, 1, ctx.skillId);\n  },\n};",
+      "enabled": true,
+      "updatedAt": "2026-12-30T07:25:37.984Z"
+    },
+    "vu_thanh": {
+      "id": "vu_thanh",
+      "name": "Võ Thánh",
+      "description": "Bạn có thể xem 1 lá bài màu Đỏ như [Sát] để sử dụng hoặc đả xuất.",
+      "tags": [
+        "Chuyển Hóa Bài"
+      ],
+      "frequency": null,
+      "compulsory": false,
+      "authorMode": "dsl",
+      "dslSpec": null,
+      "flowSpec": {
+        "version": 2,
+        "id": "vu_thanh",
+        "name": "Võ Thánh",
+        "description": "Bạn có thể xem 1 lá bài màu Đỏ như [Sát] để sử dụng hoặc đả xuất.",
+        "tags": [
+          "Chuyển Hóa Bài"
+        ],
+        "frequency": null,
+        "compulsory": false,
+        "viewAs": [
+          {
+            "asKind": "slash_normal",
+            "usages": [
+              "play_phase",
+              "respond_slash"
+            ],
+            "cardCount": 1,
+            "filter": {
+              "color": "red",
+              "zones": [
+                "hand",
+                "equip"
+              ]
+            }
+          }
+        ]
+      },
+      "codeSource": "// Viết logic kỹ năng bằng JavaScript (Node VM sandbox an toàn).\n// ctx.primitives hỗ trợ đầy đủ 30+ API: drawCards, drawFromBottom, discardCards, discardAllHand,\n// moveCardsToHand, dealDamage, recoverHp, loseHp, changeMaxHp, startJudge, modifyJudgeCard,\n// startScry, startPindian, flipOver, setChained, hideGeneral, skipPhase, grantExtraTurn,\n// putOnGeneralPile, takeFromGeneralPile, recastCard, swapHands, virtualUseCard,\n// disableSkillsTemporarily, removeGeneralSkills, grantSkill, addMark, addModifier, revealGeneral\n\nreturn {\n  timings: [\"phase_finish\"],\n  canTrigger(ctx) {\n    return ctx.event?.seatIndex === ctx.seatIndex;\n  },\n  onTrigger(ctx) {\n    ctx.primitives.drawCards(ctx.seatIndex, 1, ctx.skillId);\n  },\n};",
+      "enabled": true,
+      "updatedAt": "2026-12-30T06:43:32.909Z"
+    },
+    "khoa_y": {
+      "id": "khoa_y",
+      "name": "Khỏa Y",
+      "description": "Cuối giai đoạn rút bài, bạn có thể bỏ 1 lá. Nếu làm vậy, cho đến hết lượt này, khi bạn sử dụng [Sát]/[Quyết Đầu] gây Sát thương thì bạn lệnh Sát thương này +1.",
+      "tags": [
+        "Chủ Động"
+      ],
+      "frequency": null,
+      "compulsory": false,
+      "authorMode": "dsl",
+      "dslSpec": null,
+      "flowSpec": {
+        "version": 2,
+        "id": "khoa_y",
+        "name": "Khỏa Y",
+        "description": "Cuối giai đoạn rút bài, bạn có thể bỏ 1 lá. Nếu làm vậy, cho đến hết lượt này, khi bạn sử dụng [Sát]/[Quyết Đấu] gây Sát thương thì bạn lệnh Sát thương này +1.",
+        "tags": [
+          "Chủ Động"
+        ],
+        "frequency": null,
+        "compulsory": false,
+        "active": {
+          "activationTiming": "phase_draw_end",
+          "maxUsesPerPlayPhase": 1,
+          "discardCount": 1,
+          "cost": {
+            "cardAction": "discard",
+            "zones": [
+              "hand",
+              "equip"
+            ],
+            "minCards": 1,
+            "maxCards": 1
+          },
+          "targetFilter": "none",
+          "steps": [
+            {
+              "op": "add_temp_modifier",
+              "target": "self",
+              "modType": "damage_delta",
+              "value": 1,
+              "expires": "end_of_turn"
+            }
+          ]
+        },
+        "triggers": [
+          {
+            "timings": [
+              "damage_inflicting"
+            ],
+            "compulsory": true,
+            "conditions": [
+              {
+                "kind": "event_role",
+                "role": "damage_source"
+              },
+              {
+                "kind": "has_damage_modifier"
+              },
+              {
+                "kind": "event_card_matches",
+                "kinds": [
+                  "slash_any",
+                  "scroll_duel"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "op": "modify_damage",
+                "useDamageModifier": true
+              }
+            ]
+          }
+        ]
+      },
+      "codeSource": "// Viết logic kỹ năng bằng JavaScript (Node VM sandbox an toàn).\n// ctx.primitives hỗ trợ đầy đủ 30+ API: drawCards, drawFromBottom, discardCards, discardAllHand,\n// moveCardsToHand, dealDamage, recoverHp, loseHp, changeMaxHp, startJudge, modifyJudgeCard,\n// startScry, startPindian, flipOver, setChained, hideGeneral, skipPhase, grantExtraTurn,\n// putOnGeneralPile, takeFromGeneralPile, recastCard, swapHands, virtualUseCard,\n// disableSkillsTemporarily, removeGeneralSkills, grantSkill, addMark, addModifier, revealGeneral\n\nreturn {\n  timings: [\"phase_finish\"],\n  canTrigger(ctx) {\n    return ctx.event?.seatIndex === ctx.seatIndex;\n  },\n  onTrigger(ctx) {\n    ctx.primitives.drawCards(ctx.seatIndex, 1, ctx.skillId);\n  },\n};",
+      "enabled": true,
+      "updatedAt": "2026-12-30T07:34:24.836Z"
+    }
+  },
+  "generals": {
+    "gz_sun_shangxiang": {
+      "id": "gz_sun_shangxiang",
+      "archiveCardId": null,
+      "name": "Tôn Thượng Hương",
+      "title": "Cung Yêu Cơ",
+      "packName": "Quốc Chiến – Tiêu Chuẩn",
+      "faction": "wu",
+      "secondaryFaction": null,
+      "hp": 1.5,
+      "gender": "female",
+      "imageUrl": null,
+      "skillIds": [
+        "kieu_co",
+        "ket_nhan"
+      ],
+      "companionNames": [
+        "Lưu Bị"
+      ],
+      "enabled": true,
+      "updatedAt": "2026-12-30T03:25:41.351Z"
+    },
+    "gz_zhen_ji": {
+      "id": "gz_zhen_ji",
+      "archiveCardId": null,
+      "name": "Chân Cơ",
+      "title": "Bạc Hạnh Đích Mỹ Nhân",
+      "packName": "Quốc Chiến – Tiêu Chuẩn",
+      "faction": "wei",
+      "secondaryFaction": null,
+      "hp": 1.5,
+      "gender": "female",
+      "imageUrl": null,
+      "skillIds": [
+        "khuynh_quoc",
+        "lac_than"
+      ],
+      "companionNames": [
+        "Tào Phi"
+      ],
+      "enabled": true,
+      "updatedAt": "2026-12-30T04:32:18.277Z"
+    }
+  },
+  "cards": {
+    "equip_qinggang": {
+      "kind": "equip_qinggang",
+      "name": "Thanh Công Kiếm",
+      "shortSubTitle": "Vũ Khí · Tầm 2",
+      "category": "equipment",
+      "isDelayedScroll": false,
+      "packLabel": "Bài Tiêu Chuẩn",
+      "timingLabel": "Giai đoạn hành động (Trang bị vào ô Vũ khí)",
+      "targetLabel": "Bản thân",
+      "effectLabel": "Tỏa Định Kỹ. Khi bạn sử dụng [Sát], vô hiệu hóa Phòng cụ của mục tiêu.",
+      "description": "Trang Bị · Vũ Khí (Tầm 2): Tỏa Định Kỹ. Khi bạn sử dụng [Sát], vô hiệu hóa Phòng cụ của mục tiêu.",
+      "element": null,
+      "equipSlot": "weapon",
+      "weaponRange": 2,
+      "imagePath": "/game-assets/cards/thanh-hong-kiem.webp",
+      "isSlash": false,
+      "isAoeScroll": false,
+      "effectMode": "builtin",
+      "effectDsl": {
+        "targetScope": "other_alive",
+        "effects": [
+          {
+            "op": "deal_damage",
+            "target": "target",
+            "amount": 1,
+            "element": "normal"
+          }
+        ]
+      },
+      "effectCode": "// Trả về object chứa getLegalTargets và onResolveTarget\nreturn {\n  getLegalTargets(state, actorSeat) {\n    return state.players\n      .filter((p) => p.alive && p.seatIndex !== actorSeat)\n      .map((p) => p.seatIndex);\n  },\n  onResolveTarget(ctx) {\n    ctx.primitives.dealDamage(ctx.actorSeat, ctx.targetSeat, 1, \"normal\", ctx.cardIds);\n    ctx.primitives.drawCards(ctx.actorSeat, 1, \"Hiệu ứng lá bài\");\n  },\n};",
+      "deckCopies": [
+        {
+          "suit": "spade",
+          "rank": 6
+        }
+      ],
+      "enabled": true,
+      "updatedAt": "2026-12-30T01:17:37.746Z"
+    }
+  },
+  "updatedAt": "2026-12-30T07:34:24.836Z"
+}

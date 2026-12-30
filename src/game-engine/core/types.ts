@@ -5,7 +5,7 @@ export type FactionCode = "wei" | "shu" | "wu" | "qun" | "careerist" | "hidden";
 export type Suit = "spade" | "heart" | "club" | "diamond";
 export type CardColor = "red" | "black";
 
-export type CardKind =
+export type BuiltInCardKind =
   | "slash_normal"
   | "slash_fire"
   | "slash_thunder"
@@ -20,14 +20,31 @@ export type CardKind =
   | "scroll_archery"
   | "scroll_peach_garden"
   | "scroll_nullification"
+  | "scroll_nullification_gz"
+  | "scroll_amazing_grace"
+  | "scroll_await_exhausted"
+  | "scroll_borrow_sword"
+  | "scroll_iron_chain"
+  | "scroll_fire_attack"
+  | "scroll_know_enemy"
+  | "scroll_befriend_distant"
+  | "scroll_indulgence"
+  | "scroll_supply_shortage"
+  | "scroll_lightning"
   | "equip_crossbow"
   | "equip_qinggang"
+  | "equip_double_swords"
+  | "equip_ice_sword"
+  | "equip_wuliu_sword"
+  | "equip_triblade"
+  | "equip_qilin_bow"
   | "equip_zhuque_fan"
   | "equip_guanshi_axe"
   | "equip_serpent_spear"
   | "equip_bagua"
   | "equip_renwang"
   | "equip_vine_armor"
+  | "equip_silver_lion"
   | "equip_chitu"
   | "equip_dayuan"
   | "equip_zixing"
@@ -37,6 +54,8 @@ export type CardKind =
   | "equip_zhuahuang"
   | "equip_hualiu"
   | "equip_wooden_ox";
+
+export type CardKind = BuiltInCardKind | (string & {});
 
 export type CardCategory = "basic" | "scroll" | "equipment";
 export type DamageElement = "normal" | "fire" | "thunder";
@@ -105,6 +124,7 @@ export interface GeneralVariant {
   hp: number;
   gender: "male" | "female" | "unknown";
   imageUrl?: string | null;
+  gzImageUrl?: string | null;
   skillIds: string[];
   skillsMeta: GeneralSkillMeta[];
   companionNames?: string[];
@@ -117,7 +137,9 @@ export interface GeneralSlotState {
   faction: Exclude<FactionCode, "hidden" | "careerist">;
   secondaryFaction?: Exclude<FactionCode, "hidden" | "careerist"> | null;
   hp: number;
+  gender?: "male" | "female" | "unknown";
   imageUrl?: string | null;
+  gzImageUrl?: string | null;
   revealed: boolean;
   skillIds: string[];
   skillsMeta: GeneralSkillMeta[];
@@ -143,9 +165,17 @@ export interface TempModifier {
     | "damage_delta"
     | "forbid_card_on_target"
     | "distance_offense_delta"
-    | "distance_defense_delta";
+    | "distance_defense_delta"
+    | "disable_skills"
+    | "immune_card_kind"
+    | "immune_card_color"
+    | "forbid_target_by_card"
+    | "require_extra_dodge"
+    | "unblockable_slash"
+    | "weapon_range_set";
   value: number;
   cardKind?: CardKind | "slash_any";
+  cardColor?: CardColor;
   againstSeat?: number;
   expires: "end_of_turn" | "end_of_round" | "until_consumed";
 }
@@ -165,6 +195,7 @@ export interface PlayerState {
   hp: number;
   hpMax: number;
   hasHalfHp: boolean;
+  amDuongNguAwarded: boolean;
   chauLienAwarded: boolean;
   flippedOver: boolean;
   chained: boolean;
@@ -172,30 +203,62 @@ export interface PlayerState {
   equip: EquipmentState;
   judge: CardInstance[];
   specialPiles: Record<string, CardInstance[]>;
+  generalPileMeta: Record<
+    string,
+    { label: string; visibility: "public" | "private" }
+  >;
   marks: Record<string, number>;
   /** Seats/slots privately peeked via [Tiên Phong] */
   peekedSlots: Array<{ targetSeat: number; slot: "primary" | "deputy" }>;
+  skippedPhases: TurnPhase[];
+  extraTurnsQueued: number;
+  disabledSkillIds: string[];
   slashUsedThisTurn: number;
   alcoholUsedThisTurn: number;
   alcoholBuffActive: boolean;
   skillUsesThisTurn: Record<string, number>;
   skillUsesThisPhase: Record<string, number>;
   skillUsesThisGame: Record<string, number>;
+  skillSwitchStates: Record<string, "yang" | "yin">;
 }
 
 export type TriggerTiming =
+  | "turn_start"
   | "phase_prepare"
+  | "phase_judge_start"
   | "phase_judge"
+  | "phase_draw_start"
   | "phase_draw"
+  | "phase_draw_end"
   | "phase_play_start"
+  | "phase_play_end"
+  | "phase_discard_start"
+  | "phase_discard_end"
   | "phase_finish"
+  | "turn_end"
   | "card_used"
+  | "card_responded"
+  | "target_specifying"
+  | "becoming_target"
+  | "target_confirmed"
+  | "card_missed"
+  | "card_entering_discard"
   | "damage_before"
   | "damage_inflicting"
+  | "after_damage_dealt"
   | "after_damage_taken"
+  | "hp_recovered"
+  | "hp_lost"
+  | "dying"
+  | "death"
+  | "kill_player"
+  | "judge_before_effective"
   | "after_judge_resolved"
   | "cards_lost"
-  | "general_revealed";
+  | "cards_gained"
+  | "general_revealed"
+  | "general_flipped"
+  | "pindian_resolved";
 
 export interface DamageContext {
   id: string;
@@ -205,6 +268,9 @@ export interface DamageContext {
   element: DamageElement;
   sourceCardIds: string[];
   prevented?: boolean;
+  isChainPropagation?: boolean;
+  armorIgnored?: boolean;
+  fromSlash?: boolean;
 }
 
 export interface JudgeContext {
@@ -215,6 +281,7 @@ export interface JudgeContext {
   resultSuit?: Suit;
   resultRank?: number;
   claimed?: boolean;
+  delayedCard?: CardInstance;
 }
 
 export type ResolutionFrame =
@@ -222,6 +289,12 @@ export type ResolutionFrame =
       kind: "turn_step";
       seatIndex: number;
       phase: TurnPhase;
+      revealAsked?: boolean;
+      turnStartEmitted?: boolean;
+      judgeStartEmitted?: boolean;
+      drawStartEmitted?: boolean;
+      discardStartEmitted?: boolean;
+      discardedCardsInPhase?: string[];
     }
   | {
       kind: "use_card_resolve";
@@ -236,9 +309,25 @@ export type ResolutionFrame =
       stage: "declared" | "resolve_targets" | "cleanup";
       targetNullifiedChecked?: boolean;
       nullified?: boolean;
+      nullifiedFactions?: FactionCode[];
+      amazingGracePool?: string[];
+      amazingGraceCards?: Array<{
+        card: CardInstance;
+        takenBySeat?: number;
+        takenByName?: string;
+      }>;
+      borrowVictimSeat?: number;
+      borrowSlashAsked?: boolean;
+      fireAttackRevealedCardId?: string;
+      fireAttackDiscardAsked?: boolean;
       fanTried?: boolean;
+      doubleSwordsTried?: boolean;
+      doubleSwordsChoice?: string;
       baguaTried?: boolean;
       axeTried?: boolean;
+      iceSwordTried?: boolean;
+      iceSwordAccepted?: boolean;
+      scrollChoice?: string;
       dodgesNeeded?: number;
       dodged?: boolean;
       slashed?: boolean;
@@ -249,8 +338,14 @@ export type ResolutionFrame =
       scrollLabel: string;
       targetSeat: number;
       canceled: boolean;
+      lastNullifyKind?: CardKind;
       askOrder: number[];
       askCursor: number;
+      amazingGraceCards?: Array<{
+        card: CardInstance;
+        takenBySeat?: number;
+        takenByName?: string;
+      }>;
     }
   | {
       kind: "duel_resolve";
@@ -271,6 +366,8 @@ export type ResolutionFrame =
       damage: DamageContext;
       stage: "before" | "inflicting" | "apply_hp" | "check_dying" | "after";
       remainingAfterTriggers: number;
+      triggerChainPropagation?: boolean;
+      weaponPostHitTried?: boolean;
     }
   | {
       kind: "dying_resolve";
@@ -282,7 +379,31 @@ export type ResolutionFrame =
   | {
       kind: "judge_resolve";
       judge: JudgeContext;
-      stage: "flip" | "after_trigger" | "cleanup";
+      stage: "flip" | "before_effective" | "after_trigger" | "cleanup";
+    }
+  | {
+      kind: "scry_resolve";
+      seatIndex: number;
+      cardIds: string[];
+      reason: string;
+    }
+  | {
+      kind: "pindian_resolve";
+      initiatorSeat: number;
+      targetSeat: number;
+      initiatorCardId?: string;
+      targetCardId?: string;
+      reason: string;
+    }
+  | {
+      kind: "flow_resume";
+      seatIndex: number;
+      skillId: string;
+      slot: "primary" | "deputy";
+      steps: unknown[];
+      cursor: number;
+      vars: Record<string, unknown>;
+      eventData?: Record<string, unknown>;
     }
   | {
       kind: "dismantle_pick";
@@ -312,6 +433,7 @@ export type ResolutionFrame =
 
 export type PendingPromptType =
   | "draft_generals"
+  | "mulligan_hand"
   | "play_phase"
   | "respond_dodge"
   | "respond_slash"
@@ -322,7 +444,11 @@ export type PendingPromptType =
   | "choose_dismantle_card"
   | "choose_axe_discard"
   | "choose_cards_and_target"
-  | "choose_option";
+  | "choose_option"
+  | "scry_cards"
+  | "pindian_pick"
+  | "modify_judge"
+  | "pick_target";
 
 export interface PromptOption {
   id: string;
@@ -352,6 +478,16 @@ export interface PendingPrompt {
     number,
     { primaryId: string; deputyId: string | null }
   >;
+  mulliganRemaining?: Record<number, number>;
+  mulliganReady?: Record<number, boolean>;
+  scryCards?: CardInstance[];
+  pindianInitiatorSeat?: number;
+  pindianTargetSeat?: number;
+  pindianSubmittedSeats?: number[];
+  judgeCard?: CardInstance;
+  judgeTargetSeat?: number;
+  minTargets?: number;
+  maxTargets?: number;
   canCancel?: boolean;
   meta?: Record<string, unknown>;
 }
@@ -390,6 +526,7 @@ export interface TurnCenterCard {
   actorName: string;
   targetNames: string[];
   actionLabel: string;
+  isJudge?: boolean;
 }
 
 export interface VisualGameEvent {
@@ -407,7 +544,13 @@ export interface VisualGameEvent {
     | "recover"
     | "skill_trigger"
     | "dying"
-    | "death";
+    | "death"
+    | "flip_over"
+    | "chained"
+    | "pindian"
+    | "scry"
+    | "modify_judge"
+    | "lightning_strike";
   actorSeat: number;
   sourceSeat?: number;
   sourceZone?: "center" | "discard" | "limbo" | "hand" | "equip" | "judge" | "deck";
@@ -429,6 +572,7 @@ export interface GameConfig {
   seed: number;
   debugMode: boolean;
   draftPoolSize: number;
+  mulliganLimit: number;
   turnTimeoutSeconds: number;
   responseTimeoutSeconds: number;
 }
@@ -476,12 +620,18 @@ export type GameAction =
       deputyId: string | null;
     }
   | {
+      type: "mulligan_hand";
+      seatIndex: number;
+      action: "redraw" | "keep";
+    }
+  | {
       type: "play_card";
       seatIndex: number;
       cardIds: string[];
       targetSeats: number[];
       asKind?: CardKind;
       viaSkillId?: string;
+      recast?: boolean;
     }
   | {
       type: "activate_skill";
@@ -546,6 +696,29 @@ export type GameAction =
       type: "choose_option";
       seatIndex: number;
       optionId: string;
+    }
+  | {
+      type: "submit_scry";
+      seatIndex: number;
+      topCardIds: string[];
+      bottomCardIds: string[];
+    }
+  | {
+      type: "submit_pindian";
+      seatIndex: number;
+      cardId: string;
+    }
+  | {
+      type: "modify_judge_action";
+      seatIndex: number;
+      cardId?: string;
+      pass?: boolean;
+    }
+  | {
+      type: "choose_targets";
+      seatIndex: number;
+      targetSeats: number[];
+      cancel?: boolean;
     }
   | {
       type: "toggle_delegate";

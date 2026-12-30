@@ -1,6 +1,9 @@
 import http from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
-import { loadOfficialGeneralCatalog } from "./archive-loader";
+import {
+  loadOfficialGeneralCatalog,
+  reloadStudioRuntime,
+} from "./archive-loader";
 import type { ClientToServerMessage, ServerToClientMessage } from "./protocol";
 import { GameRoom } from "./room";
 
@@ -37,7 +40,7 @@ function broadcastRoomList(wss: WebSocketServer): void {
 async function main() {
   const initialCatalog = await loadOfficialGeneralCatalog();
 
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     if (req.url === "/health") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(
@@ -47,6 +50,33 @@ async function main() {
           generals: initialCatalog.length,
         })
       );
+      return;
+    }
+    if (req.url === "/reload" && req.method === "POST") {
+      try {
+        const summary = await reloadStudioRuntime();
+        for (const room of rooms.values()) {
+          room.refreshStudioAssets(summary.generals);
+        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            ok: true,
+            generals: summary.generals.length,
+            skills: summary.skillCount,
+            deckSize: summary.deckSize,
+            warnings: summary.warnings,
+          })
+        );
+      } catch (err) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            ok: false,
+            error: err instanceof Error ? err.message : "Reload failed",
+          })
+        );
+      }
       return;
     }
     res.writeHead(404);
@@ -87,6 +117,7 @@ async function main() {
             mode: msg.mode,
             maxSeats: msg.maxSeats,
             debugMode: msg.debugMode,
+            mulliganLimit: msg.mulliganLimit,
             host: {
               playerId: msg.playerId,
               displayName: msg.displayName.trim() || "Người chơi",
@@ -174,6 +205,7 @@ async function main() {
             mode: msg.mode,
             maxSeats: msg.maxSeats,
             debugMode: msg.debugMode,
+            mulliganLimit: msg.mulliganLimit,
             showBotHands: msg.showBotHands,
           });
           if (!res.ok) send(ws, { type: "error", message: res.error ?? "Lỗi cài đặt." });

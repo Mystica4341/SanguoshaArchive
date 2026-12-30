@@ -1,9 +1,11 @@
-import { pickRandom } from "../../core/rng";
-import type { GeneralVariant, Suit } from "../../core/types";
-import { CARD_DEFINITIONS, getSeatDistance } from "../../rules/deck-v1";
+import type { GeneralVariant } from "../../core/types";
 import { compileDeclarativeSkill } from "../dsl-interpreter";
+import { compileFlowSkillV2 } from "../flow-dsl-v2";
 import {
-  defineCustomSkill,
+  ALL_QC_UPGRADED_SKILLS,
+  EXTRA_37_QC_STANDARD_GENERALS,
+} from "./guozhan-standard-60";
+import {
   SkillRegistry,
   type DeclarativeSkillSpec,
   type RuntimeSkill,
@@ -30,7 +32,7 @@ export const OFFICIAL_DSL_SKILLS: DeclarativeSkillSpec[] = [
     id: "vu_thanh",
     name: "Vũ Thánh",
     description: "Bạn có thể xem 1 lá bài màu Đỏ như [Sát] để sử dụng hoặc đả xuất.",
-    tags: ["Chuyển Hóa Kỹ"],
+    tags: ["Chuyển Hóa Bài"],
     frequency: null,
     compulsory: false,
     kind: "view_as",
@@ -47,7 +49,7 @@ export const OFFICIAL_DSL_SKILLS: DeclarativeSkillSpec[] = [
     id: "long_dam",
     name: "Long Đảm",
     description: "Bạn có thể xem [Sát] như [Thiểm], hoặc xem [Thiểm] như [Sát] để sử dụng hoặc đả xuất.",
-    tags: ["Chuyển Hóa Kỹ"],
+    tags: ["Chuyển Hóa Bài"],
     frequency: null,
     compulsory: false,
     kind: "view_as",
@@ -65,21 +67,6 @@ export const OFFICIAL_DSL_SKILLS: DeclarativeSkillSpec[] = [
         filter: { isSlash: true, zones: ["hand"] },
       },
     ],
-  },
-  {
-    id: "gian_hung",
-    name: "Gian Hùng",
-    description: "Sau khi bạn chịu Sát thương, bạn có thể thu lấy lá bài đã gây Sát thương cho bạn.",
-    tags: ["Bị Động"],
-    frequency: null,
-    compulsory: false,
-    kind: "trigger",
-    timing: "after_damage_taken",
-    condition: {
-      isEventTarget: true,
-      eventHasLimboCards: true,
-    },
-    effects: [{ op: "obtain_damage_cards" }],
   },
   {
     id: "thien_do",
@@ -100,7 +87,7 @@ export const OFFICIAL_DSL_SKILLS: DeclarativeSkillSpec[] = [
     id: "ky_tap",
     name: "Kỳ Tập",
     description: "Giai đoạn ra bài, bạn có thể xem 1 lá bài màu Đen như [Quá Hà Sách Kiều] để sử dụng.",
-    tags: ["Chuyển Hóa Kỹ"],
+    tags: ["Chuyển Hóa Bài"],
     frequency: null,
     compulsory: false,
     kind: "view_as",
@@ -148,7 +135,7 @@ export const OFFICIAL_DSL_SKILLS: DeclarativeSkillSpec[] = [
     id: "cap_cuu",
     name: "Cấp Cứu",
     description: "Ngoài lượt của bạn, bạn có thể xem 1 lá bài màu Đỏ như [Đào] để sử dụng.",
-    tags: ["Chuyển Hóa Kỹ"],
+    tags: ["Chuyển Hóa Bài"],
     frequency: null,
     compulsory: false,
     kind: "view_as",
@@ -166,7 +153,7 @@ export const OFFICIAL_DSL_SKILLS: DeclarativeSkillSpec[] = [
     id: "khuynh_quoc",
     name: "Khuynh Quốc",
     description: "Bạn có thể xem 1 lá bài trên tay màu Đen như [Thiểm] để sử dụng hoặc đả xuất.",
-    tags: ["Chuyển Hóa Kỹ"],
+    tags: ["Chuyển Hóa Bài"],
     frequency: null,
     compulsory: false,
     kind: "view_as",
@@ -249,10 +236,44 @@ export const OFFICIAL_DSL_SKILLS: DeclarativeSkillSpec[] = [
 ];
 
 /**
- * Layer 2 Custom TS Hook: Quách Gia - [Di Kế]
- * Interactive multi-step skill: draw 2 cards, then optionally distribute any of those cards to any other player!
+ * Flow DSL v2 Migrated Official Skills — ALL formerly-custom & branching skills are now
+ * 100% pure No-Code Flow DSL v2 definitions so non-coders can inspect & clone them in Studio!
  */
-export const DI_KE_SKILL: RuntimeSkill = defineCustomSkill({
+export const GIAN_HUNG_SKILL: RuntimeSkill = compileFlowSkillV2({
+  version: 2,
+  id: "gian_hung",
+  name: "Gian Hùng",
+  description:
+    "Sau khi bạn chịu Sát thương, bạn có thể chọn 1 hạng mục: 1. Thu lấy lá bài đã gây Sát thương cho bạn; 2. Rút 1 lá bài.",
+  tags: ["Bị Động"],
+  frequency: null,
+  compulsory: false,
+  triggers: [
+    {
+      timings: ["after_damage_taken"],
+      conditions: [{ kind: "is_event_target" }],
+      conditionLogic: "all",
+      stepMode: "choose_one",
+      steps: [
+        {
+          op: "obtain_damage_cards",
+          optionLabel: "Thu lấy lá bài gây Sát thương",
+          when: [{ kind: "event_has_limbo_cards" }],
+          whenLogic: "all",
+        },
+        {
+          op: "draw",
+          target: "self",
+          amount: { source: "const", value: 1 },
+          optionLabel: "Rút 1 lá bài",
+        },
+      ],
+    },
+  ],
+});
+
+export const DI_KE_SKILL: RuntimeSkill = compileFlowSkillV2({
+  version: 2,
   id: "di_ke",
   name: "Di Kế",
   description:
@@ -260,70 +281,25 @@ export const DI_KE_SKILL: RuntimeSkill = defineCustomSkill({
   tags: ["Bị Động"],
   frequency: null,
   compulsory: false,
-  timings: ["after_damage_taken"],
-  canTrigger: ({ seatIndex, event }) => {
-    return event?.timing === "after_damage_taken" && event.damage?.targetSeat === seatIndex;
-  },
-  onTrigger: ({ state, seatIndex, primitives }) => {
-    const drawn = primitives.drawCards(seatIndex, 2, "Di Kế");
-    if (drawn.length === 0) return;
-
-    const otherAlive = state.players
-      .filter((p) => p.alive && p.seatIndex !== seatIndex)
-      .map((p) => p.seatIndex);
-    if (otherAlive.length === 0) return;
-
-    const remainingIds = drawn.map((c) => c.instanceId);
-    primitives.pushFrame({
-      kind: "skill_effect_followup",
-      seatIndex,
-      skillId: "di_ke",
-      step: "distribute",
-      payload: { remainingIds },
-    });
-  },
-  onFollowup: ({ state, seatIndex, primitives }, _step, payload, response) => {
-    const remainingIds = Array.isArray(payload.remainingIds)
-      ? (payload.remainingIds as string[])
-      : [];
-    const currentOwned = remainingIds.filter((cid) =>
-      state.players[seatIndex].hand.some((c) => c.instanceId === cid)
-    );
-
-    if (response.done || currentOwned.length === 0) {
-      return;
-    }
-
-    const chosen = (response.cardIds ?? []).filter((cid) =>
-      currentOwned.includes(cid)
-    );
-    const targetSeat = response.targetSeat;
-    if (
-      chosen.length > 0 &&
-      targetSeat !== undefined &&
-      targetSeat !== seatIndex &&
-      state.players[targetSeat]?.alive
-    ) {
-      primitives.moveCardsToHand(chosen, targetSeat, "Di Kế");
-      const left = currentOwned.filter((cid) => !chosen.includes(cid));
-      if (left.length > 0) {
-        primitives.pushFrame({
-          kind: "skill_effect_followup",
-          seatIndex,
-          skillId: "di_ke",
-          step: "distribute",
-          payload: { remainingIds: left },
-        });
-      }
-    }
-  },
+  triggers: [
+    {
+      timings: ["after_damage_taken"],
+      conditions: [{ kind: "is_event_target" }],
+      steps: [
+        { op: "draw", target: "self", amount: { source: "const", value: 2 } },
+        {
+          op: "distribute_cards",
+          source: "drawn",
+          promptMessage:
+            "[Di Kế]: Chọn 1–2 lá vừa rút và 1 người chơi khác để giao bài, hoặc bấm Hủy để giữ lại.",
+        },
+      ],
+    },
+  ],
 });
 
-/**
- * Layer 2 Custom TS Hook Showcase: Từ Vinh - [Hung Hoạch]
- * Demonstrates complex multi-stage marks ([Bạo Lệ]), dynamic +1 damage, and 3-branch random trigger!
- */
-export const HUNG_HOACH_SKILL: RuntimeSkill = defineCustomSkill({
+export const HUNG_HOACH_SKILL: RuntimeSkill = compileFlowSkillV2({
+  version: 2,
   id: "hung_hoach",
   name: "Hung Hoạch",
   description:
@@ -331,174 +307,123 @@ export const HUNG_HOACH_SKILL: RuntimeSkill = defineCustomSkill({
   tags: ["Chủ Động", "Tỏa Định Kỹ"],
   frequency: "Giai đoạn ra bài 1 lần",
   compulsory: true,
-  timings: ["damage_inflicting", "phase_play_start"],
-  canActivateInPlayPhase: (state, seatIndex) => {
-    const player = state.players[seatIndex];
-    const used = player.skillUsesThisPhase.hung_hoach ?? 0;
-    const targets = state.players
-      .filter((p) => p.alive && p.seatIndex !== seatIndex)
-      .map((p) => p.seatIndex);
-    const usable = used < 1 && player.hand.length >= 1 && targets.length > 0;
-    return {
-      usable,
-      discardCount: 1,
-      allowedCardIds: player.hand.map((c) => c.instanceId),
-      allowedTargetSeats: targets,
-      reason: used >= 1 ? "Đã dùng Hung Hoạch trong lượt này" : undefined,
-    };
+  active: {
+    maxUsesPerPlayPhase: 1,
+    discardCount: 1,
+    targetFilter: "other_alive",
+    steps: [
+      { op: "add_mark", target: "chosen_target", mark: "bao_le", amount: 1 },
+    ],
   },
-  onActivateInPlayPhase: ({ seatIndex, player, primitives }, input) => {
-    const targetSeat = input.targetSeats[0];
-    if (targetSeat === undefined || input.cardIds.length === 0) return;
-    primitives.discardCards(seatIndex, [input.cardIds[0]], "Hung Hoạch");
-    player.skillUsesThisPhase.hung_hoach =
-      (player.skillUsesThisPhase.hung_hoach ?? 0) + 1;
-    primitives.addMark(targetSeat, "bao_le", 1);
-  },
-  canTrigger: ({ state, seatIndex, event }) => {
-    if (!event) return false;
-    if (event.timing === "damage_inflicting" && event.damage) {
-      return (
-        event.damage.sourceSeat === seatIndex &&
-        (state.players[event.damage.targetSeat]?.marks.bao_le ?? 0) > 0
-      );
-    }
-    if (event.timing === "phase_play_start" && event.seatIndex !== undefined) {
-      return (
-        event.seatIndex !== seatIndex &&
-        (state.players[event.seatIndex]?.marks.bao_le ?? 0) > 0
-      );
-    }
-    return false;
-  },
-  onTrigger: ({ state, seatIndex, primitives, event }) => {
-    if (!event) return;
-    if (event.timing === "damage_inflicting" && event.damage) {
-      event.damage.amount += 1;
-      primitives.log(
-        "skill",
-        `${state.players[seatIndex].displayName} phát động [Hung Hoạch]: Sát thương +1 lên mục tiêu có [Bạo Lệ].`,
-        { actorSeat: seatIndex, targetSeat: event.damage.targetSeat }
-      );
-      return;
-    }
-
-    if (event.timing === "phase_play_start" && event.seatIndex !== undefined) {
-      const targetSeat = event.seatIndex;
-      const target = state.players[targetSeat];
-      primitives.removeAllMarks(targetSeat, "bao_le");
-      const branch = pickRandom(
-        ["fire_and_forbid", "lose_hp_and_limit", "steal_hand"] as const,
-        state.rng
-      );
-      if (branch === "fire_and_forbid") {
-        primitives.log(
-          "skill",
-          `[Hung Hoạch] kích hoạt nhánh 1 lên ${target.displayName}: chịu 1 Sát thương Hỏa & cấm dùng [Sát] lên ${state.players[seatIndex].displayName} lượt này.`,
-          { actorSeat: seatIndex, targetSeat }
-        );
-        primitives.addModifier({
-          sourceSeat: seatIndex,
-          targetSeat,
-          type: "forbid_card_on_target",
-          cardKind: "slash_any",
-          againstSeat: seatIndex,
-          value: 1,
-          expires: "end_of_turn",
-        });
-        primitives.dealDamage(seatIndex, targetSeat, 1, "fire", []);
-      } else if (branch === "lose_hp_and_limit") {
-        primitives.log(
-          "skill",
-          `[Hung Hoạch] kích hoạt nhánh 2 lên ${target.displayName}: mất 1 sinh lực & giới hạn bài trên tay -1 lượt này.`,
-          { actorSeat: seatIndex, targetSeat }
-        );
-        primitives.addModifier({
-          sourceSeat: seatIndex,
-          targetSeat,
-          type: "hand_limit_delta",
-          value: -1,
-          expires: "end_of_turn",
-        });
-        primitives.loseHp(targetSeat, 1, "Hung Hoạch");
-      } else {
-        primitives.log(
-          "skill",
-          `[Hung Hoạch] kích hoạt nhánh 3 lên ${target.displayName}: ${state.players[seatIndex].displayName} lấy ngẫu nhiên 1 lá bài trên tay.`,
-          { actorSeat: seatIndex, targetSeat }
-        );
-        if (target.hand.length > 0) {
-          const stolen = pickRandom(target.hand, state.rng);
-          primitives.moveCardsToHand([stolen.instanceId], seatIndex, "Hung Hoạch");
-        }
-      }
-    }
-  },
+  triggers: [
+    {
+      timings: ["damage_inflicting"],
+      compulsory: true,
+      conditions: [
+        { kind: "is_damage_source" },
+        { kind: "target_has_mark", mark: "bao_le" },
+      ],
+      steps: [{ op: "modify_damage", delta: 1 }],
+    },
+    {
+      timings: ["phase_play_start"],
+      compulsory: true,
+      conditions: [
+        { kind: "is_other_player" },
+        { kind: "target_has_mark", mark: "bao_le" },
+      ],
+      steps: [
+        { op: "remove_all_marks", target: "event_owner", mark: "bao_le" },
+        {
+          op: "random_branch",
+          branches: [
+            {
+              label: "1 Sát thương Hỏa & cấm dùng [Sát] lên bạn lượt này",
+              steps: [
+                {
+                  op: "add_temp_modifier",
+                  target: "event_owner",
+                  modType: "forbid_card_on_target",
+                  cardKind: "slash_any",
+                  againstSelf: true,
+                  value: 1,
+                  expires: "end_of_turn",
+                },
+                {
+                  op: "deal_damage",
+                  source: "self",
+                  target: "event_owner",
+                  amount: { source: "const", value: 1 },
+                  element: "fire",
+                },
+              ],
+            },
+            {
+              label: "Mất 1 sinh lực & giới hạn bài trên tay -1 lượt này",
+              steps: [
+                {
+                  op: "add_temp_modifier",
+                  target: "event_owner",
+                  modType: "hand_limit_delta",
+                  value: -1,
+                  expires: "end_of_turn",
+                },
+                {
+                  op: "lose_hp",
+                  target: "event_owner",
+                  amount: { source: "const", value: 1 },
+                },
+              ],
+            },
+            {
+              label: "Thu ngẫu nhiên 1 lá bài trên tay họ",
+              steps: [{ op: "steal_random_hand", target: "event_owner" }],
+            },
+          ],
+        },
+      ],
+    },
+  ],
 });
 
-export const LOA_Y_SKILL: RuntimeSkill = defineCustomSkill({
+export const LOA_Y_SKILL: RuntimeSkill = compileFlowSkillV2({
+  version: 2,
   id: "loa_y",
   name: "Lõa Y",
   description:
     "Giai đoạn ra bài 1 lần, bạn có thể bỏ 1 lá bài trên tay: trong lượt này, Sát thương bạn gây ra tăng +1.",
   tags: ["Chủ Động"],
   frequency: "Giai đoạn ra bài 1 lần",
-  timings: ["damage_inflicting"],
   compulsory: true,
-  canActivateInPlayPhase: (state, seatIndex) => {
-    const player = state.players[seatIndex];
-    const used = player.skillUsesThisPhase.loa_y ?? 0;
-    const usable = used < 1 && player.hand.length >= 1;
-    return {
-      usable,
-      discardCount: 1,
-      allowedCardIds: player.hand.map((c) => c.instanceId),
-      allowedTargetSeats: [],
-      reason: used >= 1 ? "Đã kích hoạt Lõa Y lượt này" : undefined,
-    };
+  active: {
+    maxUsesPerPlayPhase: 1,
+    discardCount: 1,
+    targetFilter: "none",
+    steps: [
+      {
+        op: "add_temp_modifier",
+        target: "self",
+        modType: "damage_delta",
+        value: 1,
+        expires: "end_of_turn",
+      },
+    ],
   },
-  onActivateInPlayPhase: ({ state, seatIndex, primitives }, input) => {
-    if (input.cardIds.length === 0) return;
-    primitives.discardCards(seatIndex, [input.cardIds[0]], "Lõa Y");
-    state.players[seatIndex].skillUsesThisPhase.loa_y =
-      (state.players[seatIndex].skillUsesThisPhase.loa_y ?? 0) + 1;
-    primitives.addModifier({
-      sourceSeat: seatIndex,
-      targetSeat: seatIndex,
-      type: "damage_delta",
-      value: 1,
-      expires: "end_of_turn",
-    });
-    primitives.log(
-      "skill",
-      `${state.players[seatIndex].displayName} phát động [Lõa Y]: Sát thương gây ra trong lượt này +1!`,
-      { actorSeat: seatIndex }
-    );
-  },
-  canTrigger: ({ state, seatIndex, event }) => {
-    if (event?.timing !== "damage_inflicting" || !event.damage) return false;
-    if (event.damage.sourceSeat !== seatIndex) return false;
-    return state.modifiers.some(
-      (m) => m.type === "damage_delta" && m.sourceSeat === seatIndex && m.value > 0
-    );
-  },
-  onTrigger: ({ state, seatIndex, event, primitives }) => {
-    if (!event?.damage) return;
-    const bonus = state.modifiers
-      .filter((m) => m.type === "damage_delta" && m.sourceSeat === seatIndex)
-      .reduce((sum, m) => sum + m.value, 0);
-    if (bonus > 0) {
-      event.damage.amount += bonus;
-      primitives.log(
-        "skill",
-        `[Lõa Y]: Sát thương của ${state.players[seatIndex].displayName} tăng +${bonus}!`,
-        { actorSeat: seatIndex, targetSeat: event.damage.targetSeat }
-      );
-    }
-  },
+  triggers: [
+    {
+      timings: ["damage_inflicting"],
+      compulsory: true,
+      conditions: [
+        { kind: "is_damage_source" },
+        { kind: "has_damage_modifier" },
+      ],
+      steps: [{ op: "modify_damage", useDamageModifier: true }],
+    },
+  ],
 });
 
-export const CUONG_LIET_SKILL: RuntimeSkill = defineCustomSkill({
+export const CUONG_LIET_SKILL: RuntimeSkill = compileFlowSkillV2({
+  version: 2,
   id: "cuong_liet",
   name: "Cương Liệt",
   description:
@@ -506,50 +431,54 @@ export const CUONG_LIET_SKILL: RuntimeSkill = defineCustomSkill({
   tags: ["Bị Động"],
   frequency: null,
   compulsory: false,
-  timings: ["after_damage_taken"],
-  canTrigger: ({ state, seatIndex, event }) => {
-    if (event?.timing !== "after_damage_taken" || !event.damage) return false;
-    const src = event.damage.sourceSeat;
-    return (
-      event.damage.targetSeat === seatIndex &&
-      src !== null &&
-      src !== seatIndex &&
-      Boolean(state.players[src]?.alive)
-    );
-  },
-  onTrigger: ({ seatIndex, event, primitives }) => {
-    const src = event?.damage?.sourceSeat;
-    if (src === null || src === undefined) return;
-    primitives.pushFrame({
-      kind: "skill_effect_followup",
-      seatIndex,
-      skillId: "cuong_liet",
-      step: "resolve",
-      payload: { sourceSeat: src },
-    });
-    primitives.startJudge(seatIndex, "Cương Liệt");
-  },
+  triggers: [
+    {
+      timings: ["after_damage_taken"],
+      conditions: [{ kind: "is_event_target" }],
+      steps: [
+        { op: "start_judge", target: "self", reason: "Cương Liệt" },
+        {
+          op: "if_else",
+          conditions: [{ kind: "judge_suit_not", suit: "heart" }],
+          thenSteps: [
+            {
+              op: "deal_damage",
+              source: "self",
+              target: "event_source",
+              amount: { source: "const", value: 1 },
+              element: "normal",
+            },
+          ],
+        },
+      ],
+    },
+  ],
 });
 
-export const TAP_TRI_SKILL: RuntimeSkill = defineCustomSkill({
+export const TAP_TRI_SKILL: RuntimeSkill = compileFlowSkillV2({
+  version: 2,
   id: "tap_tri",
   name: "Tập Trí",
   description: "Khi bạn sử dụng 1 lá Cẩm Nang, bạn có thể rút 1 lá bài.",
   tags: ["Bị Động"],
   frequency: null,
   compulsory: false,
-  timings: ["card_used"],
-  canTrigger: ({ seatIndex, event }) => {
-    if (event?.timing !== "card_used") return false;
-    if (event.seatIndex !== seatIndex || !event.virtualKind) return false;
-    return CARD_DEFINITIONS[event.virtualKind]?.category === "scroll";
-  },
-  onTrigger: ({ seatIndex, primitives }) => {
-    primitives.drawCards(seatIndex, 1, "Tập Trí");
-  },
+  triggers: [
+    {
+      timings: ["card_used"],
+      conditions: [
+        { kind: "is_event_owner" },
+        { kind: "event_card_is_scroll" },
+      ],
+      steps: [
+        { op: "draw", target: "self", amount: { source: "const", value: 1 } },
+      ],
+    },
+  ],
 });
 
-export const CUONG_COT_SKILL: RuntimeSkill = defineCustomSkill({
+export const CUONG_COT_SKILL: RuntimeSkill = compileFlowSkillV2({
+  version: 2,
   id: "cuong_cot",
   name: "Cuồng Cốt",
   description:
@@ -557,28 +486,36 @@ export const CUONG_COT_SKILL: RuntimeSkill = defineCustomSkill({
   tags: ["Bị Động"],
   frequency: null,
   compulsory: false,
-  timings: ["after_damage_taken"],
-  canTrigger: ({ state, seatIndex, event }) => {
-    if (event?.timing !== "after_damage_taken" || !event.damage) return false;
-    if (
-      event.damage.sourceSeat !== seatIndex ||
-      event.damage.targetSeat === seatIndex
-    ) {
-      return false;
-    }
-    return getSeatDistance(state, seatIndex, event.damage.targetSeat) <= 1;
-  },
-  onTrigger: ({ state, seatIndex, primitives }) => {
-    const self = state.players[seatIndex];
-    if (self.hp < self.hpMax) {
-      primitives.recoverHp(seatIndex, 1, "Cuồng Cốt");
-    } else {
-      primitives.drawCards(seatIndex, 1, "Cuồng Cốt");
-    }
-  },
+  triggers: [
+    {
+      timings: ["after_damage_taken"],
+      conditions: [{ kind: "is_damage_source" }, { kind: "distance_lte_1" }],
+      steps: [
+        {
+          op: "if_else",
+          conditions: [{ kind: "self_wounded" }],
+          thenSteps: [
+            {
+              op: "recover_hp",
+              target: "self",
+              amount: { source: "const", value: 1 },
+            },
+          ],
+          elseSteps: [
+            {
+              op: "draw",
+              target: "self",
+              amount: { source: "const", value: 1 },
+            },
+          ],
+        },
+      ],
+    },
+  ],
 });
 
-export const CHE_HANH_SKILL: RuntimeSkill = defineCustomSkill({
+export const CHE_HANH_SKILL: RuntimeSkill = compileFlowSkillV2({
+  version: 2,
   id: "che_hanh",
   name: "Chế Hành",
   description:
@@ -586,34 +523,29 @@ export const CHE_HANH_SKILL: RuntimeSkill = defineCustomSkill({
   tags: ["Chủ Động"],
   frequency: "Giai đoạn ra bài 1 lần",
   compulsory: false,
-  canActivateInPlayPhase: (state, seatIndex) => {
-    const player = state.players[seatIndex];
-    const used = player.skillUsesThisPhase.che_hanh ?? 0;
-    const usable = used < 1 && player.hand.length >= 1;
-    return {
-      usable,
-      discardCount: 1,
-      allowedCardIds: player.hand.map((c) => c.instanceId),
-      allowedTargetSeats: [],
-      reason: used >= 1 ? "Đã dùng Chế Hành trong lượt này" : undefined,
-    };
-  },
-  onActivateInPlayPhase: ({ state, seatIndex, primitives }, input) => {
-    if (input.cardIds.length === 0) return;
-    const player = state.players[seatIndex];
-    const willEmpty = player.hand.length <= input.cardIds.length;
-    primitives.discardCards(seatIndex, input.cardIds, "Chế Hành");
-    player.skillUsesThisPhase.che_hanh =
-      (player.skillUsesThisPhase.che_hanh ?? 0) + 1;
-    primitives.drawCards(
-      seatIndex,
-      input.cardIds.length + (willEmpty ? 1 : 0),
-      "Chế Hành"
-    );
+  active: {
+    maxUsesPerPlayPhase: 1,
+    discardCount: 1,
+    targetFilter: "none",
+    steps: [
+      { op: "draw", target: "self", amount: { source: "cost_count" } },
+      {
+        op: "if_else",
+        conditions: [{ kind: "cost_emptied_hand" }],
+        thenSteps: [
+          {
+            op: "draw",
+            target: "self",
+            amount: { source: "const", value: 1 },
+          },
+        ],
+      },
+    ],
   },
 });
 
-export const KIEU_CO_SKILL: RuntimeSkill = defineCustomSkill({
+export const KIEU_CO_SKILL: RuntimeSkill = compileFlowSkillV2({
+  version: 2,
   id: "kieu_co",
   name: "Kiêu Cơ",
   description:
@@ -621,21 +553,26 @@ export const KIEU_CO_SKILL: RuntimeSkill = defineCustomSkill({
   tags: ["Bị Động"],
   frequency: null,
   compulsory: false,
-  timings: ["cards_lost"],
-  canTrigger: ({ seatIndex, event }) => {
-    return (
-      event?.timing === "cards_lost" &&
-      event.lostFromSeat === seatIndex &&
-      (event.lostEquipCount ?? 0) > 0
-    );
-  },
-  onTrigger: ({ seatIndex, event, primitives }) => {
-    const count = Math.max(1, event?.lostEquipCount ?? 1);
-    primitives.drawCards(seatIndex, count * 2, "Kiêu Cơ");
-  },
+  triggers: [
+    {
+      timings: ["cards_lost"],
+      conditions: [
+        { kind: "is_event_owner" },
+        { kind: "lost_equip_gt_zero" },
+      ],
+      steps: [
+        {
+          op: "draw",
+          target: "self",
+          amount: { source: "lost_equip_count", multiplier: 2, min: 2 },
+        },
+      ],
+    },
+  ],
 });
 
-export const VO_SONG_SKILL: RuntimeSkill = defineCustomSkill({
+export const VO_SONG_SKILL: RuntimeSkill = compileFlowSkillV2({
+  version: 2,
   id: "vo_song",
   name: "Vô Song",
   description:
@@ -643,39 +580,27 @@ export const VO_SONG_SKILL: RuntimeSkill = defineCustomSkill({
   tags: ["Tỏa Định Kỹ"],
   frequency: null,
   compulsory: true,
+  passiveModifiers: [{ type: "require_extra_dodge", value: 1 }],
 });
 
-export const LUAN_KICH_SKILL: RuntimeSkill = defineCustomSkill({
+export const LUAN_KICH_SKILL: RuntimeSkill = compileFlowSkillV2({
+  version: 2,
   id: "luan_kich",
   name: "Loạn Kích",
   description:
     "Giai đoạn ra bài, bạn có thể dùng 2 lá bài trên tay cùng chất xem như sử dụng [Vạn Tiễn Tề Phát].",
-  tags: ["Chuyển Hóa Kỹ"],
+  tags: ["Chuyển Hóa Bài"],
   frequency: null,
   compulsory: false,
-  getViewAsSpecs: ({ player, usage }) => {
-    if (usage !== "play_phase" || player.hand.length < 2) return [];
-    const suitCounts = new Map<Suit, number>();
-    for (const c of player.hand) {
-      suitCounts.set(c.suit, (suitCounts.get(c.suit) ?? 0) + 1);
-    }
-    const eligibleIds = player.hand
-      .filter((c) => (suitCounts.get(c.suit) ?? 0) >= 2)
-      .map((c) => c.instanceId);
-    if (eligibleIds.length < 2) return [];
-    return [
-      {
-        skillId: "luan_kich",
-        skillName: "Loạn Kích",
-        asKind: "scroll_archery",
-        minCards: 2,
-        maxCards: 2,
-        allowedCardIds: eligibleIds,
-        description:
-          "Chọn 2 lá bài trên tay CÙNG CHẤT để xem như sử dụng [Vạn Tiễn Tề Phát].",
-      },
-    ];
-  },
+  viewAs: [
+    {
+      asKind: "scroll_archery",
+      usages: ["play_phase"],
+      cardCount: 2,
+      sameSuitOnly: true,
+      filter: { zones: ["hand"] },
+    },
+  ],
 });
 
 export function createDefaultSkillRegistry(): SkillRegistry {
@@ -683,6 +608,7 @@ export function createDefaultSkillRegistry(): SkillRegistry {
   for (const spec of OFFICIAL_DSL_SKILLS) {
     registry.register(compileDeclarativeSkill(spec));
   }
+  registry.register(GIAN_HUNG_SKILL);
   registry.register(DI_KE_SKILL);
   registry.register(HUNG_HOACH_SKILL);
   registry.register(LOA_Y_SKILL);
@@ -693,12 +619,35 @@ export function createDefaultSkillRegistry(): SkillRegistry {
   registry.register(KIEU_CO_SKILL);
   registry.register(VO_SONG_SKILL);
   registry.register(LUAN_KICH_SKILL);
+  // Register all upgraded GuoZhan Standard skills (overriding base IDs to exact QC Standard rules + 37 new generals' skills!)
+  for (const sk of ALL_QC_UPGRADED_SKILLS) {
+    registry.register(sk);
+  }
   return registry;
 }
 
+const QC_SKILL_BY_ID = new Map(ALL_QC_UPGRADED_SKILLS.map((s) => [s.id, s]));
+function qcMeta(
+  id: string,
+  fallbackName: string,
+  fallbackDesc: string,
+  fallbackTags: string[] = ["Bị Động"],
+  frequency?: string | null
+) {
+  const s = QC_SKILL_BY_ID.get(id);
+  return {
+    id,
+    name: s?.name ?? fallbackName,
+    description: s?.description ?? fallbackDesc,
+    tags: s?.tags ?? fallbackTags,
+    ...(s?.frequency ?? frequency ? { frequency: (s?.frequency ?? frequency) as string } : {}),
+  };
+}
+
 /**
- * Built-in Official v1 Test Generals Catalog (enriched automatically with live Archive portraits/variants when connected to Supabase!).
- * Includes 8 classic Official generals + Từ Vinh showcase (plus paired faction depth so 2–8 player GuoZhan drafts always have valid same-faction pairs!).
+ * Full 60 Quốc Chiến – Tiêu Chuẩn Generals (15 Ngụy / 15 Thục / 15 Ngô / 15 Quần)
+ * + Từ Vinh showcase = 61 playable official generals!
+ * All companionNames are explicitly populated so Game Studio shows exact Châu Liên pairs.
  */
 export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
   {
@@ -709,13 +658,14 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "wei",
     hp: 2,
     gender: "male",
+    companionNames: ["Hứa Chử", "Điển Vi"],
     skillIds: ["gian_hung"],
     skillsMeta: [
       {
         id: "gian_hung",
         name: "Gian Hùng",
         description:
-          "Sau khi bạn chịu Sát thương, bạn có thể thu lấy lá bài đã gây Sát thương cho bạn.",
+          "Sau khi nhận Sát thương, bạn có thể thu lấy lá đã gây Sát thương hoặc rút 1 lá.",
         tags: ["Bị Động"],
       },
     ],
@@ -728,20 +678,21 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "wei",
     hp: 1.5,
     gender: "male",
+    companionNames: [],
     skillIds: ["thien_do", "di_ke"],
     skillsMeta: [
       {
         id: "thien_do",
         name: "Thiên Đố",
         description:
-          "Sau khi lá phán xét của bạn có hiệu lực, bạn có thể thu lấy lá đó.",
+          "Sau khi lá phán xét của bạn có hiệu lực, bạn có thể thu lấy lá phán xét đó.",
         tags: ["Bị Động"],
       },
       {
         id: "di_ke",
         name: "Di Kế",
         description:
-          "Sau khi bạn chịu 1 điểm Sát thương, bạn có thể rút 2 lá bài rồi giao tùy ý số lá trong số đó cho người chơi khác.",
+          "Sau khi nhận Sát thương, bạn có thể xem 2 lá, sau đó đem tùy ý các lá đó giao cho tùy ý người chơi.",
         tags: ["Bị Động"],
       },
     ],
@@ -754,15 +705,15 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "shu",
     hp: 2,
     gender: "male",
+    companionNames: ["Lưu Bị", "Quan Vũ"],
     skillIds: ["bao_hao"],
     skillsMeta: [
-      {
-        id: "bao_hao",
-        name: "Bào Hao",
-        description:
-          "Tỏa Định Kỹ. Bạn sử dụng [Sát] không giới hạn số lần trong giai đoạn ra bài.",
-        tags: ["Tỏa Định Kỹ"],
-      },
+      qcMeta(
+        "bao_hao",
+        "Bào Hao",
+        "Tỏa Định Kỹ. Bạn sử dụng [Sát] không giới hạn số lần; Khi bạn sử dụng lá [Sát] thứ 2 trong lượt hiện tại, bạn rút 1 lá.",
+        ["Tỏa Định Kỹ"]
+      ),
     ],
   },
   {
@@ -773,15 +724,15 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "shu",
     hp: 2.5,
     gender: "male",
+    companionNames: ["Lưu Bị", "Trương Phi"],
     skillIds: ["vu_thanh"],
     skillsMeta: [
-      {
-        id: "vu_thanh",
-        name: "Vũ Thánh",
-        description:
-          "Bạn có thể xem 1 lá bài màu Đỏ như [Sát] để sử dụng hoặc đả xuất.",
-        tags: ["Chuyển Hóa Kỹ"],
-      },
+      qcMeta(
+        "vu_thanh",
+        "Võ Thánh",
+        "Bạn có thể đem lá màu Đỏ sử dụng/đả xuất như [Sát]; Bạn sử dụng [Sát] chất ♦ không hạn chế cự ly.",
+        ["Chuyển Hóa Bài"]
+      ),
     ],
   },
   {
@@ -792,15 +743,15 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "shu",
     hp: 2,
     gender: "male",
+    companionNames: ["Lưu Thiện"],
     skillIds: ["long_dam"],
     skillsMeta: [
-      {
-        id: "long_dam",
-        name: "Long Đảm",
-        description:
-          "Bạn có thể xem [Sát] như [Thiểm], hoặc xem [Thiểm] như [Sát] để sử dụng hoặc đả xuất.",
-        tags: ["Chuyển Hóa Kỹ"],
-      },
+      qcMeta(
+        "long_dam",
+        "Long Đảm",
+        "Bạn có thể sử dụng/đả xuất [Sát] như [Thiểm] và ngược lại.",
+        ["Chuyển Hóa Bài"]
+      ),
     ],
   },
   {
@@ -811,15 +762,17 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "wu",
     hp: 2,
     gender: "male",
-    skillIds: ["ky_tap"],
+    companionNames: [],
+    skillIds: ["ky_tap", "phan_uy"],
     skillsMeta: [
       {
         id: "ky_tap",
         name: "Kỳ Tập",
         description:
-          "Giai đoạn ra bài, bạn có thể xem 1 lá bài màu Đen như [Quá Hà Sách Kiều] để sử dụng.",
-        tags: ["Chuyển Hóa Kỹ"],
+          "Giai đoạn ra bài, bạn có thể đem 1 lá màu Đen sử dụng như [Quá Hà Sách Kiều].",
+        tags: ["Chuyển Hóa Bài"],
       },
+      qcMeta("phan_uy", "Phân Uy", "Hạn Định Kỹ.", ["Hạn Định Kỹ", "Bị Động"]),
     ],
   },
   {
@@ -830,15 +783,11 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "wu",
     hp: 1.5,
     gender: "male",
-    skillIds: ["lien_doanh"],
+    companionNames: [],
+    skillIds: ["khiem_ton", "do_the"],
     skillsMeta: [
-      {
-        id: "lien_doanh",
-        name: "Liên Doanh",
-        description:
-          "Sau khi bạn mất đi lá bài cuối cùng trên tay, bạn có thể rút 1 lá bài.",
-        tags: ["Bị Động"],
-      },
+      qcMeta("khiem_ton", "Khiêm Tốn", "Tỏa Định Kỹ.", ["Tỏa Định Kỹ"]),
+      qcMeta("do_the", "Độ Thế", "Giai đoạn ra bài 4 lần.", ["Chuyển Hóa Bài"]),
     ],
   },
   {
@@ -849,23 +798,17 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "qun",
     hp: 1.5,
     gender: "male",
-    skillIds: ["thanh_nang", "cap_cuu"],
+    companionNames: [],
+    skillIds: ["cap_cuu", "tru_le"],
     skillsMeta: [
-      {
-        id: "thanh_nang",
-        name: "Thanh Nang",
-        description:
-          "Giai đoạn ra bài 1 lần, bạn có thể bỏ 1 lá bài trên tay rồi lệnh 1 người chơi đã mất sinh lực hồi 1 sinh lực.",
-        tags: ["Chủ Động"],
-        frequency: "Giai đoạn ra bài 1 lần",
-      },
       {
         id: "cap_cuu",
         name: "Cấp Cứu",
         description:
-          "Ngoài lượt của bạn, bạn có thể xem 1 lá bài màu Đỏ như [Đào] để sử dụng.",
-        tags: ["Chuyển Hóa Kỹ"],
+          "Ngoài lượt của bạn, bạn có thể đem 1 lá màu Đỏ sử dụng như [Đào].",
+        tags: ["Chuyển Hóa Bài"],
       },
+      qcMeta("tru_le", "Trừ Lệ", "Giai đoạn ra bài 1 lần.", ["Chủ Động"]),
     ],
   },
   {
@@ -876,6 +819,7 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "qun",
     hp: 2,
     gender: "male",
+    companionNames: [],
     skillIds: ["hung_hoach"],
     skillsMeta: [
       {
@@ -888,8 +832,6 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
       },
     ],
   },
-  // Additional 7 Official GuoZhan Generals -> 16 unique generals (4 Wei, 4 Shu, 4 Wu, 4 Qun)
-  // Ensures 100% unique disjoint dealing across 2–8 seats with ZERO duplicates!
   {
     id: "gz_zhen_ji",
     name: "Chân Cơ",
@@ -898,15 +840,17 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "wei",
     hp: 1.5,
     gender: "female",
-    skillIds: ["khuynh_quoc"],
+    companionNames: ["Tào Phi"],
+    skillIds: ["khuynh_quoc", "lac_than"],
     skillsMeta: [
       {
         id: "khuynh_quoc",
         name: "Khuynh Quốc",
         description:
-          "Bạn có thể xem 1 lá bài trên tay màu Đen như [Thiểm] để sử dụng hoặc đả xuất.",
-        tags: ["Chuyển Hóa Kỹ"],
+          "Bạn có thể đem 1 lá màu Đen trên tay sử dụng/đả xuất như [Thiểm].",
+        tags: ["Chuyển Hóa Bài"],
       },
+      qcMeta("lac_than", "Lạc Thần", "Giai đoạn chuẩn bị phán xét Đen.", ["Bị Động"]),
     ],
   },
   {
@@ -917,15 +861,9 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "wei",
     hp: 2,
     gender: "male",
+    companionNames: [],
     skillIds: ["cu_thu"],
-    skillsMeta: [
-      {
-        id: "cu_thu",
-        name: "Cứ Thủ",
-        description: "Giai đoạn kết thúc, bạn có thể rút 1 lá bài.",
-        tags: ["Bị Động"],
-      },
-    ],
+    skillsMeta: [qcMeta("cu_thu", "Cự Thủ", "Giai đoạn kết thúc.", ["Bị Động"])],
   },
   {
     id: "gz_ma_chao",
@@ -935,14 +873,16 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "shu",
     hp: 2,
     gender: "male",
-    skillIds: ["ma_thuat"],
+    companionNames: [],
+    skillIds: ["ma_thuat", "thiet_ky"],
     skillsMeta: [
       {
         id: "ma_thuat",
         name: "Mã Thuật",
-        description: "Tỏa Định Kỹ. Khoảng cách từ bạn tới người chơi khác -1.",
+        description: "Tỏa Định Kỹ. Bạn tính toán cự ly đến người chơi khác -1.",
         tags: ["Tỏa Định Kỹ"],
       },
+      qcMeta("thiet_ky", "Thiết Kỵ", "Sau khi sử dụng [Sát] chỉ định mục tiêu.", ["Bị Động"]),
     ],
   },
   {
@@ -953,14 +893,11 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "wu",
     hp: 1.5,
     gender: "male",
-    skillIds: ["anh_tu"],
+    companionNames: ["Hoàng Cái", "Tiểu Kiều"],
+    skillIds: ["anh_tu", "phan_gian"],
     skillsMeta: [
-      {
-        id: "anh_tu",
-        name: "Anh Tư",
-        description: "Giai đoạn chuẩn bị, bạn có thể rút thêm 1 lá bài.",
-        tags: ["Bị Động"],
-      },
+      qcMeta("anh_tu", "Anh Tư", "Tỏa Định Kỹ.", ["Tỏa Định Kỹ"]),
+      qcMeta("phan_gian", "Phản Gián", "Giai đoạn ra bài 1 lần.", ["Chủ Động"]),
     ],
   },
   {
@@ -971,17 +908,9 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "wu",
     hp: 2,
     gender: "male",
+    companionNames: ["Chu Du"],
     skillIds: ["kho_nhuc"],
-    skillsMeta: [
-      {
-        id: "kho_nhuc",
-        name: "Khổ Nhục",
-        description:
-          "Giai đoạn ra bài 1 lần, bạn có thể mất 1 sinh lực rồi rút 2 lá bài.",
-        tags: ["Chủ Động"],
-        frequency: "Giai đoạn ra bài 1 lần",
-      },
-    ],
+    skillsMeta: [qcMeta("kho_nhuc", "Khổ Nhục", "Giai đoạn ra bài 1 lần.", ["Chủ Động"])],
   },
   {
     id: "gz_diao_chan",
@@ -991,12 +920,14 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "qun",
     hp: 1.5,
     gender: "female",
-    skillIds: ["be_nguyet"],
+    companionNames: ["Lữ Bố"],
+    skillIds: ["ly_gian", "be_nguyet"],
     skillsMeta: [
+      qcMeta("ly_gian", "Ly Gián", "Giai đoạn ra bài 1 lần.", ["Chủ Động"]),
       {
         id: "be_nguyet",
         name: "Bế Nguyệt",
-        description: "Giai đoạn kết thúc, bạn có thể rút 1 lá bài.",
+        description: "Giai đoạn kết thúc, bạn có thể rút 1 lá.",
         tags: ["Bị Động"],
       },
     ],
@@ -1009,17 +940,18 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "qun",
     hp: 2,
     gender: "male",
-    skillIds: ["ma_thuat"],
+    companionNames: [],
+    skillIds: ["ma_thuat", "kien_xuat"],
     skillsMeta: [
       {
         id: "ma_thuat",
         name: "Mã Thuật",
-        description: "Tỏa Định Kỹ. Khoảng cách từ bạn tới người chơi khác -1.",
+        description: "Tỏa Định Kỹ. Bạn tính toán cự ly đến người chơi khác -1.",
         tags: ["Tỏa Định Kỹ"],
       },
+      qcMeta("kien_xuat", "Kiện Xuất", "Sau khi bạn sử dụng [Sát].", ["Bị Động"]),
     ],
   },
-  // Wave 3 Expansion: +8 Classic GuoZhan Generals -> 24 Unique Official Generals (6 Wei, 6 Shu, 6 Wu, 6 Qun)
   {
     id: "gz_xu_chu",
     name: "Hứa Chử",
@@ -1028,17 +960,9 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "wei",
     hp: 2,
     gender: "male",
+    companionNames: ["Tào Tháo"],
     skillIds: ["loa_y"],
-    skillsMeta: [
-      {
-        id: "loa_y",
-        name: "Lõa Y",
-        description:
-          "Giai đoạn ra bài 1 lần, bạn có thể bỏ 1 lá bài trên tay: trong lượt này, Sát thương bạn gây ra tăng +1.",
-        tags: ["Chủ Động"],
-        frequency: "Giai đoạn ra bài 1 lần",
-      },
-    ],
+    skillsMeta: [qcMeta("loa_y", "Khỏa Y", "Cuối giai đoạn rút bài.", ["Bị Động"])],
   },
   {
     id: "gz_xiahou_dun",
@@ -1048,16 +972,9 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "wei",
     hp: 2,
     gender: "male",
+    companionNames: ["Hạ Hầu Uyên"],
     skillIds: ["cuong_liet"],
-    skillsMeta: [
-      {
-        id: "cuong_liet",
-        name: "Cương Liệt",
-        description:
-          "Sau khi bạn chịu Sát thương, bạn có thể mở phán xét: nếu kết quả không phải ♥, bạn gây 1 Sát thương lên nguồn gây Sát thương.",
-        tags: ["Bị Động"],
-      },
-    ],
+    skillsMeta: [qcMeta("cuong_liet", "Cương Liệt", "Sau khi nhận Sát thương.", ["Bị Động"])],
   },
   {
     id: "gz_huang_yueying",
@@ -1067,14 +984,11 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "shu",
     hp: 1.5,
     gender: "female",
-    skillIds: ["tap_tri"],
+    companionNames: ["Gia Cát Lượng", "Khổng Minh"],
+    skillIds: ["tap_tri", "ky_tai"],
     skillsMeta: [
-      {
-        id: "tap_tri",
-        name: "Tập Trí",
-        description: "Khi bạn sử dụng 1 lá Cẩm Nang, bạn có thể rút 1 lá bài.",
-        tags: ["Bị Động"],
-      },
+      qcMeta("tap_tri", "Tập Trí", "Khi dùng Cẩm Nang phổ thông.", ["Bị Động"]),
+      qcMeta("ky_tai", "Kỳ Tài", "Tỏa Định Kỹ.", ["Tỏa Định Kỹ"]),
     ],
   },
   {
@@ -1085,16 +999,9 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "shu",
     hp: 2,
     gender: "male",
+    companionNames: ["Hoàng Trung"],
     skillIds: ["cuong_cot"],
-    skillsMeta: [
-      {
-        id: "cuong_cot",
-        name: "Cuồng Cốt",
-        description:
-          "Sau khi bạn gây Sát thương cho người chơi khác ở cự ly ≤ 1, bạn có thể hồi 1 sinh lực (hoặc rút 1 lá bài nếu đang đầy máu).",
-        tags: ["Bị Động"],
-      },
-    ],
+    skillsMeta: [qcMeta("cuong_cot", "Cuồng Cốt", "Sau khi gây 1 ST trong tầm 1.", ["Bị Động"])],
   },
   {
     id: "gz_sun_quan",
@@ -1104,17 +1011,9 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "wu",
     hp: 2,
     gender: "male",
+    companionNames: ["Chu Thái"],
     skillIds: ["che_hanh"],
-    skillsMeta: [
-      {
-        id: "che_hanh",
-        name: "Chế Hành",
-        description:
-          "Giai đoạn ra bài 1 lần, bạn có thể bỏ 1 lá bài trên tay rồi rút 1 lá bài (rút 2 lá nếu đó là lá cuối cùng trên tay).",
-        tags: ["Chủ Động"],
-        frequency: "Giai đoạn ra bài 1 lần",
-      },
-    ],
+    skillsMeta: [qcMeta("che_hanh", "Chế Hành", "Giai đoạn ra bài 1 lần.", ["Chủ Động"])],
   },
   {
     id: "gz_sun_shangxiang",
@@ -1124,15 +1023,11 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "wu",
     hp: 1.5,
     gender: "female",
-    skillIds: ["kieu_co"],
+    companionNames: [],
+    skillIds: ["ket_nhan", "kieu_co"],
     skillsMeta: [
-      {
-        id: "kieu_co",
-        name: "Kiêu Cơ",
-        description:
-          "Sau khi bạn mất đi 1 lá bài trong khu vực Trang Bị, bạn có thể rút 2 lá bài.",
-        tags: ["Bị Động"],
-      },
+      qcMeta("ket_nhan", "Kết Nhân", "Giai đoạn ra bài 1 lần.", ["Chủ Động"]),
+      qcMeta("kieu_co", "Kiêu Cơ", "Khi mất bài trong khu trang bị.", ["Bị Động"]),
     ],
   },
   {
@@ -1143,13 +1038,14 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "qun",
     hp: 2.5,
     gender: "male",
+    companionNames: ["Điêu Thuyền"],
     skillIds: ["vo_song"],
     skillsMeta: [
       {
         id: "vo_song",
         name: "Vô Song",
         description:
-          "Tỏa Định Kỹ. Khi bạn sử dụng [Sát] nhắm vào mục tiêu, mục tiêu cần đả xuất liên tiếp 2 lá [Thiểm] mới có thể né tránh.",
+          "Tỏa Định Kỹ. Sau khi bạn sử dụng [Sát] chỉ định mục tiêu họ cần sử dụng 2 [Thiểm]; người chơi khác [Quyết Đấu] với bạn cần đả xuất 2 [Sát].",
         tags: ["Tỏa Định Kỹ"],
       },
     ],
@@ -1162,15 +1058,17 @@ export const DEFAULT_OFFICIAL_GENERALS: GeneralVariant[] = [
     faction: "qun",
     hp: 2,
     gender: "male",
+    companionNames: ["Nhan Lương & Văn Xú"],
     skillIds: ["luan_kich"],
     skillsMeta: [
       {
         id: "luan_kich",
         name: "Loạn Kích",
         description:
-          "Giai đoạn ra bài, bạn có thể dùng 2 lá bài trên tay cùng chất xem như sử dụng [Vạn Tiễn Tề Phát].",
-        tags: ["Chuyển Hóa Kỹ"],
+          "Giai đoạn ra bài, bạn có thể đem 2 lá trên tay cùng chất sử dụng như [Vạn Tiễn Tề Phát]; đồng minh cùng thế lực đả xuất [Thiểm] hưởng ứng có thể rút 1 lá.",
+        tags: ["Chuyển Hóa Bài"],
       },
     ],
   },
+  ...EXTRA_37_QC_STANDARD_GENERALS,
 ];
