@@ -2526,4 +2526,492 @@ test("21. Full 60 QC Standard Generals (15/faction + Từ Vinh = 61), 12 Phase T
   assert.ok(verifyCardConservation(stTk).ok);
 });
 
-console.log(`\n=== Result: ${passed}/21 test suites passed ===\n`);
+test("22. [Tam Tiêm Lưỡng Nhận Đao] 2-step UI, Hoàng Nguyệt Anh [Tập Trí] on [Vô Giải] & GuoZhan Kill Rewards/Penalties", () => {
+  // 1) [Tam Tiêm Lưỡng Nhận Đao]: Confirm -> Pick exact hand card -> Pick neighbor target on table!
+  let st = createMatch({
+    id: "triblade_2step_test",
+    config: { mode: "guozhan", seed: 2201, debugMode: true, mulliganLimit: 0 },
+    seats: [
+      { playerId: "p0", displayName: "Quan Vũ", isBot: false },
+      { playerId: "p1", displayName: "Tào Tháo", isBot: false },
+      { playerId: "p2", displayName: "Tôn Quyền", isBot: false },
+    ],
+    presetGenerals: {
+      0: { primaryId: "gz_guan_yu", deputyId: "gz_zhang_fei", reveal: true },
+      1: { primaryId: "gz_cao_cao", deputyId: "gz_xu_chu", reveal: true },
+      2: { primaryId: "gz_sun_quan", deputyId: "gz_gan_ning", reveal: true },
+    },
+  });
+  st = applyAction(st, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "equip_triblade",
+    destination: "hand",
+  }).state;
+  const triblade = st.players[0].hand.find((c) => c.kind === "equip_triblade")!;
+  st = applyAction(st, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [triblade.instanceId],
+    targetSeats: [0],
+  }).state;
+  st = applyAction(st, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "slash_normal",
+    destination: "hand",
+  }).state;
+  const sl = st.players[0].hand.find((c) => c.kind === "slash_normal")!;
+  const p2HpBefore = st.players[2].hp;
+  st = applyAction(st, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [sl.instanceId],
+    targetSeats: [1],
+  }).state;
+  if (st.pendingPrompt?.type === "respond_dodge") {
+    st = applyAction(st, {
+      type: "respond_cards",
+      seatIndex: 1,
+      cardIds: [],
+      pass: true,
+    }).state;
+  }
+  // Step 1: confirm_skill for equip_triblade
+  assert.equal(st.pendingPrompt?.type, "confirm_skill");
+  assert.equal(st.pendingPrompt?.skillId, "equip_triblade");
+  st = applyAction(st, { type: "confirm_skill", seatIndex: 0, accept: true }).state;
+  // Step 2a: discard_phase to pick exact hand card (pick LAST hand card, not hand[0]!)
+  assert.equal(st.pendingPrompt?.type, "discard_phase");
+  assert.equal(st.pendingPrompt?.meta?.kind, "equip_triblade_discard");
+  const chosenDiscardId = st.players[0].hand[st.players[0].hand.length - 1].instanceId;
+  st = applyAction(st, {
+    type: "respond_cards",
+    seatIndex: 0,
+    cardIds: [chosenDiscardId],
+  }).state;
+  // Step 2b: pick_target on table (allowedTargetSeats includes Seat 2 at distance 1 from Seat 1)
+  assert.equal(st.pendingPrompt?.type, "pick_target");
+  assert.equal(st.pendingPrompt?.meta?.kind, "equip_triblade_target");
+  assert.ok(st.pendingPrompt?.allowedTargetSeats?.includes(2));
+  st = applyAction(st, {
+    type: "choose_targets",
+    seatIndex: 0,
+    targetSeats: [2],
+  }).state;
+  assert.equal(
+    st.players[0].hand.some((c) => c.instanceId === chosenDiscardId),
+    false,
+    "[Tam Tiêm] must discard the exact card chosen by player"
+  );
+  assert.equal(
+    st.players[2].hp,
+    p2HpBefore - 1,
+    "[Tam Tiêm] must deal 1 damage to the chosen neighbor seat"
+  );
+  assert.ok(verifyCardConservation(st).ok);
+
+  // 2) Hoàng Nguyệt Anh [Tập Trí] MUST trigger when using [Vô Giải Khả Kích]!
+  let stNull = createMatch({
+    id: "tap_tri_nullification_test",
+    config: { mode: "guozhan", seed: 2202, debugMode: true, mulliganLimit: 0 },
+    seats: [
+      { playerId: "p0", displayName: "Tào Tháo", isBot: false },
+      { playerId: "p1", displayName: "Hoàng Nguyệt Anh", isBot: false },
+    ],
+    presetGenerals: {
+      0: { primaryId: "gz_cao_cao", deputyId: "gz_guo_jia", reveal: true },
+      1: { primaryId: "gz_huang_yueying", deputyId: "gz_zhuge_liang", reveal: true },
+    },
+  });
+  stNull = applyAction(stNull, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "scroll_ex_nihilo",
+    destination: "hand",
+  }).state;
+  stNull = applyAction(stNull, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 1,
+    cardKind: "scroll_nullification",
+    destination: "hand",
+  }).state;
+  const exCard = stNull.players[0].hand.find((c) => c.kind === "scroll_ex_nihilo")!;
+  const nullCard = stNull.players[1].hand.find((c) => c.kind === "scroll_nullification")!;
+  const hyaHandBefore = stNull.players[1].hand.length;
+  stNull = applyAction(stNull, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [exCard.instanceId],
+    targetSeats: [0],
+  }).state;
+  assert.equal(stNull.pendingPrompt?.type, "respond_nullification");
+  assert.equal(stNull.pendingPrompt?.seatIndex, 1);
+  stNull = applyAction(stNull, {
+    type: "respond_cards",
+    seatIndex: 1,
+    cardIds: [nullCard.instanceId],
+  }).state;
+  assert.equal(
+    stNull.pendingPrompt?.type,
+    "confirm_skill",
+    "[Tập Trí] MUST prompt when Hoàng Nguyệt Anh uses [Vô Giải Khả Kích]!"
+  );
+  assert.equal(stNull.pendingPrompt?.skillId, "tap_tri");
+  stNull = applyAction(stNull, { type: "confirm_skill", seatIndex: 1, accept: true }).state;
+  assert.equal(
+    stNull.players[1].hand.length,
+    hyaHandBefore, // -1 Vô Giải + 1 Tập Trí draw = same count!
+    "[Tập Trí] on [Vô Giải Khả Kích] must draw 1 card!"
+  );
+  assert.ok(verifyCardConservation(stNull).ok);
+
+  // 3) GuoZhan Kill Rewards & Penalties (Different faction X draw, Same faction discard hand+equip, Careerist +3, Hidden killer +X)
+  let stKill = createMatch({
+    id: "gz_kill_reward_penalty_test",
+    config: { mode: "guozhan", seed: 2203, debugMode: true, mulliganLimit: 0 },
+    seats: [
+      { playerId: "p0", displayName: "Tào Tháo (Ngụy)", isBot: false },
+      { playerId: "p1", displayName: "Trương Phi (Thục 1)", isBot: false },
+      { playerId: "p2", displayName: "Quan Vũ (Thục 2)", isBot: false },
+      { playerId: "p3", displayName: "Hứa Chử (Ngụy ẩn)", isBot: false },
+    ],
+    presetGenerals: {
+      0: { primaryId: "gz_cao_cao", deputyId: "gz_guo_jia", reveal: true },
+      1: { primaryId: "gz_zhang_fei", deputyId: "gz_zhao_yun", reveal: true },
+      2: { primaryId: "gz_guan_yu", deputyId: "gz_ma_chao", reveal: true },
+      3: { primaryId: "gz_xu_chu", deputyId: "gz_cao_ren", reveal: false },
+    },
+  });
+
+  // 3a) Different faction kill: Wei Seat 0 kills Shu Seat 1 while Shu Seat 2 is alive -> X = 2 cards drawn!
+  stKill.players[1].hp = 1;
+  // Remove Peaches/Alcohol from Seat 1 & Seat 2 so Seat 1 dies immediately
+  for (const s of [1, 2]) {
+    const kept = [];
+    for (const c of stKill.players[s].hand) {
+      if (c.kind === "peach" || c.kind === "alcohol") stKill.discardPile.push(c);
+      else kept.push(c);
+    }
+    stKill.players[s].hand = kept;
+  }
+  stKill = applyAction(stKill, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "slash_normal",
+    destination: "hand",
+  }).state;
+  const kSlash = stKill.players[0].hand.find((c) => c.kind === "slash_normal")!;
+  const p0HandBeforeKill = stKill.players[0].hand.length - 1;
+  stKill = applyAction(stKill, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [kSlash.instanceId],
+    targetSeats: [1],
+  }).state;
+  while (
+    stKill.pendingPrompt &&
+    stKill.pendingPrompt.type !== "play_phase"
+  ) {
+    if (stKill.pendingPrompt.type === "respond_dodge" || stKill.pendingPrompt.type === "respond_dying") {
+      stKill = applyAction(stKill, {
+        type: "respond_cards",
+        seatIndex: stKill.pendingPrompt.seatIndex,
+        cardIds: [],
+        pass: true,
+      }).state;
+    } else if (stKill.pendingPrompt.type === "confirm_skill") {
+      stKill = applyAction(stKill, {
+        type: "confirm_skill",
+        seatIndex: stKill.pendingPrompt.seatIndex,
+        accept: false,
+      }).state;
+    } else {
+      break;
+    }
+  }
+  assert.equal(stKill.players[1].alive, false, "Seat 1 must die");
+  assert.equal(
+    stKill.players[0].hand.length,
+    p0HandBeforeKill + 2,
+    "Killing Shu with 2 Shu players (victim + 1 alive) must reward +2 cards!"
+  );
+
+  // 3b) Same faction penalty (even when victim Seat 3 was hidden -> reveals Wei upon death!):
+  // Equip weapon on Seat 0 first to confirm BOTH hand AND equip are discarded!
+  stKill = applyAction(stKill, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "equip_crossbow",
+    destination: "hand",
+  }).state;
+  const xb = stKill.players[0].hand.find((c) => c.kind === "equip_crossbow")!;
+  stKill = applyAction(stKill, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [xb.instanceId],
+    targetSeats: [0],
+  }).state;
+  assert.ok(stKill.players[0].equip.weapon, "Seat 0 has weapon equipped before ally kill");
+
+  stKill.players[3].hp = 1;
+  stKill.discardPile.push(...stKill.players[3].hand);
+  stKill.players[3].hand = [];
+  stKill = applyAction(stKill, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "slash_normal",
+    destination: "hand",
+  }).state;
+  const allySlash = stKill.players[0].hand.find((c) => c.kind === "slash_normal")!;
+  stKill = applyAction(stKill, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [allySlash.instanceId],
+    targetSeats: [3],
+  }).state;
+  while (
+    stKill.pendingPrompt &&
+    stKill.pendingPrompt.type !== "play_phase"
+  ) {
+    if (stKill.pendingPrompt.type === "respond_dodge" || stKill.pendingPrompt.type === "respond_dying") {
+      stKill = applyAction(stKill, {
+        type: "respond_cards",
+        seatIndex: stKill.pendingPrompt.seatIndex,
+        cardIds: [],
+        pass: true,
+      }).state;
+    } else if (stKill.pendingPrompt.type === "confirm_skill") {
+      stKill = applyAction(stKill, {
+        type: "confirm_skill",
+        seatIndex: stKill.pendingPrompt.seatIndex,
+        accept: false,
+      }).state;
+    } else {
+      break;
+    }
+  }
+  assert.equal(stKill.players[3].alive, false, "Hidden Wei ally Seat 3 must die");
+  assert.equal(stKill.players[3].faction, "wei", "Hidden victim must reveal true Wei faction upon death");
+  assert.equal(stKill.players[0].hand.length, 0, "Killing same-faction ally must discard ALL hand cards!");
+  assert.equal(stKill.players[0].equip.weapon, null, "Killing same-faction ally must discard ALL equipment cards!");
+  assert.ok(verifyCardConservation(stKill).ok);
+
+  // 3c) Careerist (Dã Tâm Gia) killer draws 3 cards regardless of victim faction!
+  let stCar = createMatch({
+    id: "gz_careerist_kill_test",
+    config: { mode: "guozhan", seed: 2204, debugMode: true, mulliganLimit: 0 },
+    seats: [
+      { playerId: "p0", displayName: "Dã Tâm Gia", isBot: false },
+      { playerId: "p1", displayName: "Nạn Nhân", isBot: false },
+      { playerId: "p2", displayName: "Người Chơi 3", isBot: false },
+    ],
+    presetGenerals: {
+      0: { primaryId: "gz_cao_cao", deputyId: "gz_guo_jia", reveal: true },
+      1: { primaryId: "gz_xu_chu", deputyId: "gz_cao_ren", reveal: true },
+      2: { primaryId: "gz_sun_quan", deputyId: "gz_gan_ning", reveal: true },
+    },
+  });
+  stCar.players[0].faction = "careerist";
+  stCar.players[1].hp = 1;
+  stCar.discardPile.push(...stCar.players[1].hand);
+  stCar.players[1].hand = [];
+  stCar = applyAction(stCar, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "slash_normal",
+    destination: "hand",
+  }).state;
+  const carSlash = stCar.players[0].hand.find((c) => c.kind === "slash_normal")!;
+  const carHandBefore = stCar.players[0].hand.length - 1;
+  stCar = applyAction(stCar, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [carSlash.instanceId],
+    targetSeats: [1],
+  }).state;
+  while (
+    stCar.pendingPrompt &&
+    stCar.pendingPrompt.type !== "play_phase"
+  ) {
+    if (stCar.pendingPrompt.type === "respond_dodge" || stCar.pendingPrompt.type === "respond_dying") {
+      stCar = applyAction(stCar, {
+        type: "respond_cards",
+        seatIndex: stCar.pendingPrompt.seatIndex,
+        cardIds: [],
+        pass: true,
+      }).state;
+    } else if (stCar.pendingPrompt.type === "confirm_skill") {
+      stCar = applyAction(stCar, {
+        type: "confirm_skill",
+        seatIndex: stCar.pendingPrompt.seatIndex,
+        accept: false,
+      }).state;
+    } else {
+      break;
+    }
+  }
+  assert.equal(stCar.players[1].alive, false);
+  assert.equal(
+    stCar.players[0].hand.length,
+    carHandBefore + 3,
+    "Careerist (Dã Tâm Gia) killer must draw 3 cards even when killing same-general-faction victim!"
+  );
+  assert.ok(verifyCardConservation(stCar).ok);
+
+  // 4) Khổng Minh [Bát Trận]: works when face-down against [Sát] AND when revealed against [Vạn Tiễn Tề Phát] (unless Armor equipped!)
+  let stBt = createMatch({
+    id: "bat_tran_test",
+    config: { mode: "guozhan", seed: 2205, debugMode: true, mulliganLimit: 0 },
+    seats: [
+      { playerId: "p0", displayName: "Tào Tháo", isBot: false },
+      { playerId: "p1", displayName: "Khổng Minh", isBot: false },
+    ],
+    presetGenerals: {
+      0: { primaryId: "gz_cao_cao", deputyId: "gz_guo_jia", reveal: true },
+      1: { primaryId: "gz_wolong_zhuge", deputyId: "gz_huang_yueying", reveal: false },
+    },
+  });
+  // Place a guaranteed Red card on top of drawPile so [Bát Trận] judge succeeds!
+  const redIdx1 = stBt.drawPile.findIndex((c) => c.suit === "heart" || c.suit === "diamond");
+  if (redIdx1 > 0) {
+    const [redC] = stBt.drawPile.splice(redIdx1, 1);
+    stBt.drawPile.unshift(redC);
+  }
+  stBt = applyAction(stBt, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "slash_normal",
+    destination: "hand",
+  }).state;
+  const btSlash = stBt.players[0].hand.find((c) => c.kind === "slash_normal")!;
+  const kmHpBefore = stBt.players[1].hp;
+  stBt = applyAction(stBt, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [btSlash.instanceId],
+    targetSeats: [1],
+  }).state;
+  assert.equal(stBt.pendingPrompt?.type, "confirm_skill", "Hidden Khổng Minh must be prompted for [Bát Trận] on [Sát]!");
+  assert.equal(stBt.pendingPrompt?.skillId, "equip_bagua");
+  assert.equal(stBt.pendingPrompt?.skillName, "Bát Trận");
+  stBt = applyAction(stBt, { type: "confirm_skill", seatIndex: 1, accept: true }).state;
+  assert.equal(stBt.players[1].primary?.revealed, true, "Accepting [Bát Trận] must reveal hidden Khổng Minh!");
+  assert.equal(stBt.players[1].hp, kmHpBefore, "Red judge from [Bát Trận] must dodge [Sát]!");
+
+  // Now test [Vạn Tiễn Tề Phát] against revealed Khổng Minh!
+  const redIdx2 = stBt.drawPile.findIndex((c) => c.suit === "heart" || c.suit === "diamond");
+  if (redIdx2 > 0) {
+    const [redC2] = stBt.drawPile.splice(redIdx2, 1);
+    stBt.drawPile.unshift(redC2);
+  }
+  stBt = applyAction(stBt, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "scroll_archery",
+    destination: "hand",
+  }).state;
+  const arch = stBt.players[0].hand.find((c) => c.kind === "scroll_archery")!;
+  stBt = applyAction(stBt, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [arch.instanceId],
+    targetSeats: [1],
+  }).state;
+  while (stBt.pendingPrompt?.type === "respond_nullification") {
+    stBt = applyAction(stBt, {
+      type: "respond_cards",
+      seatIndex: stBt.pendingPrompt.seatIndex,
+      cardIds: [],
+      pass: true,
+    }).state;
+  }
+  assert.equal(stBt.pendingPrompt?.type, "confirm_skill", "Khổng Minh must be prompted for [Bát Trận] on [Vạn Tiễn Tề Phát]!");
+  assert.equal(stBt.pendingPrompt?.skillName, "Bát Trận");
+  stBt = applyAction(stBt, { type: "confirm_skill", seatIndex: 1, accept: true }).state;
+  assert.equal(stBt.players[1].hp, kmHpBefore, "Red judge from [Bát Trận] must dodge [Vạn Tiễn Tề Phát]!");
+  assert.ok(verifyCardConservation(stBt).ok);
+
+  // 5) 2-Damage Trigger Granularity: [Gian Hùng] (perDamagePoint=false -> 1x) vs [Di Kế] (perDamagePoint=true -> 2x)!
+  let st2Dmg = createMatch({
+    id: "per_damage_point_test",
+    config: { mode: "guozhan", seed: 2206, debugMode: true, mulliganLimit: 0 },
+    seats: [
+      { playerId: "p0", displayName: "Quan Vũ", isBot: false },
+      { playerId: "p1", displayName: "Tào Tháo + Quách Gia", isBot: false },
+    ],
+    presetGenerals: {
+      0: { primaryId: "gz_guan_yu", deputyId: "gz_zhang_fei", reveal: true },
+      1: { primaryId: "gz_cao_cao", deputyId: "gz_guo_jia", reveal: true },
+    },
+  });
+  st2Dmg = applyAction(st2Dmg, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "alcohol",
+    destination: "hand",
+  }).state;
+  st2Dmg = applyAction(st2Dmg, {
+    type: "debug_give_card",
+    seatIndex: 0,
+    targetSeat: 0,
+    cardKind: "slash_normal",
+    destination: "hand",
+  }).state;
+  const alc = st2Dmg.players[0].hand.find((c) => c.kind === "alcohol")!;
+  st2Dmg = applyAction(st2Dmg, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [alc.instanceId],
+    targetSeats: [0],
+  }).state;
+  const sl2 = st2Dmg.players[0].hand.find((c) => c.kind === "slash_normal")!;
+  st2Dmg = applyAction(st2Dmg, {
+    type: "play_card",
+    seatIndex: 0,
+    cardIds: [sl2.instanceId],
+    targetSeats: [1],
+  }).state;
+  if (st2Dmg.pendingPrompt?.type === "respond_dodge") {
+    st2Dmg = applyAction(st2Dmg, {
+      type: "respond_cards",
+      seatIndex: 1,
+      cardIds: [],
+      pass: true,
+    }).state;
+  }
+  let gianHungPrompts = 0;
+  let diKePrompts = 0;
+  while (
+    st2Dmg.pendingPrompt &&
+    st2Dmg.pendingPrompt.type !== "play_phase"
+  ) {
+    if (st2Dmg.pendingPrompt.type === "confirm_skill") {
+      if (st2Dmg.pendingPrompt.skillId === "gian_hung") gianHungPrompts += 1;
+      if (st2Dmg.pendingPrompt.skillId === "di_ke") diKePrompts += 1;
+      st2Dmg = applyAction(st2Dmg, {
+        type: "confirm_skill",
+        seatIndex: st2Dmg.pendingPrompt.seatIndex,
+        accept: false,
+      }).state;
+    } else {
+      break;
+    }
+  }
+  assert.equal(gianHungPrompts, 1, "[Gian Hùng] (no '1 điểm') MUST trigger ONLY ONCE on 2-damage hit!");
+  assert.equal(diKePrompts, 2, "[Di Kế] (perDamagePoint=true) MUST trigger TWICE on 2-damage hit!");
+  assert.ok(verifyCardConservation(st2Dmg).ok);
+});
+
+console.log(`\n=== Result: ${passed}/22 test suites passed ===\n`);

@@ -13,14 +13,37 @@ export interface ChangelogRelease {
   items: ChangelogItem[];
 }
 
-export const LATEST_APP_VERSION = "v0.14.0-alpha";
+export const LATEST_APP_VERSION = "v0.15.0-alpha";
 
 export const APP_CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "v0.15.0-alpha",
+    date: "30/12/2026",
+    title: "Đồng bộ 2 chiều Archive ↔ Game, Chuẩn hóa Luật & Hạ tầng Cloudflare Workers",
+    isLatest: true,
+    items: [
+      {
+        category: "feature",
+        text: "Chuyển Game Server sang Cloudflare Workers + Durable Objects (tỉnh <10ms, không ngủ sau 15 phút) kèm lưu ảnh cắt chân dung/bài đánh trực tiếp lên Supabase Storage sẵn sàng chạy trên Vercel.",
+      },
+      {
+        category: "feature",
+        text: "Liên kết 2 chiều Kho Tướng giữa Archive và Game (Archive làm chuẩn hiển thị xưng hào, tag, tooltip; hỗ trợ đồng bộ ngược từ Game Studio lên Archive và cảnh báo kỹ năng chưa code).",
+      },
+      {
+        category: "feature",
+        text: "Bổ sung thưởng/phạt hạ gục Quốc Chiến, giao diện chọn bài + mục tiêu 2 bước cho [Tam Tiêm Lưỡng Nhận Đao] và tùy chọn kích hoạt 1 lần/cú đánh hay mỗi 1 điểm Sát thương trong Game Studio.",
+      },
+      {
+        category: "fix",
+        text: "Sửa Khổng Minh [Bát Trận] tự kích hoạt đúng cả khi đang úp tướng (kể cả [Vạn Tiễn] và [Vô Song]) và sửa Hoàng Nguyệt Anh [Tập Trí] kích hoạt đúng khi dùng [Vô Giải Khả Kích].",
+      },
+    ],
+  },
   {
     version: "v0.14.0-alpha",
     date: "30/12/2026",
     title: "Game Studio v2, Đủ 60 Tướng Quốc Chiến & Nâng cấp Bàn chơi",
-    isLatest: true,
     items: [
       {
         category: "feature",

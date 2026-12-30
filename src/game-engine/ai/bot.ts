@@ -237,6 +237,13 @@ export function chooseBotAction(
     const allowed = prompt.allowedTargetSeats ?? [];
     const minT = prompt.minTargets ?? 1;
     const enemies = allowed.filter((s) => !isAlly(state, seatIndex, s));
+    if (
+      prompt.meta?.kind === "equip_triblade_target" &&
+      enemies.length === 0 &&
+      prompt.canCancel
+    ) {
+      return { type: "choose_targets", seatIndex, targetSeats: [], cancel: true };
+    }
     const chosen = (enemies.length >= minT ? enemies : allowed).slice(0, minT);
     if (chosen.length < minT && prompt.canCancel) {
       return { type: "choose_targets", seatIndex, targetSeats: [], cancel: true };
@@ -274,6 +281,18 @@ export function chooseBotAction(
   }
 
   if (prompt.type === "confirm_skill") {
+    if (prompt.skillId === "equip_triblade") {
+      const neighbors = (prompt.meta?.neighborSeats as number[] | undefined) ?? [];
+      const hasEnemyNeighbor = neighbors.some(
+        (s) => state.players[s]?.alive && !isAlly(state, seatIndex, s)
+      );
+      const hasDisposableCard = bot.hand.some((c) => c.kind !== "peach");
+      return {
+        type: "confirm_skill",
+        seatIndex,
+        accept: hasEnemyNeighbor && hasDisposableCard,
+      };
+    }
     return {
       type: "confirm_skill",
       seatIndex,

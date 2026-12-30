@@ -9,6 +9,10 @@ import {
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { buildCloudinarySizedUrl } from "@/lib/server-image-watermark";
 import { gameAssetUrl } from "@/lib/game-assets";
+import {
+  deleteGameAssetFiles,
+  persistGameAssetBuffer,
+} from "@/lib/game-assets-storage";
 import { notifyGameServerReload } from "@/lib/game-studio/api-helpers";
 import {
   getDualPanelGeometry,
@@ -23,12 +27,6 @@ import type { CardImage } from "@/types/database";
 
 export const runtime = "nodejs";
 
-const PORTRAITS_DIR = path.join(
-  process.cwd(),
-  "public",
-  "game-assets",
-  "portraits"
-);
 const CROPS_JSON_PATH = path.join(
   process.cwd(),
   "src",
@@ -381,8 +379,7 @@ export async function POST(request: Request) {
       }
     }
 
-    // 3. Render requested target(s) independently
-    await fs.mkdir(PORTRAITS_DIR, { recursive: true });
+    // 3. Render requested target(s) independently & persist to local disk + Supabase Storage (when online)
     const now = Date.now();
 
     let cardOutBuffer: Buffer | null = null;
@@ -396,9 +393,10 @@ export async function POST(request: Request) {
         validCardSingle,
         validCardDual
       );
-      await fs.writeFile(
-        path.join(PORTRAITS_DIR, `${generalId}.webp`),
-        cardOutBuffer
+      await persistGameAssetBuffer(
+        `portraits/${generalId}.webp`,
+        cardOutBuffer,
+        "image/webp"
       );
     }
 
@@ -410,9 +408,10 @@ export async function POST(request: Request) {
         validGzSingle,
         validGzDual
       );
-      await fs.writeFile(
-        path.join(PORTRAITS_DIR, `${generalId}-gz.webp`),
-        gzOutBuffer
+      await persistGameAssetBuffer(
+        `portraits/${generalId}-gz.webp`,
+        gzOutBuffer,
+        "image/webp"
       );
     }
 
@@ -551,45 +550,46 @@ export async function DELETE(request: Request) {
   }
 
   try {
-    const outPath = path.join(PORTRAITS_DIR, `${generalId}.webp`);
-    const gzOutPath = path.join(PORTRAITS_DIR, `${generalId}-gz.webp`);
-
-    const unlinks: Promise<void>[] = [];
+    const toRemove: string[] = [];
     if (target === "card" || target === "both") {
-      unlinks.push(fs.unlink(outPath).catch(() => {}));
+      toRemove.push(`portraits/${generalId}.webp`);
     }
     if (target === "gz" || target === "both") {
-      unlinks.push(fs.unlink(gzOutPath).catch(() => {}));
+      toRemove.push(`portraits/${generalId}-gz.webp`);
     }
-    await Promise.all(unlinks);
+    await deleteGameAssetFiles(toRemove);
 
-    const data = await readCropsFile();
-    const prev = data.crops[generalId];
-    if (prev) {
-      if (target === "both") {
-        delete data.crops[generalId];
-      } else if (target === "card") {
-        delete prev.leftPct;
-        delete prev.topPct;
-        delete prev.widthPct;
-        delete prev.heightPct;
-        delete prev.updatedAt;
-        delete prev.cardDual;
-        if (!prev.gz && !prev.gzDual) {
+    try {
+      const data = await readCropsFile();
+      const prev = data.crops[generalId];
+      if (prev) {
+        if (target === "both") {
           delete data.crops[generalId];
+        } else if (target === "card") {
+          delete prev.leftPct;
+          delete prev.topPct;
+          delete prev.widthPct;
+          delete prev.heightPct;
+          delete prev.updatedAt;
+          delete prev.cardDual;
+          if (!prev.gz && !prev.gzDual) {
+            delete data.crops[generalId];
+          }
+        } else if (target === "gz") {
+          delete prev.gz;
+          delete prev.gzDual;
+          if (typeof prev.leftPct !== "number" && !prev.cardDual) {
+            delete data.crops[generalId];
+          }
         }
-      } else if (target === "gz") {
-        delete prev.gz;
-        delete prev.gzDual;
-        if (typeof prev.leftPct !== "number" && !prev.cardDual) {
-          delete data.crops[generalId];
-        }
+        await fs.writeFile(
+          CROPS_JSON_PATH,
+          JSON.stringify(data, null, 2) + "\n",
+          "utf8"
+        );
       }
-      await fs.writeFile(
-        CROPS_JSON_PATH,
-        JSON.stringify(data, null, 2) + "\n",
-        "utf8"
-      );
+    } catch {
+      // Non-fatal on Vercel read-only filesystem
     }
 
     void notifyGameServerReload();

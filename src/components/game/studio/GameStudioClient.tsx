@@ -14,7 +14,12 @@ import {
   Wrench,
 } from "lucide-react";
 import type { StudioSnapshotPayload } from "@/lib/game-studio/types";
-import { GeneralsTab, type ArchiveGeneralSummary } from "./GeneralsTab";
+import type { SkillTaxonomyItem } from "@/types/database";
+import {
+  GeneralsTab,
+  type ArchiveGeneralSummary,
+  type ArchivePackSummary,
+} from "./GeneralsTab";
 import { SkillsTab } from "./SkillsTab";
 import { CardsTab } from "./CardsTab";
 import { DeckTab } from "./DeckTab";
@@ -23,6 +28,8 @@ type StudioTabId = "generals" | "skills" | "cards" | "deck";
 
 interface SnapshotResponse extends StudioSnapshotPayload {
   archiveGenerals?: ArchiveGeneralSummary[];
+  skillTaxonomy?: SkillTaxonomyItem[];
+  archivePacks?: ArchivePackSummary[];
   error?: string;
 }
 
@@ -188,6 +195,8 @@ export function GameStudioClient() {
               generals={snapshot.generals}
               skills={snapshot.skills}
               archiveGenerals={snapshot.archiveGenerals ?? []}
+              archivePacks={snapshot.archivePacks ?? []}
+              skillTaxonomy={snapshot.skillTaxonomy ?? []}
               onRefresh={loadSnapshot}
               onJumpToNewSkill={() => setTab("skills")}
               onToast={showToast}

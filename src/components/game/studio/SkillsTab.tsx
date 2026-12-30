@@ -189,10 +189,11 @@ function suggestFlowFromArchiveText(
   // Otherwise detect Trigger timing
   let timing: TriggerTiming = "phase_finish";
   let condKind: "is_event_owner" | "is_event_target" | "is_damage_source" = "is_event_owner";
-  if (/sau khi bạn chịu sát thương|khi bạn chịu sát thương/i.test(lower)) {
+  const perDamagePoint = /1\s*(điểm\s*)?sát thương/i.test(lower);
+  if (/sau khi bạn chịu sát thương|khi bạn chịu sát thương|sau khi nhận sát thương|khi bạn nhận.*sát thương/i.test(lower)) {
     timing = "after_damage_taken";
     condKind = "is_event_target";
-  } else if (/khi bạn gây sát thương|sau khi bạn gây sát thương/i.test(lower)) {
+  } else if (/khi bạn gây.*sát thương|sau khi bạn gây.*sát thương/i.test(lower)) {
     timing = "after_damage_dealt";
     condKind = "is_damage_source";
   } else if (/giai đoạn chuẩn bị/i.test(lower)) {
@@ -212,6 +213,9 @@ function suggestFlowFromArchiveText(
   base.triggers = [
     {
       timings: [timing],
+      ...(timing === "after_damage_taken" || timing === "after_damage_dealt"
+        ? { perDamagePoint }
+        : {}),
       conditions: [{ kind: condKind }],
       conditionLogic: "all",
       stepMode: /chọn\s+1\s+hạng mục/i.test(lower) ? "choose_one" : "all",
@@ -1263,6 +1267,49 @@ export function SkillsTab({
                           </option>
                         ))}
                       </select>
+
+                      {(trig.timings[0] === "after_damage_taken" ||
+                        trig.timings[0] === "after_damage_dealt") && (
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2">
+                          <span className="text-[11px] font-semibold text-amber-200">
+                            Số lần kích khi ăn/gây nhiều điểm Sát thương:
+                          </span>
+                          <div className="inline-flex overflow-hidden rounded-md border border-slate-600/70 bg-[#151820] text-[11px]">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = [...(flow.triggers ?? [])];
+                                next[tIdx] = { ...trig, perDamagePoint: false };
+                                updateFlow({ triggers: next });
+                              }}
+                              className={`px-2.5 py-1 font-bold transition-colors ${
+                                !trig.perDamagePoint
+                                  ? "bg-amber-400 text-slate-950"
+                                  : "text-slate-300 hover:text-white"
+                              }`}
+                              title="Mô tả ghi 'chịu/gây Sát thương' (không ghi 1 điểm) -> ăn 2 ST cũng chỉ kích 1 lần"
+                            >
+                              1 lần / cú đánh
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = [...(flow.triggers ?? [])];
+                                next[tIdx] = { ...trig, perDamagePoint: true };
+                                updateFlow({ triggers: next });
+                              }}
+                              className={`border-l border-slate-600/70 px-2.5 py-1 font-bold transition-colors ${
+                                trig.perDamagePoint
+                                  ? "bg-emerald-400 text-slate-950"
+                                  : "text-slate-300 hover:text-white"
+                              }`}
+                              title="Mô tả ghi cụ thể '1 điểm Sát thương' (vd: Di Kế, Cuồng Cốt) -> ăn 2 ST kích 2 lần"
+                            >
+                              Mỗi 1 điểm ST
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <ConditionListEditor

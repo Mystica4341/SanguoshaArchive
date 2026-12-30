@@ -509,6 +509,12 @@ export interface FlowSkillSpecV2 {
   triggers?: Array<{
     timings: TriggerTiming[];
     compulsory?: boolean;
+    /**
+     * For after_damage_taken / after_damage_dealt:
+     * - false (default): triggers ONCE per damage instance (even when taking 2+ damage, e.g. Gian Hùng, Phóng Trục, Cương Liệt).
+     * - true: triggers ONCE PER 1 DAMAGE POINT (2 damage -> triggers 2 times, e.g. Di Kế, Cuồng Cốt).
+     */
+    perDamagePoint?: boolean;
     conditions: FlowConditionExpr[];
     conditionLogic?: ConditionLogic;
     /** Optional interactive activation cost (e.g. discard 1 card at phase_draw_end for [Khỏa Y]) */
@@ -2410,38 +2416,44 @@ export function compileFlowSkillV2(spec: FlowSkillSpecV2): RuntimeSkill {
       compiledTriggers.some(
         ({ tb }) => tb.timings.includes(timing) && Boolean(tb.compulsory)
       );
+    const matchesTriggerBlock = (
+      tb: NonNullable<FlowSkillSpecV2["triggers"]>[number],
+      state: GameState,
+      seatIndex: number,
+      event: TriggerEventPayload
+    ): boolean => {
+      if (!tb.timings.includes(event.timing)) return false;
+      if (
+        (event.timing === "after_damage_taken" ||
+          event.timing === "after_damage_dealt") &&
+        !tb.perDamagePoint &&
+        typeof event.damageTriggerIndex === "number" &&
+        event.damageTriggerIndex > 1
+      ) {
+        return false;
+      }
+      if (!canPayCost(state, seatIndex, tb.cost)) return false;
+      return evaluateFlowConditions(
+        tb.conditions,
+        state,
+        seatIndex,
+        spec.id,
+        {},
+        event,
+        tb.conditionLogic ?? "all"
+      );
+    };
+
     skill.canTrigger = ({ state, seatIndex, event }) => {
       if (!event) return false;
-      return compiledTriggers.some(
-        ({ tb }) =>
-          tb.timings.includes(event.timing) &&
-          canPayCost(state, seatIndex, tb.cost) &&
-          evaluateFlowConditions(
-            tb.conditions,
-            state,
-            seatIndex,
-            spec.id,
-            {},
-            event,
-            tb.conditionLogic ?? "all"
-          )
+      return compiledTriggers.some(({ tb }) =>
+        matchesTriggerBlock(tb, state, seatIndex, event)
       );
     };
     skill.onTrigger = ({ state, seatIndex, slot, primitives, event }) => {
       if (!event) return;
-      const matched = compiledTriggers.find(
-        ({ tb }) =>
-          tb.timings.includes(event.timing) &&
-          canPayCost(state, seatIndex, tb.cost) &&
-          evaluateFlowConditions(
-            tb.conditions,
-            state,
-            seatIndex,
-            spec.id,
-            {},
-            event,
-            tb.conditionLogic ?? "all"
-          )
+      const matched = compiledTriggers.find(({ tb }) =>
+        matchesTriggerBlock(tb, state, seatIndex, event)
       );
       if (!matched) return;
       primitives.pushFrame({

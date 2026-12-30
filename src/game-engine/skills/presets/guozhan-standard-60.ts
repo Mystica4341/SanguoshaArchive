@@ -315,6 +315,7 @@ export const QC_CUONG_COT_SKILL: RuntimeSkill = compileFlowSkillV2({
   triggers: [
     {
       timings: ["after_damage_taken"],
+      perDamagePoint: true,
       conditions: [
         { kind: "event_role", role: "damage_source" },
         { kind: "target_relation_check", relation: "dist_lte_1" },
@@ -1086,7 +1087,8 @@ export const QC_EXTRA_SKILLS: RuntimeSkill[] = [
     version: 2,
     id: "bat_tran",
     name: "Bát Trận",
-    description: "Tỏa Định Kỹ. Nếu khu trang bị của bạn không có Phòng Cụ thì xem như bạn đang trang bị [Bát Quái Trận].",
+    description:
+      "Tỏa Định Kỹ. Nếu trong khu trang bị của bạn không có [Phòng Cụ] thì xem như bạn đang trang bị [Bát Quái Trận].",
     tags: ["Tỏa Định Kỹ"],
     compulsory: true,
   }),
@@ -1094,7 +1096,7 @@ export const QC_EXTRA_SKILLS: RuntimeSkill[] = [
     version: 2,
     id: "hoa_ke",
     name: "Hỏa Kế",
-    description: "Bạn có thể đem 1 lá màu Đỏ trên tay sử dụng như [Hỏa Công].",
+    description: "Bạn có thể đem 1 lá màu Đỏ trên tay sử dụng như lá [Hỏa Công].",
     tags: ["Chuyển Hóa Bài"],
     viewAs: [
       {
@@ -1109,7 +1111,8 @@ export const QC_EXTRA_SKILLS: RuntimeSkill[] = [
     version: 2,
     id: "khan_pha",
     name: "Khán Phá",
-    description: "Bạn có thể đem 1 lá màu Đen trên tay sử dụng như [Vô Giải Khả Kích].",
+    description:
+      "Bạn có thể đem 1 lá màu Đen trên tay sử dụng như lá [Vô Giải Khả Kích].",
     tags: ["Chuyển Hóa Bài"],
     viewAs: [
       {

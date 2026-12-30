@@ -2,18 +2,16 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   Check,
   Copy,
   Eye,
-  Heart,
   Layers,
-  Link2,
   RotateCcw,
   Save,
   Search,
   SlidersHorizontal,
   Users,
-  Volume2,
   X,
 } from "lucide-react";
 import type {
@@ -26,7 +24,6 @@ import type {
 } from "@/game-engine";
 import {
   CARD_DEFINITIONS,
-  CLASSIC_COMPANION_PAIRS,
   DECK_BLUEPRINT,
   DEFAULT_OFFICIAL_GENERALS,
   FACTION_COLORS,
@@ -35,6 +32,7 @@ import {
   formatSuitSymbol,
   getCardColor,
 } from "@/game-engine";
+import type { SkillTaxonomyItem } from "@/types/database";
 import {
   resetCardTitleLayout,
   saveCardTitleLayoutToFile,
@@ -42,8 +40,8 @@ import {
   useCardTitleLayouts,
   type CardTitleLayoutSpec,
 } from "@/lib/card-title-layout";
-import { gameAudio } from "@/lib/game-audio";
 import { CardCalligraphyTitle } from "./PlayingCard";
+import { GeneralArchiveDetailPane } from "./GeneralArchiveDetailPane";
 
 interface PlayingDeckModalProps {
   open: boolean;
@@ -130,16 +128,6 @@ function normalizeText(str: string): string {
     .replace(/Đ/g, "D")
     .toLowerCase()
     .trim();
-}
-
-function getCompanionsForGeneral(gen: GeneralVariant): string[] {
-  const set = new Set<string>(gen.companionNames ?? []);
-  const normSelf = normalizeText(gen.name);
-  for (const [a, b] of CLASSIC_COMPANION_PAIRS) {
-    if (normalizeText(a) === normSelf) set.add(b);
-    if (normalizeText(b) === normSelf) set.add(a);
-  }
-  return Array.from(set);
 }
 
 function CardArtworkPreview({
@@ -232,6 +220,7 @@ export function PlayingDeckModal({
   const [fetchedGenerals, setFetchedGenerals] = useState<GeneralVariant[] | null>(
     null
   );
+  const [skillTaxonomy, setSkillTaxonomy] = useState<SkillTaxonomyItem[]>([]);
   const [generalSearch, setGeneralSearch] = useState("");
   const [generalFaction, setGeneralFaction] =
     useState<GeneralFactionTab>("all");
@@ -239,28 +228,41 @@ export function PlayingDeckModal({
     DEFAULT_OFFICIAL_GENERALS[0]?.name ?? "Tào Tháo"
   );
 
-  // Deduplicate unique generals by name (prefers live enriched catalog from gameView or /api/game/generals)
+  // Always fetch live Archive-synced generals + Archive skill_taxonomy when modal opens
   useEffect(() => {
-    if (!open || gameView?.generalCatalog?.length || fetchedGenerals) return;
+    if (!open || fetchedGenerals) return;
     let active = true;
-    fetch("/api/game/generals")
+    fetch("/api/game/generals", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { generals?: GeneralVariant[] } | null) => {
-        if (active && data?.generals?.length) {
-          setFetchedGenerals(data.generals);
+      .then(
+        (
+          data: {
+            generals?: GeneralVariant[];
+            skillTaxonomy?: SkillTaxonomyItem[];
+          } | null
+        ) => {
+          if (!active || !data) return;
+          if (data.generals?.length) {
+            setFetchedGenerals(data.generals);
+          }
+          if (data.skillTaxonomy?.length) {
+            setSkillTaxonomy(data.skillTaxonomy);
+          }
         }
-      })
+      )
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [open, gameView?.generalCatalog, fetchedGenerals]);
+  }, [open, fetchedGenerals]);
 
   const uniqueGenerals = useMemo<GeneralVariant[]>(() => {
     const raw =
-      gameView?.generalCatalog && gameView.generalCatalog.length > 0
-        ? gameView.generalCatalog
-        : fetchedGenerals ?? DEFAULT_OFFICIAL_GENERALS;
+      fetchedGenerals && fetchedGenerals.length > 0
+        ? fetchedGenerals
+        : gameView?.generalCatalog && gameView.generalCatalog.length > 0
+          ? gameView.generalCatalog
+          : DEFAULT_OFFICIAL_GENERALS;
     const seen = new Map<string, GeneralVariant>();
     for (const g of raw) {
       const key = normalizeText(g.name);
@@ -472,7 +474,7 @@ export function PlayingDeckModal({
 
         {/* ===================== TAB 1: TƯỚNG ===================== */}
         {mainTab === "generals" && (
-          <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[1fr_390px]">
+          <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[1fr_430px]">
             {/* Left: Faction Filter + General Portrait Grid */}
             <div className="flex min-h-0 flex-col border-b border-amber-500/20 lg:border-b-0 lg:border-r">
               <div className="flex flex-wrap items-center gap-2.5 px-5 pt-4">
@@ -566,6 +568,14 @@ export function PlayingDeckModal({
                           >
                             {FACTION_LABELS[gen.faction]}
                           </span>
+                          {gen.hasUncodedSkills && (
+                            <span
+                              className="absolute right-1.5 top-1.5 inline-flex items-center rounded bg-amber-400/95 px-1 py-0.5 text-[9px] font-black text-black shadow"
+                              title="Tướng này có kỹ năng chưa code logic bên Game"
+                            >
+                              <AlertTriangle className="h-2.5 w-2.5" />
+                            </span>
+                          )}
                           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-2 pb-1.5 pt-4">
                             <div className="flex items-end justify-between gap-1">
                               <span className="truncate text-xs font-bold text-amber-50">
@@ -584,162 +594,17 @@ export function PlayingDeckModal({
               </div>
             </div>
 
-            {/* Right: General Details + Châu Liên + Skills with Voice Preview */}
+            {/* Right: Archive-faithful General Detail Panel (STT, Code, Archive Tag Colors, Tooltips, FAQ & Game-only Uncoded Warning) */}
             {activeGeneral && (
-              <div className="flex min-h-0 flex-col overflow-y-auto bg-[#15100c] p-5 space-y-5">
-                <div className="flex items-start gap-4">
-                  <div
-                    className="relative h-[168px] w-[124px] shrink-0 overflow-hidden rounded-xl border-2 border-amber-300/55 shadow-lg"
-                    style={{
-                      background: `linear-gradient(155deg, ${FACTION_COLORS[activeGeneral.faction]}55 0%, #1d1512 70%, #0c0908 100%)`,
-                    }}
-                  >
-                    {activeGeneral.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={activeGeneral.imageUrl}
-                        alt={activeGeneral.name}
-                        className="h-full w-full object-cover object-[50%_20%]"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center font-serif-title text-4xl font-black text-amber-100/75">
-                        {activeGeneral.name.slice(0, 1)}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <div>
-                      <p className="text-[11px] font-semibold text-amber-300/80">
-                        {activeGeneral.title ?? "Danh Tướng Quốc Chiến"}
-                      </p>
-                      <h3 className="font-serif-title text-xl font-black tracking-wide text-amber-100">
-                        {activeGeneral.name}
-                      </h3>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <span
-                        className="rounded px-2 py-0.5 font-bold text-white"
-                        style={{
-                          backgroundColor: FACTION_COLORS[activeGeneral.faction],
-                        }}
-                      >
-                        {FACTION_LABELS[activeGeneral.faction]}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-950/50 px-2 py-0.5 font-bold text-emerald-300">
-                        <Heart className="h-3 w-3 fill-current" />
-                        {activeGeneral.hp} Sinh lực
-                      </span>
-                      <span className="rounded border border-stone-700 bg-stone-900 px-2 py-0.5 text-[11px] text-stone-300">
-                        {activeGeneral.gender === "female" ? "Nữ" : "Nam"}
-                      </span>
-                    </div>
-
-                    <p className="text-[11px] text-stone-400">
-                      Gói: <span className="text-stone-200">{activeGeneral.packName ?? "Quốc Chiến – Tiêu Chuẩn"}</span>
-                    </p>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        gameAudio.unlock();
-                        gameAudio.playDeath(activeGeneral.id);
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-stone-600/80 bg-stone-900/90 px-2.5 py-1 text-[11px] font-bold text-stone-200 hover:border-amber-400 hover:text-amber-200 transition-colors"
-                    >
-                      <Volume2 className="h-3.5 w-3.5 text-amber-300" />
-                      Nghe lời tử trận
-                    </button>
-                  </div>
-                </div>
-
-                {/* Châu Liên Hợp Bích Companions */}
-                {(() => {
-                  const companions = getCompanionsForGeneral(activeGeneral);
-                  if (companions.length === 0) return null;
-                  return (
-                    <div className="border-t border-amber-500/20 pt-4 space-y-2">
-                      <h4 className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-widest text-amber-300/90">
-                        <Link2 className="h-3.5 w-3.5" />
-                        CHÂU LIÊN HỢP BÍCH
-                      </h4>
-                      <div className="flex flex-wrap gap-1.5">
-                        {companions.map((comp) => {
-                          const existsInRoster = uniqueGenerals.some(
-                            (g) => normalizeText(g.name) === normalizeText(comp)
-                          );
-                          return (
-                            <button
-                              key={comp}
-                              type="button"
-                              disabled={!existsInRoster}
-                              onClick={() => {
-                                const found = uniqueGenerals.find(
-                                  (g) => normalizeText(g.name) === normalizeText(comp)
-                                );
-                                if (found) setSelectedGeneralName(found.name);
-                              }}
-                              className={`rounded-md border px-2.5 py-1 text-xs font-bold transition-colors ${
-                                existsInRoster
-                                  ? "border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/30 cursor-pointer"
-                                  : "border-stone-700 bg-stone-900/60 text-stone-400 cursor-default"
-                              }`}
-                            >
-                              {comp}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                {/* Skills with Voice Preview */}
-                <div className="border-t border-amber-500/20 pt-4 space-y-3">
-                  <h4 className="text-xs font-black uppercase tracking-widest text-amber-300/90">
-                    KỸ NĂNG ({activeGeneral.skillsMeta.length})
-                  </h4>
-                  <div className="space-y-3">
-                    {activeGeneral.skillsMeta.map((sk) => (
-                      <div
-                        key={sk.id}
-                        className="rounded-xl border border-amber-500/20 bg-black/35 p-3 space-y-1.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-sm font-black text-amber-300">
-                              【{sk.name}】
-                            </span>
-                            {sk.tags?.map((t) => (
-                              <span
-                                key={t}
-                                className="rounded bg-amber-500/15 border border-amber-400/30 px-1.5 py-0.5 text-[10px] font-bold text-amber-200"
-                              >
-                                {t}
-                              </span>
-                            ))}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              gameAudio.unlock();
-                              gameAudio.playSkill(sk.id);
-                            }}
-                            title={`Nghe thử lồng tiếng kỹ năng ${sk.name}`}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-400/45 bg-amber-500/15 px-2 py-1 text-[10.5px] font-bold text-amber-200 hover:bg-amber-400 hover:text-black transition-colors"
-                          >
-                            <Volume2 className="h-3 w-3" />
-                            Nghe
-                          </button>
-                        </div>
-                        <p className="text-xs leading-relaxed text-stone-200">
-                          {sk.description}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+              <div className="flex min-h-0 flex-col overflow-y-auto bg-[#15100c] p-5">
+                <GeneralArchiveDetailPane
+                  general={activeGeneral}
+                  allGenerals={uniqueGenerals}
+                  skillTaxonomy={skillTaxonomy}
+                  isAdmin={isAdmin}
+                  showVoicePreview
+                  onSelectGeneralName={setSelectedGeneralName}
+                />
               </div>
             )}
           </div>

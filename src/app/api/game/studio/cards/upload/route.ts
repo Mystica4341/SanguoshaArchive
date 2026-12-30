@@ -1,9 +1,8 @@
-import fs from "node:fs";
-import path from "node:path";
 import sharp from "sharp";
 import { NextRequest, NextResponse } from "next/server";
 import { requireGameStudioAdmin } from "@/lib/game-studio/api-helpers";
 import { gameAssetUrl } from "@/lib/game-assets";
+import { persistGameAssetBuffer } from "@/lib/game-assets-storage";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -39,17 +38,14 @@ export async function POST(req: NextRequest) {
     }
 
     const rawBuf = Buffer.from(match[1], "base64");
-    const outDir = path.join(process.cwd(), "public", "game-assets", "cards");
-    fs.mkdirSync(outDir, { recursive: true });
     const fileName = `${safeKind}.webp`;
-    const outPath = path.join(outDir, fileName);
 
     const optimized = await sharp(rawBuf)
       .resize({ width: 420, withoutEnlargement: true })
       .webp({ quality: 84 })
       .toBuffer();
 
-    fs.writeFileSync(outPath, optimized);
+    await persistGameAssetBuffer(`cards/${fileName}`, optimized, "image/webp");
 
     return NextResponse.json({
       ok: true,

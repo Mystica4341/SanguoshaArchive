@@ -13,6 +13,9 @@
     "game:assets": "node scripts/optimize-game-assets.mjs",
     "game:upload-assets": "node scripts/upload-game-assets-supabase.mjs",
     "game:server": "tsx game-server/index.ts",
+    "cf:typecheck": "tsc -p cloudflare-worker/tsconfig.json --noEmit",
+    "cf:dev": "npx wrangler dev -c cloudflare-worker/wrangler.toml",
+    "cf:deploy": "npx wrangler deploy -c cloudflare-worker/wrangler.toml",
     "dev:game": "node scripts/dev-game.mjs",
     "test:game": "tsx tests/game-engine/engine.test.ts"
   },
@@ -30,6 +33,7 @@
     "sharp": "^0.35.6",
     "tailwind-merge": "^3.2.0",
     "tesseract.js": "^6.0.1",
+    "tsx": "^4.23.16",
     "ws": "^8.23.4",
     "zod": "^3.24.3"
   },
@@ -45,7 +49,6 @@
     "playwright-core": "^1.66.1",
     "postcss": "^8.5.3",
     "tailwindcss": "^4.1.4",
-    "tsx": "^4.23.16",
     "typescript": "^5.8.3"
   }
 }

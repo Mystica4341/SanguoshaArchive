@@ -108,6 +108,8 @@ export interface TriggerEventPayload {
   targetSeats?: number[];
   slashDodged?: boolean;
   discardedCardIds?: string[];
+  /** 1-indexed damage point iteration (1..damage.amount) for after_damage_taken / after_damage_dealt */
+  damageTriggerIndex?: number;
   [key: string]: unknown;
 }
 

@@ -284,6 +284,7 @@ export const DI_KE_SKILL: RuntimeSkill = compileFlowSkillV2({
   triggers: [
     {
       timings: ["after_damage_taken"],
+      perDamagePoint: true,
       conditions: [{ kind: "is_event_target" }],
       steps: [
         { op: "draw", target: "self", amount: { source: "const", value: 2 } },

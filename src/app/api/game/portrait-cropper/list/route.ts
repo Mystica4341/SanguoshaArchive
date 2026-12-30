@@ -102,7 +102,8 @@ function readSavedCrops(): Record<string, StoredCropEntry> {
 
 function getCroppedFileInfo(
   generalId: string,
-  variant: "card" | "gz" = "card"
+  variant: "card" | "gz" = "card",
+  savedEntry?: StoredCropEntry | null
 ): {
   exists: boolean;
   url: string | null;
@@ -115,14 +116,31 @@ function getCroppedFileInfo(
     "portraits",
     fileName
   );
-  if (!fs.existsSync(filePath)) {
-    return { exists: false, url: null };
+  if (fs.existsSync(filePath)) {
+    const mtime = Math.floor(fs.statSync(filePath).mtimeMs);
+    return {
+      exists: true,
+      url: `${gameAssetUrl(`portraits/${fileName}`)}?v=${mtime}`,
+    };
   }
-  const mtime = Math.floor(fs.statSync(filePath).mtimeMs);
-  return {
-    exists: true,
-    url: `${gameAssetUrl(`portraits/${fileName}`)}?v=${mtime}`,
-  };
+  const baseUrl = process.env.NEXT_PUBLIC_GAME_ASSETS_BASE_URL ?? "";
+  if (
+    (baseUrl.startsWith("http://") || baseUrl.startsWith("https://")) &&
+    savedEntry
+  ) {
+    if (variant === "gz" && (savedEntry.gz || savedEntry.gzDual)) {
+      const v = savedEntry.gzDual?.updatedAt ?? savedEntry.gz?.updatedAt ?? savedEntry.updatedAt ?? 1;
+      return { exists: true, url: `${gameAssetUrl(`portraits/${fileName}`)}?v=${v}` };
+    }
+    if (
+      variant === "card" &&
+      (typeof savedEntry.leftPct === "number" || Boolean(savedEntry.cardDual))
+    ) {
+      const v = savedEntry.cardDual?.updatedAt ?? savedEntry.updatedAt ?? 1;
+      return { exists: true, url: `${gameAssetUrl(`portraits/${fileName}`)}?v=${v}` };
+    }
+  }
+  return { exists: false, url: null };
 }
 
 interface ArchiveCardRow {
@@ -230,9 +248,9 @@ export async function GET() {
     const best = pickBestRow(rowsByName.get(norm) ?? []);
     const primaryImg =
       best?.images?.find((img) => img.is_primary) ?? best?.images?.[0];
-    const cropped = getCroppedFileInfo(base.id, "card");
-    const croppedGz = getCroppedFileInfo(base.id, "gz");
     const savedEntry = savedCrops[base.id] ?? null;
+    const cropped = getCroppedFileInfo(base.id, "card", savedEntry);
+    const croppedGz = getCroppedFileInfo(base.id, "gz", savedEntry);
 
     const directCdnUrl = primaryImg?.url
       ? buildCloudinarySizedUrl(primaryImg.url, 900, {
@@ -296,9 +314,9 @@ export async function GET() {
       best.images?.find((img) => img.is_primary) ?? best.images?.[0];
     if (!primaryImg) continue;
     const genId = toSafeGeneralId(best.name);
-    const cropped = getCroppedFileInfo(genId, "card");
-    const croppedGz = getCroppedFileInfo(genId, "gz");
     const savedEntry = savedCrops[genId] ?? null;
+    const cropped = getCroppedFileInfo(genId, "card", savedEntry);
+    const croppedGz = getCroppedFileInfo(genId, "gz", savedEntry);
     const sourceImages: CropperSourceImage[] = (best.images ?? [])
       .filter((img) => Boolean(img?.url))
       .map((img, idx) => ({

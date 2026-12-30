@@ -41,8 +41,23 @@ async function main() {
   const initialCatalog = await loadOfficialGeneralCatalog();
 
   const server = http.createServer(async (req, res) => {
+    const corsHeaders = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, x-game-reload-secret",
+    };
+
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, corsHeaders);
+      res.end();
+      return;
+    }
+
     if (req.url === "/health") {
-      res.writeHead(200, { "Content-Type": "application/json" });
+      res.writeHead(200, {
+        ...corsHeaders,
+        "Content-Type": "application/json",
+      });
       res.end(
         JSON.stringify({
           ok: true,
@@ -53,12 +68,27 @@ async function main() {
       return;
     }
     if (req.url === "/reload" && req.method === "POST") {
+      const expectedSecret = process.env.GAME_RELOAD_SECRET?.trim();
+      if (expectedSecret) {
+        const provided = String(req.headers["x-game-reload-secret"] ?? "").trim();
+        if (provided !== expectedSecret) {
+          res.writeHead(401, {
+            ...corsHeaders,
+            "Content-Type": "application/json",
+          });
+          res.end(JSON.stringify({ ok: false, error: "Unauthorized reload request" }));
+          return;
+        }
+      }
       try {
         const summary = await reloadStudioRuntime();
         for (const room of rooms.values()) {
           room.refreshStudioAssets(summary.generals);
         }
-        res.writeHead(200, { "Content-Type": "application/json" });
+        res.writeHead(200, {
+          ...corsHeaders,
+          "Content-Type": "application/json",
+        });
         res.end(
           JSON.stringify({
             ok: true,
@@ -69,7 +99,10 @@ async function main() {
           })
         );
       } catch (err) {
-        res.writeHead(500, { "Content-Type": "application/json" });
+        res.writeHead(500, {
+          ...corsHeaders,
+          "Content-Type": "application/json",
+        });
         res.end(
           JSON.stringify({
             ok: false,
@@ -79,7 +112,7 @@ async function main() {
       }
       return;
     }
-    res.writeHead(404);
+    res.writeHead(404, corsHeaders);
     res.end("Sanguosha Game WebSocket Server");
   });
 

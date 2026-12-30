@@ -31,8 +31,15 @@ function createGuestIdentity(): LocalPlayerIdentity {
 }
 
 export function getWebSocketUrl(): string {
-  if (process.env.NEXT_PUBLIC_GAME_SERVER_URL) {
-    return process.env.NEXT_PUBLIC_GAME_SERVER_URL;
+  const configured =
+    process.env.NEXT_PUBLIC_GAME_SERVER_URL ??
+    process.env.NEXT_PUBLIC_GAME_WS_URL;
+  if (configured) {
+    return configured
+      .trim()
+      .replace(/^https:\/\//i, "wss://")
+      .replace(/^http:\/\//i, "ws://")
+      .replace(/\/+$/, "");
   }
   if (typeof window !== "undefined") {
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -48,7 +55,12 @@ export function getWebSocketUrl(): string {
 
 export function getGameServerHealthHttpUrl(): string {
   const wsUrl = getWebSocketUrl();
-  return wsUrl.replace(/^wss:/, "https:").replace(/^ws:/, "http:") + "/health";
+  return (
+    wsUrl
+      .replace(/^wss:\/\//i, "https://")
+      .replace(/^ws:\/\//i, "http://")
+      .replace(/\/+$/, "") + "/health"
+  );
 }
 
 export function usePlayerIdentity() {

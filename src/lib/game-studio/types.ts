@@ -32,16 +32,27 @@ export interface StudioSkillRecord {
 export interface StudioGeneralRecord {
   id: string;
   archiveCardId: string | null;
+  archiveSlug?: string | null;
+  cardCode?: string | null;
+  packNumber?: string | null;
   name: string;
+  nameZh?: string | null;
   title: string | null;
+  titleZh?: string | null;
   packName: string | null;
   faction: Exclude<FactionCode, "hidden" | "careerist">;
   secondaryFaction: Exclude<FactionCode, "hidden" | "careerist"> | null;
   hp: number;
+  hpMax?: number | null;
   gender: "male" | "female" | "unknown";
   imageUrl: string | null;
   skillIds: string[];
   companionNames: string[];
+  faqNotes?: string | null;
+  isVerified?: boolean;
+  isDiy?: boolean;
+  hasUncodedSkills?: boolean;
+  allowIncompletePlay?: boolean;
   enabled: boolean;
   isBuiltIn?: boolean;
   updatedAt?: string;

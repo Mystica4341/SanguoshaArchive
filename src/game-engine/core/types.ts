@@ -108,26 +108,41 @@ export interface CardInstance {
 export interface GeneralSkillMeta {
   id: string;
   name: string;
+  nameZh?: string | null;
   description: string;
+  descriptionZh?: string | null;
   tags?: string[];
   frequency?: string | null;
+  /** Game-only flag: false when synced from Archive but not yet coded in Game Engine */
+  isCoded?: boolean;
 }
 
 export interface GeneralVariant {
   id: string;
   archiveCardId?: string;
+  archiveSlug?: string | null;
+  cardCode?: string | null;
+  packNumber?: string | null;
   name: string;
+  nameZh?: string | null;
   title?: string | null;
+  titleZh?: string | null;
   packName?: string | null;
   faction: Exclude<FactionCode, "hidden" | "careerist">;
   secondaryFaction?: Exclude<FactionCode, "hidden" | "careerist"> | null;
   hp: number;
+  hpMax?: number | null;
   gender: "male" | "female" | "unknown";
   imageUrl?: string | null;
   gzImageUrl?: string | null;
   skillIds: string[];
   skillsMeta: GeneralSkillMeta[];
   companionNames?: string[];
+  faqNotes?: string | null;
+  isVerified?: boolean;
+  isDiy?: boolean;
+  hasUncodedSkills?: boolean;
+  allowIncompletePlay?: boolean;
 }
 
 export interface GeneralSlotState {

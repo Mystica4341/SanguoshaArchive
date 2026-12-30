@@ -22,18 +22,21 @@ function loadEnvLocal() {
   }
 }
 
-function getContentType(filePath: string): string {
+function getContentType(filePath) {
   const ext = path.extname(filePath).toLowerCase();
   if (ext === ".webp") return "image/webp";
   if (ext === ".png") return "image/png";
   if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg";
+  if (ext === ".svg") return "image/svg+xml";
   if (ext === ".ogg") return "audio/ogg";
   if (ext === ".mp3") return "audio/mpeg";
+  if (ext === ".woff2") return "font/woff2";
+  if (ext === ".ttf") return "font/ttf";
   return "application/octet-stream";
 }
 
-function walkFiles(dir: string): string[] {
-  const results: string[] = [];
+function walkFiles(dir) {
+  const results = [];
   if (!fs.existsSync(dir)) return results;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);

@@ -1,0 +1,19 @@
+name = "sanguosha-game-server"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+compatibility_flags = ["nodejs_compat"]
+
+[durable_objects]
+bindings = [
+  { name = "GAME_HUB", class_name = "GameHubDO" }
+]
+
+# Uses SQLite-backed Durable Objects so it runs on Cloudflare Workers FREE plan!
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GameHubDO"]
+
+[vars]
+# Set non-secret vars here or via `wrangler secret put`:
+# NEXT_PUBLIC_SUPABASE_URL = "https://<project-ref>.supabase.co"
+# NEXT_PUBLIC_GAME_ASSETS_BASE_URL = "https://<project-ref>.supabase.co/storage/v1/object/public/game-assets"

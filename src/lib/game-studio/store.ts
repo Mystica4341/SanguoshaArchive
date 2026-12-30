@@ -686,12 +686,18 @@ export async function buildStudioRuntimeBundle(): Promise<{
     .map((g) => ({
       id: g.id,
       archiveCardId: g.archiveCardId ?? undefined,
+      archiveSlug: g.archiveSlug ?? null,
+      cardCode: g.cardCode ?? null,
+      packNumber: g.packNumber ?? null,
       name: g.name,
+      nameZh: g.nameZh ?? null,
       title: g.title,
+      titleZh: g.titleZh ?? null,
       packName: g.packName,
       faction: g.faction,
       secondaryFaction: g.secondaryFaction,
       hp: g.hp,
+      hpMax: g.hpMax ?? null,
       gender: g.gender,
       imageUrl: g.imageUrl,
       skillIds: [...g.skillIds],
@@ -703,9 +709,14 @@ export async function buildStudioRuntimeBundle(): Promise<{
           description: regSk?.description ?? "",
           tags: regSk?.tags ?? [],
           frequency: regSk?.frequency ?? null,
+          isCoded: Boolean(regSk),
         };
       }),
       companionNames: g.companionNames,
+      faqNotes: g.faqNotes ?? null,
+      isVerified: g.isVerified,
+      isDiy: g.isDiy,
+      allowIncompletePlay: g.allowIncompletePlay,
     }));
 
   return {

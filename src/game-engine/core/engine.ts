@@ -2165,7 +2165,8 @@ function buildPlayPhasePrompt(
 function eliminatePlayer(
   state: GameState,
   deadSeat: number,
-  killerSeat: number | null
+  killerSeat: number | null,
+  registry: SkillRegistry = DEFAULT_REGISTRY
 ): void {
   const victim = state.players[deadSeat];
   if (!victim || !victim.alive) return;
@@ -2173,6 +2174,16 @@ function eliminatePlayer(
 
   if (victim.primary) victim.primary.revealed = true;
   if (victim.deputy) victim.deputy.revealed = true;
+
+  // Determine victim's true faction upon death (reveal true faction if hidden!)
+  let victimTrueFaction: FactionCode = victim.faction;
+  if (victimTrueFaction === "hidden") {
+    victimTrueFaction =
+      victim.primary?.faction ?? victim.deputy?.faction ?? "hidden";
+    if (victimTrueFaction !== "hidden") {
+      victim.faction = victimTrueFaction;
+    }
+  }
 
   const toDiscard: string[] = [
     ...victim.hand.map((c) => c.instanceId),
@@ -2201,6 +2212,73 @@ function eliminatePlayer(
     actorSeat: deadSeat,
     generalId: victim.primary?.generalId ?? victim.deputy?.generalId,
   });
+
+  // GuoZhan Kill Reward / Penalty (Thưởng / Phạt tiêu diệt)
+  if (
+    state.config.mode === "guozhan" &&
+    killerSeat !== null &&
+    killerSeat !== deadSeat
+  ) {
+    const killer = state.players[killerSeat];
+    if (killer?.alive) {
+      const primitives = createPrimitives(state, registry);
+      const isRegularFaction = (f: FactionCode): boolean =>
+        f === "wei" || f === "shu" || f === "wu" || f === "qun";
+
+      if (killer.faction === "careerist") {
+        // Dã Tâm Gia (vô thế lực): giết bất kỳ ai đều rút 3 lá
+        appendLog(
+          state,
+          "skill",
+          `🏆 Thưởng Quốc Chiến (Dã Tâm Gia): ${killer.displayName} tiêu diệt ${victim.displayName} → rút 3 lá bài!`,
+          { actorSeat: killerSeat, targetSeat: deadSeat }
+        );
+        primitives.drawCards(killerSeat, 3, "Thưởng Dã Tâm Gia tiêu diệt");
+      } else if (
+        isRegularFaction(killer.faction) &&
+        killer.faction === victimTrueFaction
+      ) {
+        // Phạt giết đồng minh cùng thế lực: bỏ hết bài trên tay VÀ trong khu trang bị
+        const killerCardsToDrop: string[] = [
+          ...killer.hand.map((c) => c.instanceId),
+          ...(killer.equip.weapon ? [killer.equip.weapon.instanceId] : []),
+          ...(killer.equip.armor ? [killer.equip.armor.instanceId] : []),
+          ...(killer.equip.horse_plus ? [killer.equip.horse_plus.instanceId] : []),
+          ...(killer.equip.horse_minus ? [killer.equip.horse_minus.instanceId] : []),
+          ...(killer.equip.treasure ? [killer.equip.treasure.instanceId] : []),
+        ];
+        appendLog(
+          state,
+          "damage",
+          `⚖ Phạt Quốc Chiến: ${killer.displayName} tiêu diệt đồng minh cùng phe [${FACTION_LABELS[killer.faction]}] (${victim.displayName}) → bỏ toàn bộ bài trên tay và trang bị!`,
+          { actorSeat: killerSeat, targetSeat: deadSeat }
+        );
+        if (killerCardsToDrop.length > 0) {
+          primitives.discardCards(
+            killerSeat,
+            killerCardsToDrop,
+            "Phạt tiêu diệt đồng minh"
+          );
+        }
+      } else {
+        // Người giết khác thế lực (hoặc người giết đang Chưa lộ / Ẩn — vô thế lực):
+        // Rút X lá (X = số người cùng thế lực với nạn nhân, tính cả nạn nhân vừa chết; tối thiểu 1)
+        const xDraw = isRegularFaction(victimTrueFaction)
+          ? 1 +
+            state.players.filter(
+              (p) => p.alive && p.faction === victimTrueFaction
+            ).length
+          : 1;
+        appendLog(
+          state,
+          "skill",
+          `🏆 Thưởng Quốc Chiến: ${killer.displayName} tiêu diệt ${victim.displayName} (${FACTION_LABELS[victimTrueFaction]}) → rút ${xDraw} lá bài!`,
+          { actorSeat: killerSeat, targetSeat: deadSeat }
+        );
+        primitives.drawCards(killerSeat, xDraw, "Thưởng Quốc Chiến tiêu diệt");
+      }
+    }
+  }
 
   checkVictory(state);
 }
@@ -2452,18 +2530,29 @@ export function advanceEngine(
             const under = state.stack[i];
             if (under.kind === "use_card_resolve") {
               if (isRed) {
-                under.dodged = true;
-                appendLog(
-                  state,
-                  "skill",
-                  `[Bát Quái Trận] phán xét màu Đỏ — ${state.players[frame.seatIndex].displayName} xem như đã đả xuất [Thiểm]!`,
-                  { actorSeat: frame.seatIndex }
-                );
+                if ((under.dodgesNeeded ?? 1) > 1) {
+                  under.dodgesNeeded = (under.dodgesNeeded ?? 1) - 1;
+                  under.baguaTried = false;
+                  appendLog(
+                    state,
+                    "skill",
+                    `[Bát Quái Trận / Bát Trận] phán xét màu Đỏ — ${state.players[frame.seatIndex].displayName} xem như đã đả xuất 1 lá [Thiểm] (còn cần ${under.dodgesNeeded} lá [Thiểm])!`,
+                    { actorSeat: frame.seatIndex }
+                  );
+                } else {
+                  under.dodged = true;
+                  appendLog(
+                    state,
+                    "skill",
+                    `[Bát Quái Trận / Bát Trận] phán xét màu Đỏ — ${state.players[frame.seatIndex].displayName} xem như đã đả xuất [Thiểm]!`,
+                    { actorSeat: frame.seatIndex }
+                  );
+                }
               } else {
                 appendLog(
                   state,
                   "judge",
-                  `[Bát Quái Trận] phán xét màu Đen — không có hiệu lực.`,
+                  `[Bát Quái Trận / Bát Trận] phán xét màu Đen — không có hiệu lực.`,
                   { actorSeat: frame.seatIndex }
                 );
               }
@@ -2890,7 +2979,7 @@ export function advanceEngine(
         if (!prompted) {
           state.stack.pop();
           if (dyingPlayer.hp <= 0) {
-            eliminatePlayer(state, frame.dyingSeat, frame.sourceSeat);
+            eliminatePlayer(state, frame.dyingSeat, frame.sourceSeat, registry);
           }
         }
         break;
@@ -3065,7 +3154,7 @@ export function advanceEngine(
                   );
                 }
               }
-              // [Tam Tiêm Lưỡng Nhận Đao]: discard 1 hand card to deal 1 damage to a seat at distance 1 from target
+              // [Tam Tiêm Lưỡng Nhận Đao]: 2-step interactive: Confirm -> Pick 1 hand card -> Click 1 neighbor target on table!
               if (
                 attacker.equip.weapon?.kind === "equip_triblade" &&
                 attacker.hand.length > 0
@@ -3080,20 +3169,19 @@ export function advanceEngine(
                 if (neighbors.length > 0) {
                   state.pendingPrompt = {
                     id: nextId(state, "prompt"),
-                    type: "choose_option",
+                    type: "confirm_skill",
                     seatIndex: damage.sourceSeat,
                     skillId: "equip_triblade",
-                    message: `[Tam Tiêm Lưỡng Nhận Đao]: Bỏ 1 lá trên tay để gây 1 Sát thương cho 1 người chơi ở cự ly 1 từ ${target.displayName}?`,
+                    skillName: "Tam Tiêm Lưỡng Nhận Đao",
+                    message: `[Tam Tiêm Lưỡng Nhận Đao]: Phát động bỏ 1 lá trên tay để gây 1 Sát thương cho 1 người chơi ở cự ly 1 từ ${target.displayName}?`,
                     timeoutSeconds: state.config.responseTimeoutSeconds,
-                    options: [
-                      ...neighbors.map((n) => ({
-                        id: `triblade_hit_${n.seatIndex}`,
-                        label: `Bỏ 1 lá tay → Gây 1 ST cho ${n.displayName}`,
-                      })),
-                      { id: "triblade_skip", label: "Không phát động" },
-                    ],
-                    canCancel: false,
-                    meta: { kind: "equip_triblade", targetSeat: damage.targetSeat },
+                    canCancel: true,
+                    meta: {
+                      kind: "equip_triblade_confirm",
+                      slashTargetSeat: damage.targetSeat,
+                      slashTargetName: target.displayName,
+                      neighborSeats: neighbors.map((n) => n.seatIndex),
+                    },
                   };
                   break;
                 }
@@ -3102,13 +3190,28 @@ export function advanceEngine(
           }
 
           if (frame.remainingAfterTriggers > 0 && target.alive) {
+            const totalHits = Math.max(1, Math.floor(damage.amount));
+            const hitIndex = totalHits - frame.remainingAfterTriggers + 1;
             frame.remainingAfterTriggers -= 1;
             enqueueTriggers(
               state,
               "after_damage_taken",
-              { seatIndex: damage.targetSeat, damage },
+              { seatIndex: damage.targetSeat, damage, damageTriggerIndex: hitIndex },
               registry
             );
+            if (damage.sourceSeat !== null && state.players[damage.sourceSeat]?.alive) {
+              enqueueTriggers(
+                state,
+                "after_damage_dealt",
+                {
+                  seatIndex: damage.sourceSeat,
+                  targetSeat: damage.targetSeat,
+                  damage,
+                  damageTriggerIndex: hitIndex,
+                },
+                registry
+              );
+            }
           } else {
             const shouldChain = Boolean(frame.triggerChainPropagation);
             const chainElement = damage.element;
@@ -3510,24 +3613,42 @@ export function advanceEngine(
             }
 
             if (frame.dodged === undefined) {
-              const hasBaguaOrBatTran =
-                target.equip.armor?.kind === "equip_bagua" ||
-                (target.equip.armor === null && hasRevealedSkill(target, "bat_tran"));
+              const batTranEntry =
+                target.equip.armor === null
+                  ? getAllPlayerSkillEntries(target, true).find(
+                      (e) => e.skillId === "bat_tran"
+                    )
+                  : undefined;
+              const hasBaguaEquip = target.equip.armor?.kind === "equip_bagua";
+              const hasBaguaOrBatTran = hasBaguaEquip || Boolean(batTranEntry);
               if (!ignoreArmor && hasBaguaOrBatTran && !frame.baguaTried) {
                 frame.baguaTried = true;
-                const armorSkillName =
-                  target.equip.armor?.kind === "equip_bagua"
-                    ? "Bát Quái Trận"
-                    : "Bát Trận";
+                const armorSkillName = hasBaguaEquip
+                  ? "Bát Quái Trận"
+                  : "Bát Trận";
+                const revealSlot =
+                  !hasBaguaEquip && batTranEntry
+                    ? (batTranEntry.slot === "primary"
+                        ? !target.primary?.revealed
+                        : !target.deputy?.revealed)
+                      ? batTranEntry.slot
+                      : undefined
+                    : undefined;
                 state.pendingPrompt = {
                   id: nextId(state, "prompt"),
                   type: "confirm_skill",
                   seatIndex: targetSeat,
                   skillId: "equip_bagua",
                   skillName: armorSkillName,
-                  message: `[${armorSkillName}]: Mở phán xét (nếu kết quả màu Đỏ xem như đã đả xuất [Thiểm])?`,
+                  message: revealSlot
+                    ? `[${armorSkillName}]: Lật mở tướng và mở phán xét (nếu kết quả màu Đỏ xem như đã đả xuất [Thiểm])?`
+                    : `[${armorSkillName}]: Mở phán xét (nếu kết quả màu Đỏ xem như đã đả xuất [Thiểm])?`,
                   timeoutSeconds: state.config.responseTimeoutSeconds,
                   canCancel: true,
+                  meta: {
+                    armorSkillName,
+                    ...(revealSlot ? { revealSlot } : {}),
+                  },
                 };
                 break;
               }
@@ -3808,21 +3929,41 @@ export function advanceEngine(
               break;
             }
             if (frame.dodged === undefined) {
-              if (
-                target.equip.armor?.kind === "equip_bagua" &&
-                !frame.baguaTried
-              ) {
+              const batTranEntry =
+                target.equip.armor === null
+                  ? getAllPlayerSkillEntries(target, true).find(
+                      (e) => e.skillId === "bat_tran"
+                    )
+                  : undefined;
+              const hasBaguaEquip = target.equip.armor?.kind === "equip_bagua";
+              if ((hasBaguaEquip || Boolean(batTranEntry)) && !frame.baguaTried) {
                 frame.baguaTried = true;
+                const armorSkillName = hasBaguaEquip
+                  ? "Bát Quái Trận"
+                  : "Bát Trận";
+                const revealSlot =
+                  !hasBaguaEquip && batTranEntry
+                    ? (batTranEntry.slot === "primary"
+                        ? !target.primary?.revealed
+                        : !target.deputy?.revealed)
+                      ? batTranEntry.slot
+                      : undefined
+                    : undefined;
                 state.pendingPrompt = {
                   id: nextId(state, "prompt"),
                   type: "confirm_skill",
                   seatIndex: targetSeat,
                   skillId: "equip_bagua",
-                  skillName: "Bát Quái Trận",
-                  message:
-                    "[Bát Quái Trận]: Mở phán xét để né [Vạn Tiễn Tề Phát] (Đỏ = Thiểm)?",
+                  skillName: armorSkillName,
+                  message: revealSlot
+                    ? `[${armorSkillName}]: Lật mở tướng và mở phán xét để né [Vạn Tiễn Tề Phát] (Đỏ = Thiểm)?`
+                    : `[${armorSkillName}]: Mở phán xét để né [Vạn Tiễn Tề Phát] (Đỏ = Thiểm)?`,
                   timeoutSeconds: state.config.responseTimeoutSeconds,
                   canCancel: true,
+                  meta: {
+                    armorSkillName,
+                    ...(revealSlot ? { revealSlot } : {}),
+                  },
                 };
                 break;
               }
@@ -4594,7 +4735,15 @@ export function createMatch(
     }
     startMatchPlay(state, registry);
   } else {
-    const draftPools = generateDraftPools(state, catalog, config.draftPoolSize);
+    // Filter out generals imported from Archive that still have uncoded skills unless explicitly allowed
+    const playableCatalog = catalog.filter(
+      (g) => !g.hasUncodedSkills || Boolean(g.allowIncompletePlay)
+    );
+    const dealCatalog =
+      playableCatalog.length >= Math.max(4, options.seats.length * 2)
+        ? playableCatalog
+        : catalog;
+    const draftPools = generateDraftPools(state, dealCatalog, config.draftPoolSize);
     state.pendingPrompt = {
       id: nextId(state, "prompt"),
       type: "draft_generals",
@@ -5743,6 +5892,56 @@ export function applyAction(
         return { ok: true, state };
       }
 
+      // Special Case D: [Tam Tiêm Lưỡng Nhận Đao] Step 2a — pick 1 hand card to discard, then Step 2b pick neighbor target on table!
+      if (prompt.meta?.kind === "equip_triblade_discard") {
+        state.pendingPrompt = null;
+        if (action.pass || action.cardIds.length === 0) {
+          advanceEngine(state, registry);
+          return { ok: true, state };
+        }
+        const cid = action.cardIds[0];
+        const allowed = new Set(prompt.allowedCardIds ?? []);
+        if (
+          action.cardIds.length !== 1 ||
+          !allowed.has(cid) ||
+          !actor.hand.some((c) => c.instanceId === cid)
+        ) {
+          return {
+            ok: false,
+            error: "Hãy chọn đúng 1 lá trên tay để bỏ cho [Tam Tiêm Lưỡng Nhận Đao].",
+            state: prevState,
+          };
+        }
+        const rawNeighbors = (prompt.meta.neighborSeats as number[] | undefined) ?? [];
+        const aliveNeighbors = rawNeighbors.filter(
+          (s) => state.players[s]?.alive && s !== action.seatIndex
+        );
+        if (aliveNeighbors.length === 0) {
+          advanceEngine(state, registry);
+          return { ok: true, state };
+        }
+        const slashTargetName = String(prompt.meta.slashTargetName ?? "mục tiêu");
+        state.pendingPrompt = {
+          id: nextId(state, "prompt"),
+          type: "pick_target",
+          seatIndex: action.seatIndex,
+          skillId: "equip_triblade",
+          skillName: "Tam Tiêm Lưỡng Nhận Đao",
+          message: `[Tam Tiêm Lưỡng Nhận Đao] (Bước 2/2): Chọn 1 người chơi ở cự ly 1 từ ${slashTargetName} trên bàn để gây 1 Sát thương.`,
+          timeoutSeconds: state.config.responseTimeoutSeconds,
+          minTargets: 1,
+          maxTargets: 1,
+          allowedTargetSeats: aliveNeighbors,
+          canCancel: true,
+          meta: {
+            kind: "equip_triblade_target",
+            discardCardId: cid,
+            slashTargetSeat: prompt.meta.slashTargetSeat,
+          },
+        };
+        return { ok: true, state };
+      }
+
       const needed = prompt.minCards ?? 1;
       if (action.cardIds.length !== needed) {
         return {
@@ -5825,6 +6024,19 @@ export function applyAction(
             lostFromSeat: action.seatIndex,
             lostCardIds: [cid],
             hadHandBefore,
+          },
+          registry
+        );
+        // Emit card_used (pushed on top of LIFO stack) so [Tập Trí] & normal-scroll triggers fire on [Vô Giải Khả Kích]!
+        enqueueTriggers(
+          state,
+          "card_used",
+          {
+            seatIndex: action.seatIndex,
+            cardIds: [cid],
+            virtualKind: card.kind,
+            targetSeat: top.targetSeat,
+            targetSeats: [top.targetSeat],
           },
           registry
         );
@@ -6362,13 +6574,56 @@ export function applyAction(
       return { ok: true, state };
     }
 
-    // Special case: [Bát Quái Trận] armor trigger
+    // Special case: [Tam Tiêm Lưỡng Nhận Đao] Step 1 confirm -> Step 2a choose 1 hand card
+    if (prompt.skillId === "equip_triblade") {
+      if (action.accept && actor.hand.length > 0) {
+        const rawNeighbors = (prompt.meta?.neighborSeats as number[] | undefined) ?? [];
+        const aliveNeighbors = rawNeighbors.filter(
+          (s) => state.players[s]?.alive && s !== action.seatIndex
+        );
+        if (aliveNeighbors.length > 0) {
+          state.pendingPrompt = {
+            id: nextId(state, "prompt"),
+            type: "discard_phase",
+            seatIndex: action.seatIndex,
+            skillId: "equip_triblade",
+            skillName: "Tam Tiêm Lưỡng Nhận Đao",
+            message: `[Tam Tiêm Lưỡng Nhận Đao] (Bước 1/2): Chọn 1 lá trên tay để bỏ.`,
+            timeoutSeconds: state.config.responseTimeoutSeconds,
+            minCards: 1,
+            maxCards: 1,
+            allowedCardIds: actor.hand.map((c) => c.instanceId),
+            canCancel: true,
+            meta: {
+              kind: "equip_triblade_discard",
+              slashTargetSeat: prompt.meta?.slashTargetSeat,
+              slashTargetName: prompt.meta?.slashTargetName,
+              neighborSeats: aliveNeighbors,
+            },
+          };
+          return { ok: true, state };
+        }
+      }
+      advanceEngine(state, registry);
+      return { ok: true, state };
+    }
+
+    // Special case: [Bát Quái Trận] / [Bát Trận] armor trigger
     if (prompt.skillId === "equip_bagua") {
       if (action.accept) {
+        const revealSlot = prompt.meta?.revealSlot as
+          | "primary"
+          | "deputy"
+          | undefined;
+        if (revealSlot) {
+          primitives.revealGeneral(action.seatIndex, revealSlot);
+        }
+        const label =
+          String(prompt.meta?.armorSkillName ?? prompt.skillName ?? "Bát Quái Trận");
         appendLog(
           state,
           "skill",
-          `${actor.displayName} kích hoạt [Bát Quái Trận] mở phán xét!`,
+          `${actor.displayName} kích hoạt [${label}] mở phán xét!`,
           { actorSeat: action.seatIndex }
         );
         state.stack.push({
@@ -6584,22 +6839,6 @@ export function applyAction(
       return { ok: true, state };
     }
 
-    if (prompt.meta?.kind === "equip_triblade") {
-      if (action.optionId.startsWith("triblade_hit_") && actor.hand.length > 0) {
-        const hitSeat = Number(action.optionId.replace("triblade_hit_", ""));
-        primitives.discardCards(
-          action.seatIndex,
-          [actor.hand[0].instanceId],
-          "Tam Tiêm Lưỡng Nhận Đao"
-        );
-        if (state.players[hitSeat]?.alive) {
-          primitives.dealDamage(action.seatIndex, hitSeat, 1, "normal", []);
-        }
-      }
-      advanceEngine(state, registry);
-      return { ok: true, state };
-    }
-
     if (prompt.meta?.kind === "amazing_grace" && top && top.kind === "use_card_resolve") {
       const pickedId = action.optionId.replace("ag_pick_", "");
       if (pickedId && state.limbo.some((e) => e.card.instanceId === pickedId)) {
@@ -6758,6 +6997,32 @@ export function applyAction(
     }
     state.pendingPrompt = null;
     const top = state.stack[state.stack.length - 1];
+    if (prompt.meta?.kind === "equip_triblade_target") {
+      const discardCardId = String(prompt.meta.discardCardId ?? "");
+      if (
+        !action.cancel &&
+        discardCardId &&
+        actor.hand.some((c) => c.instanceId === discardCardId)
+      ) {
+        const allowed = new Set(prompt.allowedTargetSeats ?? []);
+        const picked = action.targetSeats.find(
+          (s) => allowed.has(s) && state.players[s]?.alive
+        );
+        if (picked !== undefined) {
+          primitives.discardCards(
+            action.seatIndex,
+            [discardCardId],
+            "Tam Tiêm Lưỡng Nhận Đao"
+          );
+          if (state.players[picked]?.alive) {
+            primitives.dealDamage(action.seatIndex, picked, 1, "normal", []);
+          }
+        }
+      }
+      advanceEngine(state, registry);
+      return { ok: true, state };
+    }
+
     if (prompt.meta?.kind === "borrow_sword_victim" && top && top.kind === "use_card_resolve") {
       const allowed = new Set(prompt.allowedTargetSeats ?? []);
       const picked = action.targetSeats.find((s) => allowed.has(s));

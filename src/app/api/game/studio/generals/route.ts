@@ -56,6 +56,7 @@ export async function POST(req: NextRequest) {
       companionNames: Array.isArray(body.companionNames)
         ? body.companionNames.map((s) => String(s).trim()).filter(Boolean)
         : [],
+      allowIncompletePlay: Boolean(body.allowIncompletePlay),
       enabled: body.enabled !== false,
     };
 

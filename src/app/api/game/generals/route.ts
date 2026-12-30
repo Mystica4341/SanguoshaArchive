@@ -1,183 +1,103 @@
-import fs from "node:fs";
-import path from "node:path";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   DEFAULT_OFFICIAL_GENERALS,
-  type FactionCode,
+  createDefaultSkillRegistry,
   type GeneralVariant,
 } from "@/game-engine";
-import { gameAssetUrl } from "@/lib/game-assets";
+import {
+  buildStudioRuntimeBundle,
+  loadStudioOverrides,
+} from "@/lib/game-studio/store";
+import {
+  fetchArchiveGeneralsAndTaxonomy,
+  findBestArchiveMatch,
+  mergeGeneralWithArchive,
+  normalizeViKey,
+  type ArchiveCardSyncRow,
+} from "@/lib/game-studio/archive-sync";
+import type { SkillTaxonomyItem } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-function resolvePreCroppedPortraitUrl(generalId: string): string | null {
-  const localFile = path.join(
-    process.cwd(),
-    "public",
-    "game-assets",
-    "portraits",
-    `${generalId}.webp`
-  );
-  if (fs.existsSync(localFile)) {
-    const mtime = Math.floor(fs.statSync(localFile).mtimeMs);
-    return `${gameAssetUrl(`portraits/${generalId}.webp`)}?v=${mtime}`;
-  }
-  const baseUrl = process.env.NEXT_PUBLIC_GAME_ASSETS_BASE_URL ?? "";
-  if (baseUrl.startsWith("http://") || baseUrl.startsWith("https://")) {
-    try {
-      const metaPath = path.join(
-        process.cwd(),
-        "src",
-        "data",
-        "portrait-crops.json"
-      );
-      if (fs.existsSync(metaPath)) {
-        const parsed = JSON.parse(fs.readFileSync(metaPath, "utf8")) as {
-          crops?: Record<string, { updatedAt?: number }>;
-        };
-        const entry = parsed.crops?.[generalId];
-        if (entry) {
-          return `${gameAssetUrl(`portraits/${generalId}.webp`)}?v=${entry.updatedAt ?? 1}`;
-        }
-      }
-    } catch {
-      // ignore
-    }
-  }
-  return null;
-}
-
-function normalizeVietnamese(str: string): string {
-  return str
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toLowerCase()
-    .trim();
-}
-
-function mapFactionSlug(
-  slug?: string | null
-): Exclude<FactionCode, "hidden" | "careerist"> | null {
-  if (!slug) return null;
-  const s = normalizeVietnamese(slug);
-  if (s.includes("wei") || s.includes("nguy")) return "wei";
-  if (s.includes("shu") || s.includes("thuc")) return "shu";
-  if (s.includes("wu") || s.includes("ngo")) return "wu";
-  if (s.includes("qun") || s.includes("quan")) return "qun";
-  return null;
-}
-
-interface ArchiveGeneralRow {
-  id: string;
-  name: string;
-  title: string | null;
-  companion: string | null;
-  extra_metadata: { companion_fallback_names?: string[] } | null;
-  images: Array<{ id: string; url: string; is_primary?: boolean }> | null;
-  secondary_faction: { slug?: string; name?: string } | null;
-  pack: { name?: string; game_mode?: string; sort_order?: number } | null;
-}
-
 /**
- * Returns the 24 playable official generals enriched with clean server-cropped
- * portrait URLs (/api/game/portrait/...) & companion links so the Lobby (/play)
- * "Kho Tướng & Bài" modal displays real portraits identically to in-match views.
+ * Returns the full Game General catalog live-synced with Archive DB (Archive as Source of Truth)
+ * + Archive skill_taxonomy for authentic tag colors & hover tooltips in "Kho Tướng & Bài" (/play).
  */
 export async function GET() {
+  let baseGenerals: GeneralVariant[] = DEFAULT_OFFICIAL_GENERALS;
+  let registry = createDefaultSkillRegistry();
+  let explicitStudioGeneralIds = new Set<string>();
+
+  try {
+    const [bundle, overrides] = await Promise.all([
+      buildStudioRuntimeBundle(),
+      loadStudioOverrides(),
+    ]);
+    registry = bundle.registry;
+    if (bundle.studioGenerals.length > 0) {
+      baseGenerals = bundle.studioGenerals;
+    }
+    explicitStudioGeneralIds = new Set(Object.keys(overrides.generals));
+  } catch {
+    // Fallback to built-in generals & default skill registry
+  }
+
+  const codedByName = new Map(
+    registry.list().map((s) => [normalizeViKey(s.name), s.id])
+  );
+
   if (!isSupabaseConfigured()) {
+    const generals = baseGenerals.map((g) =>
+      mergeGeneralWithArchive(g, null, registry, codedByName)
+    );
     return NextResponse.json(
-      { generals: DEFAULT_OFFICIAL_GENERALS },
-      { headers: { "Cache-Control": "public, max-age=60" } }
+      { generals, skillTaxonomy: [] as SkillTaxonomyItem[] },
+      { headers: { "Cache-Control": "no-store" } }
     );
   }
 
   try {
     const supabase = await createServerSupabaseClient();
     if (!supabase) {
-      return NextResponse.json({ generals: DEFAULT_OFFICIAL_GENERALS });
+      const generals = baseGenerals.map((g) =>
+        mergeGeneralWithArchive(g, null, registry, codedByName)
+      );
+      return NextResponse.json({ generals, skillTaxonomy: [] });
     }
 
-    const { data, error } = await supabase
-      .from("cards")
-      .select(
-        `
-        id, name, title, companion, extra_metadata, images,
-        secondary_faction:factions!cards_secondary_faction_id_fkey(slug, name),
-        pack:packs!cards_pack_id_fkey(name, game_mode, sort_order)
-      `
-      )
-      .eq("card_type", "general")
-      .eq("is_diy", false)
-      .limit(400);
-
-    if (error || !data) {
-      return NextResponse.json({ generals: DEFAULT_OFFICIAL_GENERALS });
-    }
-
-    const rows = data as unknown as ArchiveGeneralRow[];
-    const rowsByName = new Map<string, ArchiveGeneralRow[]>();
+    const { rows, taxonomy } = await fetchArchiveGeneralsAndTaxonomy(supabase);
+    const rowsById = new Map<string, ArchiveCardSyncRow>();
+    const rowsByName = new Map<string, ArchiveCardSyncRow[]>();
     for (const row of rows) {
-      const norm = normalizeVietnamese(row.name);
+      rowsById.set(row.id, row);
+      const norm = normalizeViKey(row.name);
       const list = rowsByName.get(norm) ?? [];
       list.push(row);
       rowsByName.set(norm, list);
     }
 
-    const enriched: GeneralVariant[] = DEFAULT_OFFICIAL_GENERALS.map((base) => {
-      const matches = rowsByName.get(normalizeVietnamese(base.name)) ?? [];
-      matches.sort((a, b) => {
-        const aImg = (a.images?.length ?? 0) > 0 ? 0 : 1;
-        const bImg = (b.images?.length ?? 0) > 0 ? 0 : 1;
-        if (aImg !== bImg) return aImg - bImg;
-        const aGz = a.pack?.game_mode === "guozhan" ? 0 : 1;
-        const bGz = b.pack?.game_mode === "guozhan" ? 0 : 1;
-        if (aGz !== bGz) return aGz - bGz;
-        return (a.pack?.sort_order ?? 999) - (b.pack?.sort_order ?? 999);
-      });
-
-      const preCropped = resolvePreCroppedPortraitUrl(base.id);
-      const primaryMatch = matches[0];
-      if (!primaryMatch) {
-        return preCropped ? { ...base, imageUrl: preCropped } : base;
-      }
-
-      const imageUrl = preCropped;
-      const secondaryFaction = mapFactionSlug(
-        primaryMatch.secondary_faction?.slug ??
-          primaryMatch.secondary_faction?.name
+    const generals = baseGenerals.map((base) => {
+      const match = findBestArchiveMatch(base, rowsById, rowsByName);
+      return mergeGeneralWithArchive(
+        base,
+        match,
+        registry,
+        codedByName,
+        explicitStudioGeneralIds.has(base.id)
       );
-      const rawCompanions = [
-        ...(primaryMatch.companion
-          ? primaryMatch.companion.split(/[,;/|]+/).map((s) => s.trim())
-          : []),
-        ...(primaryMatch.extra_metadata?.companion_fallback_names ?? []),
-        ...(base.companionNames ?? []),
-      ].filter(Boolean);
-
-      return {
-        ...base,
-        archiveCardId: primaryMatch.id,
-        title: primaryMatch.title ?? base.title,
-        packName: primaryMatch.pack?.name ?? base.packName,
-        secondaryFaction: secondaryFaction ?? base.secondaryFaction ?? null,
-        imageUrl,
-        companionNames:
-          rawCompanions.length > 0
-            ? Array.from(new Set(rawCompanions))
-            : undefined,
-      };
     });
 
     return NextResponse.json(
-      { generals: enriched },
+      { generals, skillTaxonomy: taxonomy },
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch {
-    return NextResponse.json({ generals: DEFAULT_OFFICIAL_GENERALS });
+    const generals = baseGenerals.map((g) =>
+      mergeGeneralWithArchive(g, null, registry, codedByName)
+    );
+    return NextResponse.json({ generals, skillTaxonomy: [] });
   }
 }
